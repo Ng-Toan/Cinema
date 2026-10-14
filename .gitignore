@@ -1,3 +1,28 @@
+# Maven / Java build output
+target/
+build/
+node_modules/
+dist/
+dist-ssr/
+coverage/
+*.tsbuildinfo
+
+# Local configuration and credentials
+.env
+.env.*
+!.env.example
+secrets/
+*.pem
+*.key
+*.p12
+*.pfx
+
+# Editor / OS files
+.idea/
+.vscode/
+.DS_Store
+Thumbs.db
+
 # Compiled class file
 *.class
 
@@ -12,6 +37,7 @@
 
 # Package Files #
 *.jar
+!**/.mvn/wrapper/maven-wrapper.jar
 *.war
 *.nar
 *.ear

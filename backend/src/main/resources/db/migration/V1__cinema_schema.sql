@@ -1,0 +1,2045 @@
+-- Extracted verbatim schema batches from database/reference/cinema_schema_reference.sql.
+SET ANSI_NULLS ON; SET ANSI_PADDING ON; SET ANSI_WARNINGS ON; SET ARITHABORT ON; SET CONCAT_NULL_YIELDS_NULL ON; SET QUOTED_IDENTIFIER ON; SET NUMERIC_ROUNDABORT OFF;
+GO
+/****** Object:  Table [dbo].[Account]    Script Date: 14/10/2026 7:18:23 CH ******/
+SET ANSI_NULLS ON
+GO
+SET QUOTED_IDENTIFIER ON
+GO
+CREATE TABLE [dbo].[Account](
+	[AccountID] [bigint] IDENTITY(1,1) NOT NULL,
+	[FullName] [nvarchar](100) NOT NULL,
+	[Email] [nvarchar](254) NOT NULL,
+	[NormalizedEmail] [nvarchar](254) NOT NULL,
+	[Phone] [varchar](20) NULL,
+	[Role] [varchar](12) NOT NULL,
+	[Status] [varchar](24) NOT NULL,
+	[PasswordHash] [varchar](255) NULL,
+	[GoogleSubject] [varchar](255) NULL,
+	[EmailVerified] [bit] NOT NULL,
+	[CreatedAt] [datetime2](3) NOT NULL,
+	[UpdatedAt] [datetime2](3) NOT NULL,
+ CONSTRAINT [PK_Account] PRIMARY KEY CLUSTERED 
+(
+	[AccountID] ASC
+)WITH (PAD_INDEX = OFF, STATISTICS_NORECOMPUTE = OFF, IGNORE_DUP_KEY = OFF, ALLOW_ROW_LOCKS = ON, ALLOW_PAGE_LOCKS = ON, OPTIMIZE_FOR_SEQUENTIAL_KEY = OFF) ON [PRIMARY],
+ CONSTRAINT [UQ_Account_1] UNIQUE NONCLUSTERED 
+(
+	[NormalizedEmail] ASC
+)WITH (PAD_INDEX = OFF, STATISTICS_NORECOMPUTE = OFF, IGNORE_DUP_KEY = OFF, ALLOW_ROW_LOCKS = ON, ALLOW_PAGE_LOCKS = ON, OPTIMIZE_FOR_SEQUENTIAL_KEY = OFF) ON [PRIMARY]
+) ON [PRIMARY]
+GO
+/****** Object:  Table [dbo].[AuditRecord]    Script Date: 14/10/2026 7:18:23 CH ******/
+SET ANSI_NULLS ON
+GO
+SET QUOTED_IDENTIFIER ON
+GO
+CREATE TABLE [dbo].[AuditRecord](
+	[AuditRecordID] [bigint] IDENTITY(1,1) NOT NULL,
+	[ActorAccountID] [bigint] NULL,
+	[Action] [varchar](100) NOT NULL,
+	[TargetType] [varchar](50) NOT NULL,
+	[TargetReference] [nvarchar](150) NOT NULL,
+	[Reason] [nvarchar](1000) NULL,
+	[TraceCode] [varchar](100) NULL,
+	[OccurredAt] [datetime2](3) NOT NULL,
+	[CreatedAt] [datetime2](3) NOT NULL,
+	[UpdatedAt] [datetime2](3) NOT NULL,
+ CONSTRAINT [PK_AuditRecord] PRIMARY KEY CLUSTERED 
+(
+	[AuditRecordID] ASC
+)WITH (PAD_INDEX = OFF, STATISTICS_NORECOMPUTE = OFF, IGNORE_DUP_KEY = OFF, ALLOW_ROW_LOCKS = ON, ALLOW_PAGE_LOCKS = ON, OPTIMIZE_FOR_SEQUENTIAL_KEY = OFF) ON [PRIMARY]
+) ON [PRIMARY]
+GO
+/****** Object:  Table [dbo].[AuthSession]    Script Date: 14/10/2026 7:18:23 CH ******/
+SET ANSI_NULLS ON
+GO
+SET QUOTED_IDENTIFIER ON
+GO
+CREATE TABLE [dbo].[AuthSession](
+	[AuthSessionID] [bigint] IDENTITY(1,1) NOT NULL,
+	[AccountID] [bigint] NOT NULL,
+	[TokenFamilyID] [uniqueidentifier] NOT NULL,
+	[RefreshTokenHash] [binary](32) NOT NULL,
+	[ParentAuthSessionID] [bigint] NULL,
+	[Status] [varchar](10) NOT NULL,
+	[ExpiresAt] [datetime2](3) NOT NULL,
+	[UsedAt] [datetime2](3) NULL,
+	[RevokedAt] [datetime2](3) NULL,
+	[RevokeReason] [nvarchar](200) NULL,
+	[CreatedAt] [datetime2](3) NOT NULL,
+	[UpdatedAt] [datetime2](3) NOT NULL,
+ CONSTRAINT [PK_AuthSession] PRIMARY KEY CLUSTERED 
+(
+	[AuthSessionID] ASC
+)WITH (PAD_INDEX = OFF, STATISTICS_NORECOMPUTE = OFF, IGNORE_DUP_KEY = OFF, ALLOW_ROW_LOCKS = ON, ALLOW_PAGE_LOCKS = ON, OPTIMIZE_FOR_SEQUENTIAL_KEY = OFF) ON [PRIMARY],
+ CONSTRAINT [UQ_AuthSession_FamilyAccount] UNIQUE NONCLUSTERED 
+(
+	[AuthSessionID] ASC,
+	[TokenFamilyID] ASC,
+	[AccountID] ASC
+)WITH (PAD_INDEX = OFF, STATISTICS_NORECOMPUTE = OFF, IGNORE_DUP_KEY = OFF, ALLOW_ROW_LOCKS = ON, ALLOW_PAGE_LOCKS = ON, OPTIMIZE_FOR_SEQUENTIAL_KEY = OFF) ON [PRIMARY],
+ CONSTRAINT [UQ_AuthSession_RefreshTokenHash] UNIQUE NONCLUSTERED 
+(
+	[RefreshTokenHash] ASC
+)WITH (PAD_INDEX = OFF, STATISTICS_NORECOMPUTE = OFF, IGNORE_DUP_KEY = OFF, ALLOW_ROW_LOCKS = ON, ALLOW_PAGE_LOCKS = ON, OPTIMIZE_FOR_SEQUENTIAL_KEY = OFF) ON [PRIMARY]
+) ON [PRIMARY]
+GO
+/****** Object:  Table [dbo].[Booking]    Script Date: 14/10/2026 7:18:23 CH ******/
+SET ANSI_NULLS ON
+GO
+SET QUOTED_IDENTIFIER ON
+GO
+CREATE TABLE [dbo].[Booking](
+	[BookingID] [bigint] IDENTITY(1,1) NOT NULL,
+	[BookingCode] [uniqueidentifier] NOT NULL,
+	[AccountID] [bigint] NOT NULL,
+	[ShowtimeID] [bigint] NOT NULL,
+	[TotalAmount] [decimal](18, 2) NOT NULL,
+	[Currency] [char](3) NOT NULL,
+	[Status] [varchar](24) NOT NULL,
+	[ConfirmedAt] [datetime2](3) NULL,
+	[CancelledAt] [datetime2](3) NULL,
+	[CancelReason] [nvarchar](500) NULL,
+	[HoldExpiresAt] [datetime2](3) NOT NULL,
+	[HoldGeneration] [int] NOT NULL,
+	[CreatedAt] [datetime2](3) NOT NULL,
+	[UpdatedAt] [datetime2](3) NOT NULL,
+ CONSTRAINT [PK_Booking] PRIMARY KEY CLUSTERED 
+(
+	[BookingID] ASC
+)WITH (PAD_INDEX = OFF, STATISTICS_NORECOMPUTE = OFF, IGNORE_DUP_KEY = OFF, ALLOW_ROW_LOCKS = ON, ALLOW_PAGE_LOCKS = ON, OPTIMIZE_FOR_SEQUENTIAL_KEY = OFF) ON [PRIMARY],
+ CONSTRAINT [UQ_Booking_1] UNIQUE NONCLUSTERED 
+(
+	[BookingCode] ASC
+)WITH (PAD_INDEX = OFF, STATISTICS_NORECOMPUTE = OFF, IGNORE_DUP_KEY = OFF, ALLOW_ROW_LOCKS = ON, ALLOW_PAGE_LOCKS = ON, OPTIMIZE_FOR_SEQUENTIAL_KEY = OFF) ON [PRIMARY],
+ CONSTRAINT [UQ_Booking_2] UNIQUE NONCLUSTERED 
+(
+	[BookingID] ASC,
+	[ShowtimeID] ASC
+)WITH (PAD_INDEX = OFF, STATISTICS_NORECOMPUTE = OFF, IGNORE_DUP_KEY = OFF, ALLOW_ROW_LOCKS = ON, ALLOW_PAGE_LOCKS = ON, OPTIMIZE_FOR_SEQUENTIAL_KEY = OFF) ON [PRIMARY],
+ CONSTRAINT [UQ_Booking_3] UNIQUE NONCLUSTERED 
+(
+	[BookingID] ASC,
+	[ShowtimeID] ASC,
+	[HoldGeneration] ASC,
+	[HoldExpiresAt] ASC
+)WITH (PAD_INDEX = OFF, STATISTICS_NORECOMPUTE = OFF, IGNORE_DUP_KEY = OFF, ALLOW_ROW_LOCKS = ON, ALLOW_PAGE_LOCKS = ON, OPTIMIZE_FOR_SEQUENTIAL_KEY = OFF) ON [PRIMARY]
+) ON [PRIMARY]
+GO
+/****** Object:  Table [dbo].[BookingFood]    Script Date: 14/10/2026 7:18:23 CH ******/
+SET ANSI_NULLS ON
+GO
+SET QUOTED_IDENTIFIER ON
+GO
+CREATE TABLE [dbo].[BookingFood](
+	[BookingFoodID] [bigint] IDENTITY(1,1) NOT NULL,
+	[BookingID] [bigint] NOT NULL,
+	[FoodProductID] [bigint] NOT NULL,
+	[ProductNameSnapshot] [nvarchar](150) NOT NULL,
+	[Quantity] [int] NOT NULL,
+	[UnitPriceSnapshot] [decimal](18, 2) NOT NULL,
+	[LineAmount]  AS ([Quantity]*[UnitPriceSnapshot]) PERSISTED,
+	[CreatedAt] [datetime2](3) NOT NULL,
+	[UpdatedAt] [datetime2](3) NOT NULL,
+ CONSTRAINT [PK_BookingFood] PRIMARY KEY CLUSTERED 
+(
+	[BookingFoodID] ASC
+)WITH (PAD_INDEX = OFF, STATISTICS_NORECOMPUTE = OFF, IGNORE_DUP_KEY = OFF, ALLOW_ROW_LOCKS = ON, ALLOW_PAGE_LOCKS = ON, OPTIMIZE_FOR_SEQUENTIAL_KEY = OFF) ON [PRIMARY],
+ CONSTRAINT [UQ_BookingFood_1] UNIQUE NONCLUSTERED 
+(
+	[BookingID] ASC,
+	[FoodProductID] ASC
+)WITH (PAD_INDEX = OFF, STATISTICS_NORECOMPUTE = OFF, IGNORE_DUP_KEY = OFF, ALLOW_ROW_LOCKS = ON, ALLOW_PAGE_LOCKS = ON, OPTIMIZE_FOR_SEQUENTIAL_KEY = OFF) ON [PRIMARY]
+) ON [PRIMARY]
+GO
+/****** Object:  Table [dbo].[BookingSeat]    Script Date: 14/10/2026 7:18:23 CH ******/
+SET ANSI_NULLS ON
+GO
+SET QUOTED_IDENTIFIER ON
+GO
+CREATE TABLE [dbo].[BookingSeat](
+	[BookingSeatID] [bigint] IDENTITY(1,1) NOT NULL,
+	[BookingID] [bigint] NOT NULL,
+	[ShowtimeID] [bigint] NOT NULL,
+	[ShowtimeSeatID] [bigint] NOT NULL,
+	[SeatCodeSnapshot] [nvarchar](10) NOT NULL,
+	[SeatTypeNameSnapshot] [nvarchar](50) NOT NULL,
+	[UnitPriceSnapshot] [decimal](18, 2) NOT NULL,
+	[HoldGeneration] [int] NOT NULL,
+	[CreatedAt] [datetime2](3) NOT NULL,
+	[UpdatedAt] [datetime2](3) NOT NULL,
+ CONSTRAINT [PK_BookingSeat] PRIMARY KEY CLUSTERED 
+(
+	[BookingSeatID] ASC
+)WITH (PAD_INDEX = OFF, STATISTICS_NORECOMPUTE = OFF, IGNORE_DUP_KEY = OFF, ALLOW_ROW_LOCKS = ON, ALLOW_PAGE_LOCKS = ON, OPTIMIZE_FOR_SEQUENTIAL_KEY = OFF) ON [PRIMARY],
+ CONSTRAINT [UQ_BookingSeat_1] UNIQUE NONCLUSTERED 
+(
+	[BookingID] ASC,
+	[ShowtimeSeatID] ASC
+)WITH (PAD_INDEX = OFF, STATISTICS_NORECOMPUTE = OFF, IGNORE_DUP_KEY = OFF, ALLOW_ROW_LOCKS = ON, ALLOW_PAGE_LOCKS = ON, OPTIMIZE_FOR_SEQUENTIAL_KEY = OFF) ON [PRIMARY],
+ CONSTRAINT [UQ_BookingSeat_2] UNIQUE NONCLUSTERED 
+(
+	[BookingSeatID] ASC,
+	[ShowtimeSeatID] ASC
+)WITH (PAD_INDEX = OFF, STATISTICS_NORECOMPUTE = OFF, IGNORE_DUP_KEY = OFF, ALLOW_ROW_LOCKS = ON, ALLOW_PAGE_LOCKS = ON, OPTIMIZE_FOR_SEQUENTIAL_KEY = OFF) ON [PRIMARY],
+ CONSTRAINT [UQ_BookingSeat_3] UNIQUE NONCLUSTERED 
+(
+	[BookingID] ASC,
+	[ShowtimeSeatID] ASC,
+	[HoldGeneration] ASC
+)WITH (PAD_INDEX = OFF, STATISTICS_NORECOMPUTE = OFF, IGNORE_DUP_KEY = OFF, ALLOW_ROW_LOCKS = ON, ALLOW_PAGE_LOCKS = ON, OPTIMIZE_FOR_SEQUENTIAL_KEY = OFF) ON [PRIMARY]
+) ON [PRIMARY]
+GO
+/****** Object:  Table [dbo].[FoodProduct]    Script Date: 14/10/2026 7:18:23 CH ******/
+SET ANSI_NULLS ON
+GO
+SET QUOTED_IDENTIFIER ON
+GO
+CREATE TABLE [dbo].[FoodProduct](
+	[FoodProductID] [bigint] IDENTITY(1,1) NOT NULL,
+	[Name] [nvarchar](150) NOT NULL,
+	[Description] [nvarchar](1000) NULL,
+	[ImageUrl] [nvarchar](1000) NULL,
+	[CurrentPrice] [decimal](18, 2) NOT NULL,
+	[Status] [varchar](12) NOT NULL,
+	[CreatedAt] [datetime2](3) NOT NULL,
+	[UpdatedAt] [datetime2](3) NOT NULL,
+ CONSTRAINT [PK_FoodProduct] PRIMARY KEY CLUSTERED 
+(
+	[FoodProductID] ASC
+)WITH (PAD_INDEX = OFF, STATISTICS_NORECOMPUTE = OFF, IGNORE_DUP_KEY = OFF, ALLOW_ROW_LOCKS = ON, ALLOW_PAGE_LOCKS = ON, OPTIMIZE_FOR_SEQUENTIAL_KEY = OFF) ON [PRIMARY]
+) ON [PRIMARY]
+GO
+/****** Object:  Table [dbo].[Genre]    Script Date: 14/10/2026 7:18:23 CH ******/
+SET ANSI_NULLS ON
+GO
+SET QUOTED_IDENTIFIER ON
+GO
+CREATE TABLE [dbo].[Genre](
+	[GenreID] [bigint] IDENTITY(1,1) NOT NULL,
+	[Name] [nvarchar](100) NOT NULL,
+	[CreatedAt] [datetime2](3) NOT NULL,
+	[UpdatedAt] [datetime2](3) NOT NULL,
+ CONSTRAINT [PK_Genre] PRIMARY KEY CLUSTERED 
+(
+	[GenreID] ASC
+)WITH (PAD_INDEX = OFF, STATISTICS_NORECOMPUTE = OFF, IGNORE_DUP_KEY = OFF, ALLOW_ROW_LOCKS = ON, ALLOW_PAGE_LOCKS = ON, OPTIMIZE_FOR_SEQUENTIAL_KEY = OFF) ON [PRIMARY],
+ CONSTRAINT [UQ_Genre_1] UNIQUE NONCLUSTERED 
+(
+	[Name] ASC
+)WITH (PAD_INDEX = OFF, STATISTICS_NORECOMPUTE = OFF, IGNORE_DUP_KEY = OFF, ALLOW_ROW_LOCKS = ON, ALLOW_PAGE_LOCKS = ON, OPTIMIZE_FOR_SEQUENTIAL_KEY = OFF) ON [PRIMARY]
+) ON [PRIMARY]
+GO
+/****** Object:  Table [dbo].[IdempotencyRequest]    Script Date: 14/10/2026 7:18:23 CH ******/
+SET ANSI_NULLS ON
+GO
+SET QUOTED_IDENTIFIER ON
+GO
+CREATE TABLE [dbo].[IdempotencyRequest](
+	[IdempotencyRequestID] [bigint] IDENTITY(1,1) NOT NULL,
+	[AccountID] [bigint] NOT NULL,
+	[Operation] [varchar](50) NOT NULL,
+	[RequestKey] [uniqueidentifier] NOT NULL,
+	[RequestHash] [varbinary](32) NOT NULL,
+	[BookingID] [bigint] NULL,
+	[ResponseJson] [nvarchar](max) NULL,
+	[CreatedAt] [datetime2](3) NOT NULL,
+	[UpdatedAt] [datetime2](3) NOT NULL,
+ CONSTRAINT [PK_IdempotencyRequest] PRIMARY KEY CLUSTERED 
+(
+	[IdempotencyRequestID] ASC
+)WITH (PAD_INDEX = OFF, STATISTICS_NORECOMPUTE = OFF, IGNORE_DUP_KEY = OFF, ALLOW_ROW_LOCKS = ON, ALLOW_PAGE_LOCKS = ON, OPTIMIZE_FOR_SEQUENTIAL_KEY = OFF) ON [PRIMARY],
+ CONSTRAINT [UQ_IdempotencyRequest_1] UNIQUE NONCLUSTERED 
+(
+	[AccountID] ASC,
+	[Operation] ASC,
+	[RequestKey] ASC
+)WITH (PAD_INDEX = OFF, STATISTICS_NORECOMPUTE = OFF, IGNORE_DUP_KEY = OFF, ALLOW_ROW_LOCKS = ON, ALLOW_PAGE_LOCKS = ON, OPTIMIZE_FOR_SEQUENTIAL_KEY = OFF) ON [PRIMARY]
+) ON [PRIMARY] TEXTIMAGE_ON [PRIMARY]
+GO
+/****** Object:  Table [dbo].[Movie]    Script Date: 14/10/2026 7:18:23 CH ******/
+SET ANSI_NULLS ON
+GO
+SET QUOTED_IDENTIFIER ON
+GO
+CREATE TABLE [dbo].[Movie](
+	[MovieID] [bigint] IDENTITY(1,1) NOT NULL,
+	[Title] [nvarchar](200) NOT NULL,
+	[Description] [nvarchar](max) NULL,
+	[DurationMinutes] [int] NOT NULL,
+	[AgeRating] [varchar](10) NOT NULL,
+	[PosterUrl] [nvarchar](1000) NULL,
+	[Status] [varchar](12) NOT NULL,
+	[CreatedAt] [datetime2](3) NOT NULL,
+	[UpdatedAt] [datetime2](3) NOT NULL,
+ CONSTRAINT [PK_Movie] PRIMARY KEY CLUSTERED 
+(
+	[MovieID] ASC
+)WITH (PAD_INDEX = OFF, STATISTICS_NORECOMPUTE = OFF, IGNORE_DUP_KEY = OFF, ALLOW_ROW_LOCKS = ON, ALLOW_PAGE_LOCKS = ON, OPTIMIZE_FOR_SEQUENTIAL_KEY = OFF) ON [PRIMARY]
+) ON [PRIMARY] TEXTIMAGE_ON [PRIMARY]
+GO
+/****** Object:  Table [dbo].[MovieGenre]    Script Date: 14/10/2026 7:18:23 CH ******/
+SET ANSI_NULLS ON
+GO
+SET QUOTED_IDENTIFIER ON
+GO
+CREATE TABLE [dbo].[MovieGenre](
+	[MovieGenreID] [bigint] IDENTITY(1,1) NOT NULL,
+	[MovieID] [bigint] NOT NULL,
+	[GenreID] [bigint] NOT NULL,
+	[CreatedAt] [datetime2](3) NOT NULL,
+	[UpdatedAt] [datetime2](3) NOT NULL,
+ CONSTRAINT [PK_MovieGenre] PRIMARY KEY CLUSTERED 
+(
+	[MovieGenreID] ASC
+)WITH (PAD_INDEX = OFF, STATISTICS_NORECOMPUTE = OFF, IGNORE_DUP_KEY = OFF, ALLOW_ROW_LOCKS = ON, ALLOW_PAGE_LOCKS = ON, OPTIMIZE_FOR_SEQUENTIAL_KEY = OFF) ON [PRIMARY],
+ CONSTRAINT [UQ_MovieGenre_1] UNIQUE NONCLUSTERED 
+(
+	[MovieID] ASC,
+	[GenreID] ASC
+)WITH (PAD_INDEX = OFF, STATISTICS_NORECOMPUTE = OFF, IGNORE_DUP_KEY = OFF, ALLOW_ROW_LOCKS = ON, ALLOW_PAGE_LOCKS = ON, OPTIMIZE_FOR_SEQUENTIAL_KEY = OFF) ON [PRIMARY]
+) ON [PRIMARY]
+GO
+/****** Object:  Table [dbo].[NewsArticle]    Script Date: 14/10/2026 7:18:23 CH ******/
+SET ANSI_NULLS ON
+GO
+SET QUOTED_IDENTIFIER ON
+GO
+CREATE TABLE [dbo].[NewsArticle](
+	[NewsArticleID] [bigint] IDENTITY(1,1) NOT NULL,
+	[Title] [nvarchar](200) NOT NULL,
+	[Content] [nvarchar](max) NOT NULL,
+	[ImageUrl] [nvarchar](1000) NULL,
+	[Status] [varchar](12) NOT NULL,
+	[PublishedAt] [datetime2](3) NULL,
+	[CreatedAt] [datetime2](3) NOT NULL,
+	[UpdatedAt] [datetime2](3) NOT NULL,
+ CONSTRAINT [PK_NewsArticle] PRIMARY KEY CLUSTERED 
+(
+	[NewsArticleID] ASC
+)WITH (PAD_INDEX = OFF, STATISTICS_NORECOMPUTE = OFF, IGNORE_DUP_KEY = OFF, ALLOW_ROW_LOCKS = ON, ALLOW_PAGE_LOCKS = ON, OPTIMIZE_FOR_SEQUENTIAL_KEY = OFF) ON [PRIMARY]
+) ON [PRIMARY] TEXTIMAGE_ON [PRIMARY]
+GO
+/****** Object:  Table [dbo].[Notification]    Script Date: 14/10/2026 7:18:23 CH ******/
+SET ANSI_NULLS ON
+GO
+SET QUOTED_IDENTIFIER ON
+GO
+CREATE TABLE [dbo].[Notification](
+	[NotificationID] [bigint] IDENTITY(1,1) NOT NULL,
+	[AccountID] [bigint] NOT NULL,
+	[BookingID] [bigint] NULL,
+	[SourceEventID] [uniqueidentifier] NOT NULL,
+	[Kind] [varchar](40) NOT NULL,
+	[Content] [nvarchar](2000) NOT NULL,
+	[ReadAt] [datetime2](3) NULL,
+	[CreatedAt] [datetime2](3) NOT NULL,
+	[UpdatedAt] [datetime2](3) NOT NULL,
+ CONSTRAINT [PK_Notification] PRIMARY KEY CLUSTERED 
+(
+	[NotificationID] ASC
+)WITH (PAD_INDEX = OFF, STATISTICS_NORECOMPUTE = OFF, IGNORE_DUP_KEY = OFF, ALLOW_ROW_LOCKS = ON, ALLOW_PAGE_LOCKS = ON, OPTIMIZE_FOR_SEQUENTIAL_KEY = OFF) ON [PRIMARY],
+ CONSTRAINT [UQ_Notification_1] UNIQUE NONCLUSTERED 
+(
+	[AccountID] ASC,
+	[SourceEventID] ASC
+)WITH (PAD_INDEX = OFF, STATISTICS_NORECOMPUTE = OFF, IGNORE_DUP_KEY = OFF, ALLOW_ROW_LOCKS = ON, ALLOW_PAGE_LOCKS = ON, OPTIMIZE_FOR_SEQUENTIAL_KEY = OFF) ON [PRIMARY]
+) ON [PRIMARY]
+GO
+/****** Object:  Table [dbo].[OtpChallenge]    Script Date: 14/10/2026 7:18:23 CH ******/
+SET ANSI_NULLS ON
+GO
+SET QUOTED_IDENTIFIER ON
+GO
+CREATE TABLE [dbo].[OtpChallenge](
+	[OtpChallengeID] [bigint] IDENTITY(1,1) NOT NULL,
+	[AccountID] [bigint] NOT NULL,
+	[Purpose] [varchar](24) NOT NULL,
+	[CodeHash] [varbinary](64) NOT NULL,
+	[ExpiresAt] [datetime2](3) NOT NULL,
+	[FailedAttempts] [int] NOT NULL,
+	[Status] [varchar](12) NOT NULL,
+	[UsedAt] [datetime2](3) NULL,
+	[CreatedAt] [datetime2](3) NOT NULL,
+	[UpdatedAt] [datetime2](3) NOT NULL,
+ CONSTRAINT [PK_OtpChallenge] PRIMARY KEY CLUSTERED 
+(
+	[OtpChallengeID] ASC
+)WITH (PAD_INDEX = OFF, STATISTICS_NORECOMPUTE = OFF, IGNORE_DUP_KEY = OFF, ALLOW_ROW_LOCKS = ON, ALLOW_PAGE_LOCKS = ON, OPTIMIZE_FOR_SEQUENTIAL_KEY = OFF) ON [PRIMARY]
+) ON [PRIMARY]
+GO
+/****** Object:  Table [dbo].[OutboxEvent]    Script Date: 14/10/2026 7:18:23 CH ******/
+SET ANSI_NULLS ON
+GO
+SET QUOTED_IDENTIFIER ON
+GO
+CREATE TABLE [dbo].[OutboxEvent](
+	[OutboxEventID] [bigint] IDENTITY(1,1) NOT NULL,
+	[EventID] [uniqueidentifier] NOT NULL,
+	[EventType] [varchar](100) NOT NULL,
+	[AggregateType] [varchar](50) NOT NULL,
+	[AggregateReference] [nvarchar](150) NOT NULL,
+	[Payload] [nvarchar](max) NOT NULL,
+	[Status] [varchar](12) NOT NULL,
+	[AttemptCount] [int] NOT NULL,
+	[AvailableAt] [datetime2](3) NOT NULL,
+	[LeaseUntil] [datetime2](3) NULL,
+	[LeaseToken] [uniqueidentifier] NULL,
+	[PublishedAt] [datetime2](3) NULL,
+	[CreatedAt] [datetime2](3) NOT NULL,
+	[UpdatedAt] [datetime2](3) NOT NULL,
+ CONSTRAINT [PK_OutboxEvent] PRIMARY KEY CLUSTERED 
+(
+	[OutboxEventID] ASC
+)WITH (PAD_INDEX = OFF, STATISTICS_NORECOMPUTE = OFF, IGNORE_DUP_KEY = OFF, ALLOW_ROW_LOCKS = ON, ALLOW_PAGE_LOCKS = ON, OPTIMIZE_FOR_SEQUENTIAL_KEY = OFF) ON [PRIMARY],
+ CONSTRAINT [UQ_OutboxEvent_1] UNIQUE NONCLUSTERED 
+(
+	[EventID] ASC
+)WITH (PAD_INDEX = OFF, STATISTICS_NORECOMPUTE = OFF, IGNORE_DUP_KEY = OFF, ALLOW_ROW_LOCKS = ON, ALLOW_PAGE_LOCKS = ON, OPTIMIZE_FOR_SEQUENTIAL_KEY = OFF) ON [PRIMARY]
+) ON [PRIMARY] TEXTIMAGE_ON [PRIMARY]
+GO
+/****** Object:  Table [dbo].[PaymentAttempt]    Script Date: 14/10/2026 7:18:23 CH ******/
+SET ANSI_NULLS ON
+GO
+SET QUOTED_IDENTIFIER ON
+GO
+CREATE TABLE [dbo].[PaymentAttempt](
+	[PaymentAttemptID] [bigint] IDENTITY(1,1) NOT NULL,
+	[BookingID] [bigint] NOT NULL,
+	[Provider] [varchar](30) NOT NULL,
+	[MerchantReference] [uniqueidentifier] NOT NULL,
+	[ProviderReference] [varchar](150) NULL,
+	[Amount] [decimal](18, 2) NOT NULL,
+	[Currency] [char](3) NOT NULL,
+	[Status] [varchar](12) NOT NULL,
+	[SucceededAt] [datetime2](3) NULL,
+	[LastCheckedAt] [datetime2](3) NULL,
+	[NextCheckAt] [datetime2](3) NULL,
+	[CreatedAt] [datetime2](3) NOT NULL,
+	[UpdatedAt] [datetime2](3) NOT NULL,
+ CONSTRAINT [PK_PaymentAttempt] PRIMARY KEY CLUSTERED 
+(
+	[PaymentAttemptID] ASC
+)WITH (PAD_INDEX = OFF, STATISTICS_NORECOMPUTE = OFF, IGNORE_DUP_KEY = OFF, ALLOW_ROW_LOCKS = ON, ALLOW_PAGE_LOCKS = ON, OPTIMIZE_FOR_SEQUENTIAL_KEY = OFF) ON [PRIMARY],
+ CONSTRAINT [UQ_PaymentAttempt_1] UNIQUE NONCLUSTERED 
+(
+	[MerchantReference] ASC
+)WITH (PAD_INDEX = OFF, STATISTICS_NORECOMPUTE = OFF, IGNORE_DUP_KEY = OFF, ALLOW_ROW_LOCKS = ON, ALLOW_PAGE_LOCKS = ON, OPTIMIZE_FOR_SEQUENTIAL_KEY = OFF) ON [PRIMARY]
+) ON [PRIMARY]
+GO
+/****** Object:  Table [dbo].[ProcessedEvent]    Script Date: 14/10/2026 7:18:23 CH ******/
+SET ANSI_NULLS ON
+GO
+SET QUOTED_IDENTIFIER ON
+GO
+CREATE TABLE [dbo].[ProcessedEvent](
+	[ProcessedEventID] [bigint] IDENTITY(1,1) NOT NULL,
+	[Provider] [varchar](30) NOT NULL,
+	[EventID] [varchar](150) NOT NULL,
+	[PayloadHash] [varbinary](32) NOT NULL,
+	[ProcessedAt] [datetime2](3) NOT NULL,
+	[CreatedAt] [datetime2](3) NOT NULL,
+	[UpdatedAt] [datetime2](3) NOT NULL,
+ CONSTRAINT [PK_ProcessedEvent] PRIMARY KEY CLUSTERED 
+(
+	[ProcessedEventID] ASC
+)WITH (PAD_INDEX = OFF, STATISTICS_NORECOMPUTE = OFF, IGNORE_DUP_KEY = OFF, ALLOW_ROW_LOCKS = ON, ALLOW_PAGE_LOCKS = ON, OPTIMIZE_FOR_SEQUENTIAL_KEY = OFF) ON [PRIMARY],
+ CONSTRAINT [UQ_ProcessedEvent_1] UNIQUE NONCLUSTERED 
+(
+	[Provider] ASC,
+	[EventID] ASC
+)WITH (PAD_INDEX = OFF, STATISTICS_NORECOMPUTE = OFF, IGNORE_DUP_KEY = OFF, ALLOW_ROW_LOCKS = ON, ALLOW_PAGE_LOCKS = ON, OPTIMIZE_FOR_SEQUENTIAL_KEY = OFF) ON [PRIMARY]
+) ON [PRIMARY]
+GO
+/****** Object:  Table [dbo].[Refund]    Script Date: 14/10/2026 7:18:23 CH ******/
+SET ANSI_NULLS ON
+GO
+SET QUOTED_IDENTIFIER ON
+GO
+CREATE TABLE [dbo].[Refund](
+	[RefundID] [bigint] IDENTITY(1,1) NOT NULL,
+	[PaymentAttemptID] [bigint] NOT NULL,
+	[RefundCode] [uniqueidentifier] NOT NULL,
+	[Reason] [varchar](24) NOT NULL,
+	[Amount] [decimal](18, 2) NOT NULL,
+	[Currency] [char](3) NOT NULL,
+	[Status] [varchar](12) NOT NULL,
+	[SucceededAt] [datetime2](3) NULL,
+	[NextCheckAt] [datetime2](3) NULL,
+	[CreatedAt] [datetime2](3) NOT NULL,
+	[UpdatedAt] [datetime2](3) NOT NULL,
+ CONSTRAINT [PK_Refund] PRIMARY KEY CLUSTERED 
+(
+	[RefundID] ASC
+)WITH (PAD_INDEX = OFF, STATISTICS_NORECOMPUTE = OFF, IGNORE_DUP_KEY = OFF, ALLOW_ROW_LOCKS = ON, ALLOW_PAGE_LOCKS = ON, OPTIMIZE_FOR_SEQUENTIAL_KEY = OFF) ON [PRIMARY],
+ CONSTRAINT [UQ_Refund_1] UNIQUE NONCLUSTERED 
+(
+	[RefundCode] ASC
+)WITH (PAD_INDEX = OFF, STATISTICS_NORECOMPUTE = OFF, IGNORE_DUP_KEY = OFF, ALLOW_ROW_LOCKS = ON, ALLOW_PAGE_LOCKS = ON, OPTIMIZE_FOR_SEQUENTIAL_KEY = OFF) ON [PRIMARY],
+ CONSTRAINT [UQ_Refund_2] UNIQUE NONCLUSTERED 
+(
+	[PaymentAttemptID] ASC
+)WITH (PAD_INDEX = OFF, STATISTICS_NORECOMPUTE = OFF, IGNORE_DUP_KEY = OFF, ALLOW_ROW_LOCKS = ON, ALLOW_PAGE_LOCKS = ON, OPTIMIZE_FOR_SEQUENTIAL_KEY = OFF) ON [PRIMARY]
+) ON [PRIMARY]
+GO
+/****** Object:  Table [dbo].[RefundAttempt]    Script Date: 14/10/2026 7:18:23 CH ******/
+SET ANSI_NULLS ON
+GO
+SET QUOTED_IDENTIFIER ON
+GO
+CREATE TABLE [dbo].[RefundAttempt](
+	[RefundAttemptID] [bigint] IDENTITY(1,1) NOT NULL,
+	[RefundID] [bigint] NOT NULL,
+	[AttemptNumber] [int] NOT NULL,
+	[ProviderReference] [varchar](150) NULL,
+	[Result] [varchar](12) NOT NULL,
+	[RequestedAt] [datetime2](3) NOT NULL,
+	[ResponseCode] [varchar](100) NULL,
+	[CreatedAt] [datetime2](3) NOT NULL,
+	[UpdatedAt] [datetime2](3) NOT NULL,
+ CONSTRAINT [PK_RefundAttempt] PRIMARY KEY CLUSTERED 
+(
+	[RefundAttemptID] ASC
+)WITH (PAD_INDEX = OFF, STATISTICS_NORECOMPUTE = OFF, IGNORE_DUP_KEY = OFF, ALLOW_ROW_LOCKS = ON, ALLOW_PAGE_LOCKS = ON, OPTIMIZE_FOR_SEQUENTIAL_KEY = OFF) ON [PRIMARY],
+ CONSTRAINT [UQ_RefundAttempt_1] UNIQUE NONCLUSTERED 
+(
+	[RefundID] ASC,
+	[AttemptNumber] ASC
+)WITH (PAD_INDEX = OFF, STATISTICS_NORECOMPUTE = OFF, IGNORE_DUP_KEY = OFF, ALLOW_ROW_LOCKS = ON, ALLOW_PAGE_LOCKS = ON, OPTIMIZE_FOR_SEQUENTIAL_KEY = OFF) ON [PRIMARY]
+) ON [PRIMARY]
+GO
+/****** Object:  Table [dbo].[Review]    Script Date: 14/10/2026 7:18:23 CH ******/
+SET ANSI_NULLS ON
+GO
+SET QUOTED_IDENTIFIER ON
+GO
+CREATE TABLE [dbo].[Review](
+	[ReviewID] [bigint] IDENTITY(1,1) NOT NULL,
+	[AccountID] [bigint] NOT NULL,
+	[MovieID] [bigint] NOT NULL,
+	[Rating] [tinyint] NOT NULL,
+	[Comment] [nvarchar](2000) NOT NULL,
+	[Status] [varchar](12) NOT NULL,
+	[ModerationReason] [nvarchar](500) NULL,
+	[CreatedAt] [datetime2](3) NOT NULL,
+	[UpdatedAt] [datetime2](3) NOT NULL,
+ CONSTRAINT [PK_Review] PRIMARY KEY CLUSTERED 
+(
+	[ReviewID] ASC
+)WITH (PAD_INDEX = OFF, STATISTICS_NORECOMPUTE = OFF, IGNORE_DUP_KEY = OFF, ALLOW_ROW_LOCKS = ON, ALLOW_PAGE_LOCKS = ON, OPTIMIZE_FOR_SEQUENTIAL_KEY = OFF) ON [PRIMARY],
+ CONSTRAINT [UQ_Review_1] UNIQUE NONCLUSTERED 
+(
+	[AccountID] ASC,
+	[MovieID] ASC
+)WITH (PAD_INDEX = OFF, STATISTICS_NORECOMPUTE = OFF, IGNORE_DUP_KEY = OFF, ALLOW_ROW_LOCKS = ON, ALLOW_PAGE_LOCKS = ON, OPTIMIZE_FOR_SEQUENTIAL_KEY = OFF) ON [PRIMARY]
+) ON [PRIMARY]
+GO
+/****** Object:  Table [dbo].[Room]    Script Date: 14/10/2026 7:18:23 CH ******/
+SET ANSI_NULLS ON
+GO
+SET QUOTED_IDENTIFIER ON
+GO
+CREATE TABLE [dbo].[Room](
+	[RoomID] [bigint] IDENTITY(1,1) NOT NULL,
+	[Name] [nvarchar](100) NOT NULL,
+	[Status] [varchar](12) NOT NULL,
+	[CreatedAt] [datetime2](3) NOT NULL,
+	[UpdatedAt] [datetime2](3) NOT NULL,
+ CONSTRAINT [PK_Room] PRIMARY KEY CLUSTERED 
+(
+	[RoomID] ASC
+)WITH (PAD_INDEX = OFF, STATISTICS_NORECOMPUTE = OFF, IGNORE_DUP_KEY = OFF, ALLOW_ROW_LOCKS = ON, ALLOW_PAGE_LOCKS = ON, OPTIMIZE_FOR_SEQUENTIAL_KEY = OFF) ON [PRIMARY],
+ CONSTRAINT [UQ_Room_1] UNIQUE NONCLUSTERED 
+(
+	[Name] ASC
+)WITH (PAD_INDEX = OFF, STATISTICS_NORECOMPUTE = OFF, IGNORE_DUP_KEY = OFF, ALLOW_ROW_LOCKS = ON, ALLOW_PAGE_LOCKS = ON, OPTIMIZE_FOR_SEQUENTIAL_KEY = OFF) ON [PRIMARY]
+) ON [PRIMARY]
+GO
+/****** Object:  Table [dbo].[Seat]    Script Date: 14/10/2026 7:18:23 CH ******/
+SET ANSI_NULLS ON
+GO
+SET QUOTED_IDENTIFIER ON
+GO
+CREATE TABLE [dbo].[Seat](
+	[SeatID] [bigint] IDENTITY(1,1) NOT NULL,
+	[RoomID] [bigint] NOT NULL,
+	[SeatTypeID] [bigint] NOT NULL,
+	[SeatCode] [nvarchar](10) NOT NULL,
+	[RowLabel] [nvarchar](10) NOT NULL,
+	[SeatNumber] [int] NOT NULL,
+	[Status] [varchar](12) NOT NULL,
+	[CreatedAt] [datetime2](3) NOT NULL,
+	[UpdatedAt] [datetime2](3) NOT NULL,
+ CONSTRAINT [PK_Seat] PRIMARY KEY CLUSTERED 
+(
+	[SeatID] ASC
+)WITH (PAD_INDEX = OFF, STATISTICS_NORECOMPUTE = OFF, IGNORE_DUP_KEY = OFF, ALLOW_ROW_LOCKS = ON, ALLOW_PAGE_LOCKS = ON, OPTIMIZE_FOR_SEQUENTIAL_KEY = OFF) ON [PRIMARY],
+ CONSTRAINT [UQ_Seat_1] UNIQUE NONCLUSTERED 
+(
+	[RoomID] ASC,
+	[SeatCode] ASC
+)WITH (PAD_INDEX = OFF, STATISTICS_NORECOMPUTE = OFF, IGNORE_DUP_KEY = OFF, ALLOW_ROW_LOCKS = ON, ALLOW_PAGE_LOCKS = ON, OPTIMIZE_FOR_SEQUENTIAL_KEY = OFF) ON [PRIMARY],
+ CONSTRAINT [UQ_Seat_2] UNIQUE NONCLUSTERED 
+(
+	[SeatID] ASC,
+	[RoomID] ASC
+)WITH (PAD_INDEX = OFF, STATISTICS_NORECOMPUTE = OFF, IGNORE_DUP_KEY = OFF, ALLOW_ROW_LOCKS = ON, ALLOW_PAGE_LOCKS = ON, OPTIMIZE_FOR_SEQUENTIAL_KEY = OFF) ON [PRIMARY]
+) ON [PRIMARY]
+GO
+/****** Object:  Table [dbo].[SeatType]    Script Date: 14/10/2026 7:18:23 CH ******/
+SET ANSI_NULLS ON
+GO
+SET QUOTED_IDENTIFIER ON
+GO
+CREATE TABLE [dbo].[SeatType](
+	[SeatTypeID] [bigint] IDENTITY(1,1) NOT NULL,
+	[Name] [nvarchar](50) NOT NULL,
+	[CreatedAt] [datetime2](3) NOT NULL,
+	[UpdatedAt] [datetime2](3) NOT NULL,
+ CONSTRAINT [PK_SeatType] PRIMARY KEY CLUSTERED 
+(
+	[SeatTypeID] ASC
+)WITH (PAD_INDEX = OFF, STATISTICS_NORECOMPUTE = OFF, IGNORE_DUP_KEY = OFF, ALLOW_ROW_LOCKS = ON, ALLOW_PAGE_LOCKS = ON, OPTIMIZE_FOR_SEQUENTIAL_KEY = OFF) ON [PRIMARY],
+ CONSTRAINT [UQ_SeatType_1] UNIQUE NONCLUSTERED 
+(
+	[Name] ASC
+)WITH (PAD_INDEX = OFF, STATISTICS_NORECOMPUTE = OFF, IGNORE_DUP_KEY = OFF, ALLOW_ROW_LOCKS = ON, ALLOW_PAGE_LOCKS = ON, OPTIMIZE_FOR_SEQUENTIAL_KEY = OFF) ON [PRIMARY]
+) ON [PRIMARY]
+GO
+/****** Object:  Table [dbo].[Showtime]    Script Date: 14/10/2026 7:18:23 CH ******/
+SET ANSI_NULLS ON
+GO
+SET QUOTED_IDENTIFIER ON
+GO
+CREATE TABLE [dbo].[Showtime](
+	[ShowtimeID] [bigint] IDENTITY(1,1) NOT NULL,
+	[MovieID] [bigint] NOT NULL,
+	[RoomID] [bigint] NOT NULL,
+	[StartAt] [datetime2](3) NOT NULL,
+	[EndAt] [datetime2](3) NOT NULL,
+	[CleanupMinutes] [int] NOT NULL,
+	[SalesCloseAt]  AS (dateadd(minute,(-15),[StartAt])) PERSISTED,
+	[Status] [varchar](12) NOT NULL,
+	[CreatedAt] [datetime2](3) NOT NULL,
+	[UpdatedAt] [datetime2](3) NOT NULL,
+ CONSTRAINT [PK_Showtime] PRIMARY KEY CLUSTERED 
+(
+	[ShowtimeID] ASC
+)WITH (PAD_INDEX = OFF, STATISTICS_NORECOMPUTE = OFF, IGNORE_DUP_KEY = OFF, ALLOW_ROW_LOCKS = ON, ALLOW_PAGE_LOCKS = ON, OPTIMIZE_FOR_SEQUENTIAL_KEY = OFF) ON [PRIMARY],
+ CONSTRAINT [UQ_Showtime_1] UNIQUE NONCLUSTERED 
+(
+	[ShowtimeID] ASC,
+	[RoomID] ASC
+)WITH (PAD_INDEX = OFF, STATISTICS_NORECOMPUTE = OFF, IGNORE_DUP_KEY = OFF, ALLOW_ROW_LOCKS = ON, ALLOW_PAGE_LOCKS = ON, OPTIMIZE_FOR_SEQUENTIAL_KEY = OFF) ON [PRIMARY]
+) ON [PRIMARY]
+GO
+/****** Object:  Table [dbo].[ShowtimePrice]    Script Date: 14/10/2026 7:18:23 CH ******/
+SET ANSI_NULLS ON
+GO
+SET QUOTED_IDENTIFIER ON
+GO
+CREATE TABLE [dbo].[ShowtimePrice](
+	[ShowtimePriceID] [bigint] IDENTITY(1,1) NOT NULL,
+	[ShowtimeID] [bigint] NOT NULL,
+	[SeatTypeID] [bigint] NOT NULL,
+	[UnitPrice] [decimal](18, 2) NOT NULL,
+	[CreatedAt] [datetime2](3) NOT NULL,
+	[UpdatedAt] [datetime2](3) NOT NULL,
+ CONSTRAINT [PK_ShowtimePrice] PRIMARY KEY CLUSTERED 
+(
+	[ShowtimePriceID] ASC
+)WITH (PAD_INDEX = OFF, STATISTICS_NORECOMPUTE = OFF, IGNORE_DUP_KEY = OFF, ALLOW_ROW_LOCKS = ON, ALLOW_PAGE_LOCKS = ON, OPTIMIZE_FOR_SEQUENTIAL_KEY = OFF) ON [PRIMARY],
+ CONSTRAINT [UQ_ShowtimePrice_1] UNIQUE NONCLUSTERED 
+(
+	[ShowtimeID] ASC,
+	[SeatTypeID] ASC
+)WITH (PAD_INDEX = OFF, STATISTICS_NORECOMPUTE = OFF, IGNORE_DUP_KEY = OFF, ALLOW_ROW_LOCKS = ON, ALLOW_PAGE_LOCKS = ON, OPTIMIZE_FOR_SEQUENTIAL_KEY = OFF) ON [PRIMARY]
+) ON [PRIMARY]
+GO
+/****** Object:  Table [dbo].[ShowtimeSeat]    Script Date: 14/10/2026 7:18:23 CH ******/
+SET ANSI_NULLS ON
+GO
+SET QUOTED_IDENTIFIER ON
+GO
+CREATE TABLE [dbo].[ShowtimeSeat](
+	[ShowtimeSeatID] [bigint] IDENTITY(1,1) NOT NULL,
+	[ShowtimeID] [bigint] NOT NULL,
+	[SeatID] [bigint] NOT NULL,
+	[RoomID] [bigint] NOT NULL,
+	[SeatTypeID] [bigint] NOT NULL,
+	[SeatCodeSnapshot] [nvarchar](10) NOT NULL,
+	[Status] [varchar](12) NOT NULL,
+	[CurrentHoldBookingID] [bigint] NULL,
+	[HoldExpiresAt] [datetime2](3) NULL,
+	[CurrentBookingSeatID] [bigint] NULL,
+	[CurrentHoldGeneration] [int] NULL,
+	[CreatedAt] [datetime2](3) NOT NULL,
+	[UpdatedAt] [datetime2](3) NOT NULL,
+ CONSTRAINT [PK_ShowtimeSeat] PRIMARY KEY CLUSTERED 
+(
+	[ShowtimeSeatID] ASC
+)WITH (PAD_INDEX = OFF, STATISTICS_NORECOMPUTE = OFF, IGNORE_DUP_KEY = OFF, ALLOW_ROW_LOCKS = ON, ALLOW_PAGE_LOCKS = ON, OPTIMIZE_FOR_SEQUENTIAL_KEY = OFF) ON [PRIMARY],
+ CONSTRAINT [UQ_ShowtimeSeat_1] UNIQUE NONCLUSTERED 
+(
+	[ShowtimeID] ASC,
+	[SeatID] ASC
+)WITH (PAD_INDEX = OFF, STATISTICS_NORECOMPUTE = OFF, IGNORE_DUP_KEY = OFF, ALLOW_ROW_LOCKS = ON, ALLOW_PAGE_LOCKS = ON, OPTIMIZE_FOR_SEQUENTIAL_KEY = OFF) ON [PRIMARY],
+ CONSTRAINT [UQ_ShowtimeSeat_2] UNIQUE NONCLUSTERED 
+(
+	[ShowtimeSeatID] ASC,
+	[ShowtimeID] ASC
+)WITH (PAD_INDEX = OFF, STATISTICS_NORECOMPUTE = OFF, IGNORE_DUP_KEY = OFF, ALLOW_ROW_LOCKS = ON, ALLOW_PAGE_LOCKS = ON, OPTIMIZE_FOR_SEQUENTIAL_KEY = OFF) ON [PRIMARY]
+) ON [PRIMARY]
+GO
+/****** Object:  Table [dbo].[Ticket]    Script Date: 14/10/2026 7:18:23 CH ******/
+SET ANSI_NULLS ON
+GO
+SET QUOTED_IDENTIFIER ON
+GO
+CREATE TABLE [dbo].[Ticket](
+	[TicketID] [bigint] IDENTITY(1,1) NOT NULL,
+	[BookingSeatID] [bigint] NOT NULL,
+	[TicketCode] [uniqueidentifier] NOT NULL,
+	[Status] [varchar](10) NOT NULL,
+	[IssuedAt] [datetime2](3) NOT NULL,
+	[VoidedAt] [datetime2](3) NULL,
+	[CreatedAt] [datetime2](3) NOT NULL,
+	[UpdatedAt] [datetime2](3) NOT NULL,
+ CONSTRAINT [PK_Ticket] PRIMARY KEY CLUSTERED 
+(
+	[TicketID] ASC
+)WITH (PAD_INDEX = OFF, STATISTICS_NORECOMPUTE = OFF, IGNORE_DUP_KEY = OFF, ALLOW_ROW_LOCKS = ON, ALLOW_PAGE_LOCKS = ON, OPTIMIZE_FOR_SEQUENTIAL_KEY = OFF) ON [PRIMARY],
+ CONSTRAINT [UQ_Ticket_1] UNIQUE NONCLUSTERED 
+(
+	[BookingSeatID] ASC
+)WITH (PAD_INDEX = OFF, STATISTICS_NORECOMPUTE = OFF, IGNORE_DUP_KEY = OFF, ALLOW_ROW_LOCKS = ON, ALLOW_PAGE_LOCKS = ON, OPTIMIZE_FOR_SEQUENTIAL_KEY = OFF) ON [PRIMARY],
+ CONSTRAINT [UQ_Ticket_2] UNIQUE NONCLUSTERED 
+(
+	[TicketCode] ASC
+)WITH (PAD_INDEX = OFF, STATISTICS_NORECOMPUTE = OFF, IGNORE_DUP_KEY = OFF, ALLOW_ROW_LOCKS = ON, ALLOW_PAGE_LOCKS = ON, OPTIMIZE_FOR_SEQUENTIAL_KEY = OFF) ON [PRIMARY]
+) ON [PRIMARY]
+GO
+SET ANSI_PADDING ON
+GO
+/****** Object:  Index [IX_Account_14]    Script Date: 14/10/2026 7:18:23 CH ******/
+CREATE UNIQUE NONCLUSTERED INDEX [IX_Account_14] ON [dbo].[Account]
+(
+	[GoogleSubject] ASC
+)
+WHERE ([GoogleSubject] IS NOT NULL)
+WITH (PAD_INDEX = OFF, STATISTICS_NORECOMPUTE = OFF, SORT_IN_TEMPDB = OFF, IGNORE_DUP_KEY = OFF, DROP_EXISTING = OFF, ONLINE = OFF, ALLOW_ROW_LOCKS = ON, ALLOW_PAGE_LOCKS = ON, OPTIMIZE_FOR_SEQUENTIAL_KEY = OFF) ON [PRIMARY]
+GO
+SET ANSI_PADDING ON
+GO
+/****** Object:  Index [IX_AuditRecord_13]    Script Date: 14/10/2026 7:18:23 CH ******/
+CREATE NONCLUSTERED INDEX [IX_AuditRecord_13] ON [dbo].[AuditRecord]
+(
+	[TargetType] ASC,
+	[TargetReference] ASC,
+	[OccurredAt] ASC
+)WITH (PAD_INDEX = OFF, STATISTICS_NORECOMPUTE = OFF, SORT_IN_TEMPDB = OFF, DROP_EXISTING = OFF, ONLINE = OFF, ALLOW_ROW_LOCKS = ON, ALLOW_PAGE_LOCKS = ON, OPTIMIZE_FOR_SEQUENTIAL_KEY = OFF) ON [PRIMARY]
+GO
+SET ANSI_PADDING ON
+GO
+/****** Object:  Index [IX_AuthSession_AccountStatus]    Script Date: 14/10/2026 7:18:23 CH ******/
+CREATE NONCLUSTERED INDEX [IX_AuthSession_AccountStatus] ON [dbo].[AuthSession]
+(
+	[AccountID] ASC,
+	[Status] ASC
+)
+INCLUDE([TokenFamilyID],[ExpiresAt]) WITH (PAD_INDEX = OFF, STATISTICS_NORECOMPUTE = OFF, SORT_IN_TEMPDB = OFF, DROP_EXISTING = OFF, ONLINE = OFF, ALLOW_ROW_LOCKS = ON, ALLOW_PAGE_LOCKS = ON, OPTIMIZE_FOR_SEQUENTIAL_KEY = OFF) ON [PRIMARY]
+GO
+SET ANSI_PADDING ON
+GO
+/****** Object:  Index [IX_AuthSession_StatusExpiry]    Script Date: 14/10/2026 7:18:23 CH ******/
+CREATE NONCLUSTERED INDEX [IX_AuthSession_StatusExpiry] ON [dbo].[AuthSession]
+(
+	[Status] ASC,
+	[ExpiresAt] ASC
+)WITH (PAD_INDEX = OFF, STATISTICS_NORECOMPUTE = OFF, SORT_IN_TEMPDB = OFF, DROP_EXISTING = OFF, ONLINE = OFF, ALLOW_ROW_LOCKS = ON, ALLOW_PAGE_LOCKS = ON, OPTIMIZE_FOR_SEQUENTIAL_KEY = OFF) ON [PRIMARY]
+GO
+/****** Object:  Index [UX_AuthSession_ActiveFamily]    Script Date: 14/10/2026 7:18:23 CH ******/
+CREATE UNIQUE NONCLUSTERED INDEX [UX_AuthSession_ActiveFamily] ON [dbo].[AuthSession]
+(
+	[TokenFamilyID] ASC
+)
+WHERE ([Status]='ACTIVE')
+WITH (PAD_INDEX = OFF, STATISTICS_NORECOMPUTE = OFF, SORT_IN_TEMPDB = OFF, IGNORE_DUP_KEY = OFF, DROP_EXISTING = OFF, ONLINE = OFF, ALLOW_ROW_LOCKS = ON, ALLOW_PAGE_LOCKS = ON, OPTIMIZE_FOR_SEQUENTIAL_KEY = OFF) ON [PRIMARY]
+GO
+/****** Object:  Index [UX_AuthSession_Parent]    Script Date: 14/10/2026 7:18:23 CH ******/
+CREATE UNIQUE NONCLUSTERED INDEX [UX_AuthSession_Parent] ON [dbo].[AuthSession]
+(
+	[ParentAuthSessionID] ASC
+)
+WHERE ([ParentAuthSessionID] IS NOT NULL)
+WITH (PAD_INDEX = OFF, STATISTICS_NORECOMPUTE = OFF, SORT_IN_TEMPDB = OFF, IGNORE_DUP_KEY = OFF, DROP_EXISTING = OFF, ONLINE = OFF, ALLOW_ROW_LOCKS = ON, ALLOW_PAGE_LOCKS = ON, OPTIMIZE_FOR_SEQUENTIAL_KEY = OFF) ON [PRIMARY]
+GO
+SET ANSI_PADDING ON
+GO
+/****** Object:  Index [IX_Booking_15]    Script Date: 14/10/2026 7:18:23 CH ******/
+CREATE NONCLUSTERED INDEX [IX_Booking_15] ON [dbo].[Booking]
+(
+	[Status] ASC,
+	[HoldExpiresAt] ASC
+)WITH (PAD_INDEX = OFF, STATISTICS_NORECOMPUTE = OFF, SORT_IN_TEMPDB = OFF, DROP_EXISTING = OFF, ONLINE = OFF, ALLOW_ROW_LOCKS = ON, ALLOW_PAGE_LOCKS = ON, OPTIMIZE_FOR_SEQUENTIAL_KEY = OFF) ON [PRIMARY]
+GO
+/****** Object:  Index [IX_Booking_2]    Script Date: 14/10/2026 7:18:23 CH ******/
+CREATE NONCLUSTERED INDEX [IX_Booking_2] ON [dbo].[Booking]
+(
+	[AccountID] ASC,
+	[CreatedAt] ASC
+)WITH (PAD_INDEX = OFF, STATISTICS_NORECOMPUTE = OFF, SORT_IN_TEMPDB = OFF, DROP_EXISTING = OFF, ONLINE = OFF, ALLOW_ROW_LOCKS = ON, ALLOW_PAGE_LOCKS = ON, OPTIMIZE_FOR_SEQUENTIAL_KEY = OFF) ON [PRIMARY]
+GO
+SET ANSI_PADDING ON
+GO
+/****** Object:  Index [IX_Booking_3]    Script Date: 14/10/2026 7:18:23 CH ******/
+CREATE NONCLUSTERED INDEX [IX_Booking_3] ON [dbo].[Booking]
+(
+	[ShowtimeID] ASC,
+	[Status] ASC
+)WITH (PAD_INDEX = OFF, STATISTICS_NORECOMPUTE = OFF, SORT_IN_TEMPDB = OFF, DROP_EXISTING = OFF, ONLINE = OFF, ALLOW_ROW_LOCKS = ON, ALLOW_PAGE_LOCKS = ON, OPTIMIZE_FOR_SEQUENTIAL_KEY = OFF) ON [PRIMARY]
+GO
+/****** Object:  Index [IX_Notification_10]    Script Date: 14/10/2026 7:18:23 CH ******/
+CREATE NONCLUSTERED INDEX [IX_Notification_10] ON [dbo].[Notification]
+(
+	[AccountID] ASC,
+	[ReadAt] ASC,
+	[CreatedAt] ASC
+)WITH (PAD_INDEX = OFF, STATISTICS_NORECOMPUTE = OFF, SORT_IN_TEMPDB = OFF, DROP_EXISTING = OFF, ONLINE = OFF, ALLOW_ROW_LOCKS = ON, ALLOW_PAGE_LOCKS = ON, OPTIMIZE_FOR_SEQUENTIAL_KEY = OFF) ON [PRIMARY]
+GO
+SET ANSI_PADDING ON
+GO
+/****** Object:  Index [IX_OutboxEvent_11]    Script Date: 14/10/2026 7:18:23 CH ******/
+CREATE NONCLUSTERED INDEX [IX_OutboxEvent_11] ON [dbo].[OutboxEvent]
+(
+	[Status] ASC,
+	[AvailableAt] ASC
+)WITH (PAD_INDEX = OFF, STATISTICS_NORECOMPUTE = OFF, SORT_IN_TEMPDB = OFF, DROP_EXISTING = OFF, ONLINE = OFF, ALLOW_ROW_LOCKS = ON, ALLOW_PAGE_LOCKS = ON, OPTIMIZE_FOR_SEQUENTIAL_KEY = OFF) ON [PRIMARY]
+GO
+SET ANSI_PADDING ON
+GO
+/****** Object:  Index [IX_PaymentAttempt_1]    Script Date: 14/10/2026 7:18:23 CH ******/
+CREATE UNIQUE NONCLUSTERED INDEX [IX_PaymentAttempt_1] ON [dbo].[PaymentAttempt]
+(
+	[Provider] ASC,
+	[ProviderReference] ASC
+)
+WHERE ([ProviderReference] IS NOT NULL)
+WITH (PAD_INDEX = OFF, STATISTICS_NORECOMPUTE = OFF, SORT_IN_TEMPDB = OFF, IGNORE_DUP_KEY = OFF, DROP_EXISTING = OFF, ONLINE = OFF, ALLOW_ROW_LOCKS = ON, ALLOW_PAGE_LOCKS = ON, OPTIMIZE_FOR_SEQUENTIAL_KEY = OFF) ON [PRIMARY]
+GO
+/****** Object:  Index [IX_PaymentAttempt_7]    Script Date: 14/10/2026 7:18:23 CH ******/
+CREATE NONCLUSTERED INDEX [IX_PaymentAttempt_7] ON [dbo].[PaymentAttempt]
+(
+	[BookingID] ASC,
+	[CreatedAt] ASC
+)WITH (PAD_INDEX = OFF, STATISTICS_NORECOMPUTE = OFF, SORT_IN_TEMPDB = OFF, DROP_EXISTING = OFF, ONLINE = OFF, ALLOW_ROW_LOCKS = ON, ALLOW_PAGE_LOCKS = ON, OPTIMIZE_FOR_SEQUENTIAL_KEY = OFF) ON [PRIMARY]
+GO
+SET ANSI_PADDING ON
+GO
+/****** Object:  Index [IX_PaymentAttempt_8]    Script Date: 14/10/2026 7:18:23 CH ******/
+CREATE NONCLUSTERED INDEX [IX_PaymentAttempt_8] ON [dbo].[PaymentAttempt]
+(
+	[Status] ASC,
+	[NextCheckAt] ASC
+)WITH (PAD_INDEX = OFF, STATISTICS_NORECOMPUTE = OFF, SORT_IN_TEMPDB = OFF, DROP_EXISTING = OFF, ONLINE = OFF, ALLOW_ROW_LOCKS = ON, ALLOW_PAGE_LOCKS = ON, OPTIMIZE_FOR_SEQUENTIAL_KEY = OFF) ON [PRIMARY]
+GO
+SET ANSI_PADDING ON
+GO
+/****** Object:  Index [IX_Refund_9]    Script Date: 14/10/2026 7:18:23 CH ******/
+CREATE NONCLUSTERED INDEX [IX_Refund_9] ON [dbo].[Refund]
+(
+	[Status] ASC,
+	[NextCheckAt] ASC
+)WITH (PAD_INDEX = OFF, STATISTICS_NORECOMPUTE = OFF, SORT_IN_TEMPDB = OFF, DROP_EXISTING = OFF, ONLINE = OFF, ALLOW_ROW_LOCKS = ON, ALLOW_PAGE_LOCKS = ON, OPTIMIZE_FOR_SEQUENTIAL_KEY = OFF) ON [PRIMARY]
+GO
+SET ANSI_PADDING ON
+GO
+/****** Object:  Index [IX_Review_12]    Script Date: 14/10/2026 7:18:23 CH ******/
+CREATE NONCLUSTERED INDEX [IX_Review_12] ON [dbo].[Review]
+(
+	[MovieID] ASC,
+	[Status] ASC
+)WITH (PAD_INDEX = OFF, STATISTICS_NORECOMPUTE = OFF, SORT_IN_TEMPDB = OFF, DROP_EXISTING = OFF, ONLINE = OFF, ALLOW_ROW_LOCKS = ON, ALLOW_PAGE_LOCKS = ON, OPTIMIZE_FOR_SEQUENTIAL_KEY = OFF) ON [PRIMARY]
+GO
+/****** Object:  Index [IX_Showtime_4]    Script Date: 14/10/2026 7:18:23 CH ******/
+CREATE NONCLUSTERED INDEX [IX_Showtime_4] ON [dbo].[Showtime]
+(
+	[RoomID] ASC,
+	[StartAt] ASC
+)WITH (PAD_INDEX = OFF, STATISTICS_NORECOMPUTE = OFF, SORT_IN_TEMPDB = OFF, DROP_EXISTING = OFF, ONLINE = OFF, ALLOW_ROW_LOCKS = ON, ALLOW_PAGE_LOCKS = ON, OPTIMIZE_FOR_SEQUENTIAL_KEY = OFF) ON [PRIMARY]
+GO
+/****** Object:  Index [IX_Showtime_5]    Script Date: 14/10/2026 7:18:23 CH ******/
+CREATE NONCLUSTERED INDEX [IX_Showtime_5] ON [dbo].[Showtime]
+(
+	[MovieID] ASC,
+	[StartAt] ASC
+)WITH (PAD_INDEX = OFF, STATISTICS_NORECOMPUTE = OFF, SORT_IN_TEMPDB = OFF, DROP_EXISTING = OFF, ONLINE = OFF, ALLOW_ROW_LOCKS = ON, ALLOW_PAGE_LOCKS = ON, OPTIMIZE_FOR_SEQUENTIAL_KEY = OFF) ON [PRIMARY]
+GO
+SET ANSI_PADDING ON
+GO
+/****** Object:  Index [IX_ShowtimeSeat_6]    Script Date: 14/10/2026 7:18:23 CH ******/
+CREATE NONCLUSTERED INDEX [IX_ShowtimeSeat_6] ON [dbo].[ShowtimeSeat]
+(
+	[ShowtimeID] ASC,
+	[Status] ASC
+)WITH (PAD_INDEX = OFF, STATISTICS_NORECOMPUTE = OFF, SORT_IN_TEMPDB = OFF, DROP_EXISTING = OFF, ONLINE = OFF, ALLOW_ROW_LOCKS = ON, ALLOW_PAGE_LOCKS = ON, OPTIMIZE_FOR_SEQUENTIAL_KEY = OFF) ON [PRIMARY]
+GO
+ALTER TABLE [dbo].[Account] ADD  DEFAULT ((0)) FOR [EmailVerified]
+GO
+ALTER TABLE [dbo].[Account] ADD  CONSTRAINT [DF_Account_CreatedAt]  DEFAULT (sysutcdatetime()) FOR [CreatedAt]
+GO
+ALTER TABLE [dbo].[Account] ADD  CONSTRAINT [DF_Account_UpdatedAt]  DEFAULT (sysutcdatetime()) FOR [UpdatedAt]
+GO
+ALTER TABLE [dbo].[AuditRecord] ADD  CONSTRAINT [DF_AuditRecord_CreatedAt]  DEFAULT (sysutcdatetime()) FOR [CreatedAt]
+GO
+ALTER TABLE [dbo].[AuditRecord] ADD  CONSTRAINT [DF_AuditRecord_UpdatedAt]  DEFAULT (sysutcdatetime()) FOR [UpdatedAt]
+GO
+ALTER TABLE [dbo].[AuthSession] ADD  CONSTRAINT [DF_AuthSession_TokenFamilyID]  DEFAULT (newid()) FOR [TokenFamilyID]
+GO
+ALTER TABLE [dbo].[AuthSession] ADD  CONSTRAINT [DF_AuthSession_Status]  DEFAULT ('ACTIVE') FOR [Status]
+GO
+ALTER TABLE [dbo].[AuthSession] ADD  CONSTRAINT [DF_AuthSession_CreatedAt]  DEFAULT (sysutcdatetime()) FOR [CreatedAt]
+GO
+ALTER TABLE [dbo].[AuthSession] ADD  CONSTRAINT [DF_AuthSession_UpdatedAt]  DEFAULT (sysutcdatetime()) FOR [UpdatedAt]
+GO
+ALTER TABLE [dbo].[Booking] ADD  DEFAULT (newid()) FOR [BookingCode]
+GO
+ALTER TABLE [dbo].[Booking] ADD  DEFAULT ('VND') FOR [Currency]
+GO
+ALTER TABLE [dbo].[Booking] ADD  DEFAULT ((1)) FOR [HoldGeneration]
+GO
+ALTER TABLE [dbo].[Booking] ADD  CONSTRAINT [DF_Booking_CreatedAt]  DEFAULT (sysutcdatetime()) FOR [CreatedAt]
+GO
+ALTER TABLE [dbo].[Booking] ADD  CONSTRAINT [DF_Booking_UpdatedAt]  DEFAULT (sysutcdatetime()) FOR [UpdatedAt]
+GO
+ALTER TABLE [dbo].[BookingFood] ADD  CONSTRAINT [DF_BookingFood_CreatedAt]  DEFAULT (sysutcdatetime()) FOR [CreatedAt]
+GO
+ALTER TABLE [dbo].[BookingFood] ADD  CONSTRAINT [DF_BookingFood_UpdatedAt]  DEFAULT (sysutcdatetime()) FOR [UpdatedAt]
+GO
+ALTER TABLE [dbo].[BookingSeat] ADD  CONSTRAINT [DF_BookingSeat_CreatedAt]  DEFAULT (sysutcdatetime()) FOR [CreatedAt]
+GO
+ALTER TABLE [dbo].[BookingSeat] ADD  CONSTRAINT [DF_BookingSeat_UpdatedAt]  DEFAULT (sysutcdatetime()) FOR [UpdatedAt]
+GO
+ALTER TABLE [dbo].[FoodProduct] ADD  CONSTRAINT [DF_FoodProduct_CreatedAt]  DEFAULT (sysutcdatetime()) FOR [CreatedAt]
+GO
+ALTER TABLE [dbo].[FoodProduct] ADD  CONSTRAINT [DF_FoodProduct_UpdatedAt]  DEFAULT (sysutcdatetime()) FOR [UpdatedAt]
+GO
+ALTER TABLE [dbo].[Genre] ADD  CONSTRAINT [DF_Genre_CreatedAt]  DEFAULT (sysutcdatetime()) FOR [CreatedAt]
+GO
+ALTER TABLE [dbo].[Genre] ADD  CONSTRAINT [DF_Genre_UpdatedAt]  DEFAULT (sysutcdatetime()) FOR [UpdatedAt]
+GO
+ALTER TABLE [dbo].[IdempotencyRequest] ADD  CONSTRAINT [DF_IdempotencyRequest_CreatedAt]  DEFAULT (sysutcdatetime()) FOR [CreatedAt]
+GO
+ALTER TABLE [dbo].[IdempotencyRequest] ADD  CONSTRAINT [DF_IdempotencyRequest_UpdatedAt]  DEFAULT (sysutcdatetime()) FOR [UpdatedAt]
+GO
+ALTER TABLE [dbo].[Movie] ADD  CONSTRAINT [DF_Movie_CreatedAt]  DEFAULT (sysutcdatetime()) FOR [CreatedAt]
+GO
+ALTER TABLE [dbo].[Movie] ADD  CONSTRAINT [DF_Movie_UpdatedAt]  DEFAULT (sysutcdatetime()) FOR [UpdatedAt]
+GO
+ALTER TABLE [dbo].[MovieGenre] ADD  CONSTRAINT [DF_MovieGenre_CreatedAt]  DEFAULT (sysutcdatetime()) FOR [CreatedAt]
+GO
+ALTER TABLE [dbo].[MovieGenre] ADD  CONSTRAINT [DF_MovieGenre_UpdatedAt]  DEFAULT (sysutcdatetime()) FOR [UpdatedAt]
+GO
+ALTER TABLE [dbo].[NewsArticle] ADD  CONSTRAINT [DF_NewsArticle_CreatedAt]  DEFAULT (sysutcdatetime()) FOR [CreatedAt]
+GO
+ALTER TABLE [dbo].[NewsArticle] ADD  CONSTRAINT [DF_NewsArticle_UpdatedAt]  DEFAULT (sysutcdatetime()) FOR [UpdatedAt]
+GO
+ALTER TABLE [dbo].[Notification] ADD  CONSTRAINT [DF_Notification_CreatedAt]  DEFAULT (sysutcdatetime()) FOR [CreatedAt]
+GO
+ALTER TABLE [dbo].[Notification] ADD  CONSTRAINT [DF_Notification_UpdatedAt]  DEFAULT (sysutcdatetime()) FOR [UpdatedAt]
+GO
+ALTER TABLE [dbo].[OtpChallenge] ADD  DEFAULT ((0)) FOR [FailedAttempts]
+GO
+ALTER TABLE [dbo].[OtpChallenge] ADD  CONSTRAINT [DF_OtpChallenge_CreatedAt]  DEFAULT (sysutcdatetime()) FOR [CreatedAt]
+GO
+ALTER TABLE [dbo].[OtpChallenge] ADD  CONSTRAINT [DF_OtpChallenge_UpdatedAt]  DEFAULT (sysutcdatetime()) FOR [UpdatedAt]
+GO
+ALTER TABLE [dbo].[OutboxEvent] ADD  DEFAULT (newid()) FOR [EventID]
+GO
+ALTER TABLE [dbo].[OutboxEvent] ADD  DEFAULT ((0)) FOR [AttemptCount]
+GO
+ALTER TABLE [dbo].[OutboxEvent] ADD  CONSTRAINT [DF_OutboxEvent_CreatedAt]  DEFAULT (sysutcdatetime()) FOR [CreatedAt]
+GO
+ALTER TABLE [dbo].[OutboxEvent] ADD  CONSTRAINT [DF_OutboxEvent_UpdatedAt]  DEFAULT (sysutcdatetime()) FOR [UpdatedAt]
+GO
+ALTER TABLE [dbo].[PaymentAttempt] ADD  DEFAULT (newid()) FOR [MerchantReference]
+GO
+ALTER TABLE [dbo].[PaymentAttempt] ADD  DEFAULT ('VND') FOR [Currency]
+GO
+ALTER TABLE [dbo].[PaymentAttempt] ADD  CONSTRAINT [DF_PaymentAttempt_CreatedAt]  DEFAULT (sysutcdatetime()) FOR [CreatedAt]
+GO
+ALTER TABLE [dbo].[PaymentAttempt] ADD  CONSTRAINT [DF_PaymentAttempt_UpdatedAt]  DEFAULT (sysutcdatetime()) FOR [UpdatedAt]
+GO
+ALTER TABLE [dbo].[ProcessedEvent] ADD  CONSTRAINT [DF_ProcessedEvent_CreatedAt]  DEFAULT (sysutcdatetime()) FOR [CreatedAt]
+GO
+ALTER TABLE [dbo].[ProcessedEvent] ADD  CONSTRAINT [DF_ProcessedEvent_UpdatedAt]  DEFAULT (sysutcdatetime()) FOR [UpdatedAt]
+GO
+ALTER TABLE [dbo].[Refund] ADD  DEFAULT (newid()) FOR [RefundCode]
+GO
+ALTER TABLE [dbo].[Refund] ADD  DEFAULT ('VND') FOR [Currency]
+GO
+ALTER TABLE [dbo].[Refund] ADD  CONSTRAINT [DF_Refund_CreatedAt]  DEFAULT (sysutcdatetime()) FOR [CreatedAt]
+GO
+ALTER TABLE [dbo].[Refund] ADD  CONSTRAINT [DF_Refund_UpdatedAt]  DEFAULT (sysutcdatetime()) FOR [UpdatedAt]
+GO
+ALTER TABLE [dbo].[RefundAttempt] ADD  CONSTRAINT [DF_RefundAttempt_CreatedAt]  DEFAULT (sysutcdatetime()) FOR [CreatedAt]
+GO
+ALTER TABLE [dbo].[RefundAttempt] ADD  CONSTRAINT [DF_RefundAttempt_UpdatedAt]  DEFAULT (sysutcdatetime()) FOR [UpdatedAt]
+GO
+ALTER TABLE [dbo].[Review] ADD  CONSTRAINT [DF_Review_CreatedAt]  DEFAULT (sysutcdatetime()) FOR [CreatedAt]
+GO
+ALTER TABLE [dbo].[Review] ADD  CONSTRAINT [DF_Review_UpdatedAt]  DEFAULT (sysutcdatetime()) FOR [UpdatedAt]
+GO
+ALTER TABLE [dbo].[Room] ADD  CONSTRAINT [DF_Room_CreatedAt]  DEFAULT (sysutcdatetime()) FOR [CreatedAt]
+GO
+ALTER TABLE [dbo].[Room] ADD  CONSTRAINT [DF_Room_UpdatedAt]  DEFAULT (sysutcdatetime()) FOR [UpdatedAt]
+GO
+ALTER TABLE [dbo].[Seat] ADD  CONSTRAINT [DF_Seat_CreatedAt]  DEFAULT (sysutcdatetime()) FOR [CreatedAt]
+GO
+ALTER TABLE [dbo].[Seat] ADD  CONSTRAINT [DF_Seat_UpdatedAt]  DEFAULT (sysutcdatetime()) FOR [UpdatedAt]
+GO
+ALTER TABLE [dbo].[SeatType] ADD  CONSTRAINT [DF_SeatType_CreatedAt]  DEFAULT (sysutcdatetime()) FOR [CreatedAt]
+GO
+ALTER TABLE [dbo].[SeatType] ADD  CONSTRAINT [DF_SeatType_UpdatedAt]  DEFAULT (sysutcdatetime()) FOR [UpdatedAt]
+GO
+ALTER TABLE [dbo].[Showtime] ADD  DEFAULT ((15)) FOR [CleanupMinutes]
+GO
+ALTER TABLE [dbo].[Showtime] ADD  CONSTRAINT [DF_Showtime_CreatedAt]  DEFAULT (sysutcdatetime()) FOR [CreatedAt]
+GO
+ALTER TABLE [dbo].[Showtime] ADD  CONSTRAINT [DF_Showtime_UpdatedAt]  DEFAULT (sysutcdatetime()) FOR [UpdatedAt]
+GO
+ALTER TABLE [dbo].[ShowtimePrice] ADD  CONSTRAINT [DF_ShowtimePrice_CreatedAt]  DEFAULT (sysutcdatetime()) FOR [CreatedAt]
+GO
+ALTER TABLE [dbo].[ShowtimePrice] ADD  CONSTRAINT [DF_ShowtimePrice_UpdatedAt]  DEFAULT (sysutcdatetime()) FOR [UpdatedAt]
+GO
+ALTER TABLE [dbo].[ShowtimeSeat] ADD  CONSTRAINT [DF_ShowtimeSeat_CreatedAt]  DEFAULT (sysutcdatetime()) FOR [CreatedAt]
+GO
+ALTER TABLE [dbo].[ShowtimeSeat] ADD  CONSTRAINT [DF_ShowtimeSeat_UpdatedAt]  DEFAULT (sysutcdatetime()) FOR [UpdatedAt]
+GO
+ALTER TABLE [dbo].[Ticket] ADD  DEFAULT (newid()) FOR [TicketCode]
+GO
+ALTER TABLE [dbo].[Ticket] ADD  CONSTRAINT [DF_Ticket_CreatedAt]  DEFAULT (sysutcdatetime()) FOR [CreatedAt]
+GO
+ALTER TABLE [dbo].[Ticket] ADD  CONSTRAINT [DF_Ticket_UpdatedAt]  DEFAULT (sysutcdatetime()) FOR [UpdatedAt]
+GO
+ALTER TABLE [dbo].[AuditRecord]  WITH CHECK ADD  CONSTRAINT [FK_AuditRecord_28] FOREIGN KEY([ActorAccountID])
+REFERENCES [dbo].[Account] ([AccountID])
+GO
+ALTER TABLE [dbo].[AuditRecord] CHECK CONSTRAINT [FK_AuditRecord_28]
+GO
+ALTER TABLE [dbo].[AuthSession]  WITH CHECK ADD  CONSTRAINT [FK_AuthSession_Account] FOREIGN KEY([AccountID])
+REFERENCES [dbo].[Account] ([AccountID])
+GO
+ALTER TABLE [dbo].[AuthSession] CHECK CONSTRAINT [FK_AuthSession_Account]
+GO
+ALTER TABLE [dbo].[AuthSession]  WITH CHECK ADD  CONSTRAINT [FK_AuthSession_Parent] FOREIGN KEY([ParentAuthSessionID], [TokenFamilyID], [AccountID])
+REFERENCES [dbo].[AuthSession] ([AuthSessionID], [TokenFamilyID], [AccountID])
+GO
+ALTER TABLE [dbo].[AuthSession] CHECK CONSTRAINT [FK_AuthSession_Parent]
+GO
+ALTER TABLE [dbo].[Booking]  WITH CHECK ADD  CONSTRAINT [FK_Booking_10] FOREIGN KEY([AccountID])
+REFERENCES [dbo].[Account] ([AccountID])
+GO
+ALTER TABLE [dbo].[Booking] CHECK CONSTRAINT [FK_Booking_10]
+GO
+ALTER TABLE [dbo].[Booking]  WITH CHECK ADD  CONSTRAINT [FK_Booking_11] FOREIGN KEY([ShowtimeID])
+REFERENCES [dbo].[Showtime] ([ShowtimeID])
+GO
+ALTER TABLE [dbo].[Booking] CHECK CONSTRAINT [FK_Booking_11]
+GO
+ALTER TABLE [dbo].[BookingFood]  WITH CHECK ADD  CONSTRAINT [FK_BookingFood_18] FOREIGN KEY([BookingID])
+REFERENCES [dbo].[Booking] ([BookingID])
+GO
+ALTER TABLE [dbo].[BookingFood] CHECK CONSTRAINT [FK_BookingFood_18]
+GO
+ALTER TABLE [dbo].[BookingFood]  WITH CHECK ADD  CONSTRAINT [FK_BookingFood_19] FOREIGN KEY([FoodProductID])
+REFERENCES [dbo].[FoodProduct] ([FoodProductID])
+GO
+ALTER TABLE [dbo].[BookingFood] CHECK CONSTRAINT [FK_BookingFood_19]
+GO
+ALTER TABLE [dbo].[BookingSeat]  WITH CHECK ADD  CONSTRAINT [FK_BookingSeat_15] FOREIGN KEY([BookingID], [ShowtimeID])
+REFERENCES [dbo].[Booking] ([BookingID], [ShowtimeID])
+GO
+ALTER TABLE [dbo].[BookingSeat] CHECK CONSTRAINT [FK_BookingSeat_15]
+GO
+ALTER TABLE [dbo].[BookingSeat]  WITH CHECK ADD  CONSTRAINT [FK_BookingSeat_16] FOREIGN KEY([ShowtimeSeatID], [ShowtimeID])
+REFERENCES [dbo].[ShowtimeSeat] ([ShowtimeSeatID], [ShowtimeID])
+GO
+ALTER TABLE [dbo].[BookingSeat] CHECK CONSTRAINT [FK_BookingSeat_16]
+GO
+ALTER TABLE [dbo].[IdempotencyRequest]  WITH CHECK ADD  CONSTRAINT [FK_IdempotencyRequest_29] FOREIGN KEY([AccountID])
+REFERENCES [dbo].[Account] ([AccountID])
+GO
+ALTER TABLE [dbo].[IdempotencyRequest] CHECK CONSTRAINT [FK_IdempotencyRequest_29]
+GO
+ALTER TABLE [dbo].[IdempotencyRequest]  WITH CHECK ADD  CONSTRAINT [FK_IdempotencyRequest_30] FOREIGN KEY([BookingID])
+REFERENCES [dbo].[Booking] ([BookingID])
+GO
+ALTER TABLE [dbo].[IdempotencyRequest] CHECK CONSTRAINT [FK_IdempotencyRequest_30]
+GO
+ALTER TABLE [dbo].[MovieGenre]  WITH CHECK ADD  CONSTRAINT [FK_MovieGenre_2] FOREIGN KEY([MovieID])
+REFERENCES [dbo].[Movie] ([MovieID])
+GO
+ALTER TABLE [dbo].[MovieGenre] CHECK CONSTRAINT [FK_MovieGenre_2]
+GO
+ALTER TABLE [dbo].[MovieGenre]  WITH CHECK ADD  CONSTRAINT [FK_MovieGenre_3] FOREIGN KEY([GenreID])
+REFERENCES [dbo].[Genre] ([GenreID])
+GO
+ALTER TABLE [dbo].[MovieGenre] CHECK CONSTRAINT [FK_MovieGenre_3]
+GO
+ALTER TABLE [dbo].[Notification]  WITH CHECK ADD  CONSTRAINT [FK_Notification_26] FOREIGN KEY([AccountID])
+REFERENCES [dbo].[Account] ([AccountID])
+GO
+ALTER TABLE [dbo].[Notification] CHECK CONSTRAINT [FK_Notification_26]
+GO
+ALTER TABLE [dbo].[Notification]  WITH CHECK ADD  CONSTRAINT [FK_Notification_27] FOREIGN KEY([BookingID])
+REFERENCES [dbo].[Booking] ([BookingID])
+GO
+ALTER TABLE [dbo].[Notification] CHECK CONSTRAINT [FK_Notification_27]
+GO
+ALTER TABLE [dbo].[OtpChallenge]  WITH CHECK ADD  CONSTRAINT [FK_OtpChallenge_1] FOREIGN KEY([AccountID])
+REFERENCES [dbo].[Account] ([AccountID])
+GO
+ALTER TABLE [dbo].[OtpChallenge] CHECK CONSTRAINT [FK_OtpChallenge_1]
+GO
+ALTER TABLE [dbo].[PaymentAttempt]  WITH CHECK ADD  CONSTRAINT [FK_PaymentAttempt_20] FOREIGN KEY([BookingID])
+REFERENCES [dbo].[Booking] ([BookingID])
+GO
+ALTER TABLE [dbo].[PaymentAttempt] CHECK CONSTRAINT [FK_PaymentAttempt_20]
+GO
+ALTER TABLE [dbo].[Refund]  WITH CHECK ADD  CONSTRAINT [FK_Refund_21] FOREIGN KEY([PaymentAttemptID])
+REFERENCES [dbo].[PaymentAttempt] ([PaymentAttemptID])
+GO
+ALTER TABLE [dbo].[Refund] CHECK CONSTRAINT [FK_Refund_21]
+GO
+ALTER TABLE [dbo].[RefundAttempt]  WITH CHECK ADD  CONSTRAINT [FK_RefundAttempt_22] FOREIGN KEY([RefundID])
+REFERENCES [dbo].[Refund] ([RefundID])
+GO
+ALTER TABLE [dbo].[RefundAttempt] CHECK CONSTRAINT [FK_RefundAttempt_22]
+GO
+ALTER TABLE [dbo].[Review]  WITH CHECK ADD  CONSTRAINT [FK_Review_24] FOREIGN KEY([AccountID])
+REFERENCES [dbo].[Account] ([AccountID])
+GO
+ALTER TABLE [dbo].[Review] CHECK CONSTRAINT [FK_Review_24]
+GO
+ALTER TABLE [dbo].[Review]  WITH CHECK ADD  CONSTRAINT [FK_Review_25] FOREIGN KEY([MovieID])
+REFERENCES [dbo].[Movie] ([MovieID])
+GO
+ALTER TABLE [dbo].[Review] CHECK CONSTRAINT [FK_Review_25]
+GO
+ALTER TABLE [dbo].[Seat]  WITH CHECK ADD  CONSTRAINT [FK_Seat_4] FOREIGN KEY([RoomID])
+REFERENCES [dbo].[Room] ([RoomID])
+GO
+ALTER TABLE [dbo].[Seat] CHECK CONSTRAINT [FK_Seat_4]
+GO
+ALTER TABLE [dbo].[Seat]  WITH CHECK ADD  CONSTRAINT [FK_Seat_5] FOREIGN KEY([SeatTypeID])
+REFERENCES [dbo].[SeatType] ([SeatTypeID])
+GO
+ALTER TABLE [dbo].[Seat] CHECK CONSTRAINT [FK_Seat_5]
+GO
+ALTER TABLE [dbo].[Showtime]  WITH CHECK ADD  CONSTRAINT [FK_Showtime_6] FOREIGN KEY([MovieID])
+REFERENCES [dbo].[Movie] ([MovieID])
+GO
+ALTER TABLE [dbo].[Showtime] CHECK CONSTRAINT [FK_Showtime_6]
+GO
+ALTER TABLE [dbo].[Showtime]  WITH CHECK ADD  CONSTRAINT [FK_Showtime_7] FOREIGN KEY([RoomID])
+REFERENCES [dbo].[Room] ([RoomID])
+GO
+ALTER TABLE [dbo].[Showtime] CHECK CONSTRAINT [FK_Showtime_7]
+GO
+ALTER TABLE [dbo].[ShowtimePrice]  WITH CHECK ADD  CONSTRAINT [FK_ShowtimePrice_8] FOREIGN KEY([ShowtimeID])
+REFERENCES [dbo].[Showtime] ([ShowtimeID])
+GO
+ALTER TABLE [dbo].[ShowtimePrice] CHECK CONSTRAINT [FK_ShowtimePrice_8]
+GO
+ALTER TABLE [dbo].[ShowtimePrice]  WITH CHECK ADD  CONSTRAINT [FK_ShowtimePrice_9] FOREIGN KEY([SeatTypeID])
+REFERENCES [dbo].[SeatType] ([SeatTypeID])
+GO
+ALTER TABLE [dbo].[ShowtimePrice] CHECK CONSTRAINT [FK_ShowtimePrice_9]
+GO
+ALTER TABLE [dbo].[ShowtimeSeat]  WITH CHECK ADD  CONSTRAINT [FK_ShowtimeSeat_12] FOREIGN KEY([ShowtimeID], [RoomID])
+REFERENCES [dbo].[Showtime] ([ShowtimeID], [RoomID])
+GO
+ALTER TABLE [dbo].[ShowtimeSeat] CHECK CONSTRAINT [FK_ShowtimeSeat_12]
+GO
+ALTER TABLE [dbo].[ShowtimeSeat]  WITH CHECK ADD  CONSTRAINT [FK_ShowtimeSeat_13] FOREIGN KEY([SeatID], [RoomID])
+REFERENCES [dbo].[Seat] ([SeatID], [RoomID])
+GO
+ALTER TABLE [dbo].[ShowtimeSeat] CHECK CONSTRAINT [FK_ShowtimeSeat_13]
+GO
+ALTER TABLE [dbo].[ShowtimeSeat]  WITH CHECK ADD  CONSTRAINT [FK_ShowtimeSeat_14] FOREIGN KEY([SeatTypeID])
+REFERENCES [dbo].[SeatType] ([SeatTypeID])
+GO
+ALTER TABLE [dbo].[ShowtimeSeat] CHECK CONSTRAINT [FK_ShowtimeSeat_14]
+GO
+ALTER TABLE [dbo].[ShowtimeSeat]  WITH CHECK ADD  CONSTRAINT [FK_ShowtimeSeat_17] FOREIGN KEY([CurrentBookingSeatID], [ShowtimeSeatID])
+REFERENCES [dbo].[BookingSeat] ([BookingSeatID], [ShowtimeSeatID])
+GO
+ALTER TABLE [dbo].[ShowtimeSeat] CHECK CONSTRAINT [FK_ShowtimeSeat_17]
+GO
+ALTER TABLE [dbo].[ShowtimeSeat]  WITH CHECK ADD  CONSTRAINT [FK_ShowtimeSeat_31] FOREIGN KEY([CurrentHoldBookingID], [ShowtimeID], [CurrentHoldGeneration], [HoldExpiresAt])
+REFERENCES [dbo].[Booking] ([BookingID], [ShowtimeID], [HoldGeneration], [HoldExpiresAt])
+GO
+ALTER TABLE [dbo].[ShowtimeSeat] CHECK CONSTRAINT [FK_ShowtimeSeat_31]
+GO
+ALTER TABLE [dbo].[ShowtimeSeat]  WITH CHECK ADD  CONSTRAINT [FK_ShowtimeSeat_32] FOREIGN KEY([CurrentHoldBookingID], [ShowtimeSeatID], [CurrentHoldGeneration])
+REFERENCES [dbo].[BookingSeat] ([BookingID], [ShowtimeSeatID], [HoldGeneration])
+GO
+ALTER TABLE [dbo].[ShowtimeSeat] CHECK CONSTRAINT [FK_ShowtimeSeat_32]
+GO
+ALTER TABLE [dbo].[Ticket]  WITH CHECK ADD  CONSTRAINT [FK_Ticket_23] FOREIGN KEY([BookingSeatID])
+REFERENCES [dbo].[BookingSeat] ([BookingSeatID])
+GO
+ALTER TABLE [dbo].[Ticket] CHECK CONSTRAINT [FK_Ticket_23]
+GO
+ALTER TABLE [dbo].[Account]  WITH CHECK ADD  CONSTRAINT [CK_Account_1] CHECK  (([Role]='ADMIN' OR [Role]='CUSTOMER'))
+GO
+ALTER TABLE [dbo].[Account] CHECK CONSTRAINT [CK_Account_1]
+GO
+ALTER TABLE [dbo].[Account]  WITH CHECK ADD  CONSTRAINT [CK_Account_2] CHECK  (([Status]='LOCKED' OR [Status]='ACTIVE' OR [Status]='PENDING_VERIFICATION'))
+GO
+ALTER TABLE [dbo].[Account] CHECK CONSTRAINT [CK_Account_2]
+GO
+ALTER TABLE [dbo].[Account]  WITH CHECK ADD  CONSTRAINT [CK_Account_3] CHECK  (([PasswordHash] IS NOT NULL OR [GoogleSubject] IS NOT NULL))
+GO
+ALTER TABLE [dbo].[Account] CHECK CONSTRAINT [CK_Account_3]
+GO
+ALTER TABLE [dbo].[Account]  WITH CHECK ADD  CONSTRAINT [CK_Account_4] CHECK  (([Status]<>'ACTIVE' OR [EmailVerified]=(1)))
+GO
+ALTER TABLE [dbo].[Account] CHECK CONSTRAINT [CK_Account_4]
+GO
+ALTER TABLE [dbo].[AuthSession]  WITH CHECK ADD  CONSTRAINT [CK_AuthSession_Expiry] CHECK  (([ExpiresAt]>[CreatedAt]))
+GO
+ALTER TABLE [dbo].[AuthSession] CHECK CONSTRAINT [CK_AuthSession_Expiry]
+GO
+ALTER TABLE [dbo].[AuthSession]  WITH CHECK ADD  CONSTRAINT [CK_AuthSession_Parent] CHECK  (([ParentAuthSessionID] IS NULL OR [ParentAuthSessionID]<[AuthSessionID]))
+GO
+ALTER TABLE [dbo].[AuthSession] CHECK CONSTRAINT [CK_AuthSession_Parent]
+GO
+ALTER TABLE [dbo].[AuthSession]  WITH CHECK ADD  CONSTRAINT [CK_AuthSession_RevokedAt] CHECK  (([RevokedAt] IS NULL OR [RevokedAt]>=[CreatedAt]))
+GO
+ALTER TABLE [dbo].[AuthSession] CHECK CONSTRAINT [CK_AuthSession_RevokedAt]
+GO
+ALTER TABLE [dbo].[AuthSession]  WITH CHECK ADD  CONSTRAINT [CK_AuthSession_State] CHECK  (([Status]='ACTIVE' AND [UsedAt] IS NULL AND [RevokedAt] IS NULL OR [Status]='USED' AND [UsedAt] IS NOT NULL AND [RevokedAt] IS NULL OR [Status]='REVOKED' AND [RevokedAt] IS NOT NULL OR [Status]='EXPIRED' AND [UsedAt] IS NULL AND [RevokedAt] IS NULL))
+GO
+ALTER TABLE [dbo].[AuthSession] CHECK CONSTRAINT [CK_AuthSession_State]
+GO
+ALTER TABLE [dbo].[AuthSession]  WITH CHECK ADD  CONSTRAINT [CK_AuthSession_Status] CHECK  (([Status]='EXPIRED' OR [Status]='REVOKED' OR [Status]='USED' OR [Status]='ACTIVE'))
+GO
+ALTER TABLE [dbo].[AuthSession] CHECK CONSTRAINT [CK_AuthSession_Status]
+GO
+ALTER TABLE [dbo].[AuthSession]  WITH CHECK ADD  CONSTRAINT [CK_AuthSession_UsedAt] CHECK  (([UsedAt] IS NULL OR [UsedAt]>=[CreatedAt]))
+GO
+ALTER TABLE [dbo].[AuthSession] CHECK CONSTRAINT [CK_AuthSession_UsedAt]
+GO
+ALTER TABLE [dbo].[Booking]  WITH CHECK ADD  CONSTRAINT [CK_Booking_1] CHECK  (([TotalAmount]>=(0)))
+GO
+ALTER TABLE [dbo].[Booking] CHECK CONSTRAINT [CK_Booking_1]
+GO
+ALTER TABLE [dbo].[Booking]  WITH CHECK ADD  CONSTRAINT [CK_Booking_2] CHECK  (([Currency]='VND'))
+GO
+ALTER TABLE [dbo].[Booking] CHECK CONSTRAINT [CK_Booking_2]
+GO
+ALTER TABLE [dbo].[Booking]  WITH CHECK ADD  CONSTRAINT [CK_Booking_3] CHECK  (([Status]='CANCELLED' OR [Status]='EXPIRED' OR [Status]='CONFIRMED' OR [Status]='PENDING_PAYMENT'))
+GO
+ALTER TABLE [dbo].[Booking] CHECK CONSTRAINT [CK_Booking_3]
+GO
+ALTER TABLE [dbo].[Booking]  WITH CHECK ADD  CONSTRAINT [CK_Booking_4] CHECK  (([Status]<>'CONFIRMED' OR [ConfirmedAt] IS NOT NULL))
+GO
+ALTER TABLE [dbo].[Booking] CHECK CONSTRAINT [CK_Booking_4]
+GO
+ALTER TABLE [dbo].[Booking]  WITH CHECK ADD  CONSTRAINT [CK_Booking_5] CHECK  (([Status]<>'CANCELLED' OR [CancelledAt] IS NOT NULL))
+GO
+ALTER TABLE [dbo].[Booking] CHECK CONSTRAINT [CK_Booking_5]
+GO
+ALTER TABLE [dbo].[Booking]  WITH CHECK ADD  CONSTRAINT [CK_Booking_6] CHECK  (([HoldGeneration]>(0)))
+GO
+ALTER TABLE [dbo].[Booking] CHECK CONSTRAINT [CK_Booking_6]
+GO
+ALTER TABLE [dbo].[Booking]  WITH CHECK ADD  CONSTRAINT [CK_Booking_7] CHECK  (([HoldExpiresAt]>[CreatedAt]))
+GO
+ALTER TABLE [dbo].[Booking] CHECK CONSTRAINT [CK_Booking_7]
+GO
+ALTER TABLE [dbo].[BookingFood]  WITH CHECK ADD  CONSTRAINT [CK_BookingFood_1] CHECK  (([Quantity]>(0)))
+GO
+ALTER TABLE [dbo].[BookingFood] CHECK CONSTRAINT [CK_BookingFood_1]
+GO
+ALTER TABLE [dbo].[BookingFood]  WITH CHECK ADD  CONSTRAINT [CK_BookingFood_2] CHECK  (([UnitPriceSnapshot]>=(0)))
+GO
+ALTER TABLE [dbo].[BookingFood] CHECK CONSTRAINT [CK_BookingFood_2]
+GO
+ALTER TABLE [dbo].[BookingSeat]  WITH CHECK ADD  CONSTRAINT [CK_BookingSeat_1] CHECK  (([UnitPriceSnapshot]>=(0)))
+GO
+ALTER TABLE [dbo].[BookingSeat] CHECK CONSTRAINT [CK_BookingSeat_1]
+GO
+ALTER TABLE [dbo].[BookingSeat]  WITH CHECK ADD  CONSTRAINT [CK_BookingSeat_2] CHECK  (([HoldGeneration]>(0)))
+GO
+ALTER TABLE [dbo].[BookingSeat] CHECK CONSTRAINT [CK_BookingSeat_2]
+GO
+ALTER TABLE [dbo].[FoodProduct]  WITH CHECK ADD  CONSTRAINT [CK_FoodProduct_1] CHECK  (([CurrentPrice]>=(0)))
+GO
+ALTER TABLE [dbo].[FoodProduct] CHECK CONSTRAINT [CK_FoodProduct_1]
+GO
+ALTER TABLE [dbo].[FoodProduct]  WITH CHECK ADD  CONSTRAINT [CK_FoodProduct_2] CHECK  (([Status]='INACTIVE' OR [Status]='AVAILABLE'))
+GO
+ALTER TABLE [dbo].[FoodProduct] CHECK CONSTRAINT [CK_FoodProduct_2]
+GO
+ALTER TABLE [dbo].[IdempotencyRequest]  WITH CHECK ADD  CONSTRAINT [CK_IdempotencyRequest_1] CHECK  (([ResponseJson] IS NULL OR isjson([ResponseJson])=(1)))
+GO
+ALTER TABLE [dbo].[IdempotencyRequest] CHECK CONSTRAINT [CK_IdempotencyRequest_1]
+GO
+ALTER TABLE [dbo].[Movie]  WITH CHECK ADD  CONSTRAINT [CK_Movie_1] CHECK  (([DurationMinutes]>(0)))
+GO
+ALTER TABLE [dbo].[Movie] CHECK CONSTRAINT [CK_Movie_1]
+GO
+ALTER TABLE [dbo].[Movie]  WITH CHECK ADD  CONSTRAINT [CK_Movie_2] CHECK  (([Status]='INACTIVE' OR [Status]='PUBLISHED' OR [Status]='DRAFT'))
+GO
+ALTER TABLE [dbo].[Movie] CHECK CONSTRAINT [CK_Movie_2]
+GO
+ALTER TABLE [dbo].[NewsArticle]  WITH CHECK ADD  CONSTRAINT [CK_NewsArticle_1] CHECK  (([Status]='HIDDEN' OR [Status]='PUBLISHED' OR [Status]='DRAFT'))
+GO
+ALTER TABLE [dbo].[NewsArticle] CHECK CONSTRAINT [CK_NewsArticle_1]
+GO
+ALTER TABLE [dbo].[NewsArticle]  WITH CHECK ADD  CONSTRAINT [CK_NewsArticle_2] CHECK  (([Status]<>'PUBLISHED' OR [PublishedAt] IS NOT NULL))
+GO
+ALTER TABLE [dbo].[NewsArticle] CHECK CONSTRAINT [CK_NewsArticle_2]
+GO
+ALTER TABLE [dbo].[OtpChallenge]  WITH CHECK ADD  CONSTRAINT [CK_OtpChallenge_1] CHECK  (([Purpose]='RESET_PASSWORD' OR [Purpose]='VERIFY_EMAIL'))
+GO
+ALTER TABLE [dbo].[OtpChallenge] CHECK CONSTRAINT [CK_OtpChallenge_1]
+GO
+ALTER TABLE [dbo].[OtpChallenge]  WITH CHECK ADD  CONSTRAINT [CK_OtpChallenge_2] CHECK  (([Status]='INVALIDATED' OR [Status]='EXPIRED' OR [Status]='USED' OR [Status]='ACTIVE'))
+GO
+ALTER TABLE [dbo].[OtpChallenge] CHECK CONSTRAINT [CK_OtpChallenge_2]
+GO
+ALTER TABLE [dbo].[OtpChallenge]  WITH CHECK ADD  CONSTRAINT [CK_OtpChallenge_3] CHECK  (([FailedAttempts]>=(0)))
+GO
+ALTER TABLE [dbo].[OtpChallenge] CHECK CONSTRAINT [CK_OtpChallenge_3]
+GO
+ALTER TABLE [dbo].[OtpChallenge]  WITH CHECK ADD  CONSTRAINT [CK_OtpChallenge_4] CHECK  (([ExpiresAt]>[CreatedAt]))
+GO
+ALTER TABLE [dbo].[OtpChallenge] CHECK CONSTRAINT [CK_OtpChallenge_4]
+GO
+ALTER TABLE [dbo].[OtpChallenge]  WITH CHECK ADD  CONSTRAINT [CK_OtpChallenge_5] CHECK  (([Status]='USED' AND [UsedAt] IS NOT NULL OR [Status]<>'USED' AND [UsedAt] IS NULL))
+GO
+ALTER TABLE [dbo].[OtpChallenge] CHECK CONSTRAINT [CK_OtpChallenge_5]
+GO
+ALTER TABLE [dbo].[OutboxEvent]  WITH CHECK ADD  CONSTRAINT [CK_OutboxEvent_1] CHECK  ((isjson([Payload])=(1)))
+GO
+ALTER TABLE [dbo].[OutboxEvent] CHECK CONSTRAINT [CK_OutboxEvent_1]
+GO
+ALTER TABLE [dbo].[OutboxEvent]  WITH CHECK ADD  CONSTRAINT [CK_OutboxEvent_2] CHECK  (([AttemptCount]>=(0)))
+GO
+ALTER TABLE [dbo].[OutboxEvent] CHECK CONSTRAINT [CK_OutboxEvent_2]
+GO
+ALTER TABLE [dbo].[OutboxEvent]  WITH CHECK ADD  CONSTRAINT [CK_OutboxEvent_3] CHECK  (([Status]='FAILED' OR [Status]='PUBLISHED' OR [Status]='PROCESSING' OR [Status]='PENDING'))
+GO
+ALTER TABLE [dbo].[OutboxEvent] CHECK CONSTRAINT [CK_OutboxEvent_3]
+GO
+ALTER TABLE [dbo].[PaymentAttempt]  WITH CHECK ADD  CONSTRAINT [CK_PaymentAttempt_1] CHECK  (([Amount]>(0)))
+GO
+ALTER TABLE [dbo].[PaymentAttempt] CHECK CONSTRAINT [CK_PaymentAttempt_1]
+GO
+ALTER TABLE [dbo].[PaymentAttempt]  WITH CHECK ADD  CONSTRAINT [CK_PaymentAttempt_2] CHECK  (([Currency]='VND'))
+GO
+ALTER TABLE [dbo].[PaymentAttempt] CHECK CONSTRAINT [CK_PaymentAttempt_2]
+GO
+ALTER TABLE [dbo].[PaymentAttempt]  WITH CHECK ADD  CONSTRAINT [CK_PaymentAttempt_3] CHECK  (([Status]='FAILED' OR [Status]='SUCCEEDED' OR [Status]='UNKNOWN' OR [Status]='PENDING'))
+GO
+ALTER TABLE [dbo].[PaymentAttempt] CHECK CONSTRAINT [CK_PaymentAttempt_3]
+GO
+ALTER TABLE [dbo].[PaymentAttempt]  WITH CHECK ADD  CONSTRAINT [CK_PaymentAttempt_4] CHECK  (([Status]<>'SUCCEEDED' OR [SucceededAt] IS NOT NULL))
+GO
+ALTER TABLE [dbo].[PaymentAttempt] CHECK CONSTRAINT [CK_PaymentAttempt_4]
+GO
+ALTER TABLE [dbo].[Refund]  WITH CHECK ADD  CONSTRAINT [CK_Refund_1] CHECK  (([Amount]>(0)))
+GO
+ALTER TABLE [dbo].[Refund] CHECK CONSTRAINT [CK_Refund_1]
+GO
+ALTER TABLE [dbo].[Refund]  WITH CHECK ADD  CONSTRAINT [CK_Refund_2] CHECK  (([Currency]='VND'))
+GO
+ALTER TABLE [dbo].[Refund] CHECK CONSTRAINT [CK_Refund_2]
+GO
+ALTER TABLE [dbo].[Refund]  WITH CHECK ADD  CONSTRAINT [CK_Refund_3] CHECK  (([Reason]='EXCESS_PAYMENT' OR [Reason]='LATE_PAYMENT' OR [Reason]='CUSTOMER_CANCEL'))
+GO
+ALTER TABLE [dbo].[Refund] CHECK CONSTRAINT [CK_Refund_3]
+GO
+ALTER TABLE [dbo].[Refund]  WITH CHECK ADD  CONSTRAINT [CK_Refund_4] CHECK  (([Status]='FAILED' OR [Status]='SUCCEEDED' OR [Status]='UNKNOWN' OR [Status]='PROCESSING' OR [Status]='PENDING'))
+GO
+ALTER TABLE [dbo].[Refund] CHECK CONSTRAINT [CK_Refund_4]
+GO
+ALTER TABLE [dbo].[Refund]  WITH CHECK ADD  CONSTRAINT [CK_Refund_5] CHECK  (([Status]<>'SUCCEEDED' OR [SucceededAt] IS NOT NULL))
+GO
+ALTER TABLE [dbo].[Refund] CHECK CONSTRAINT [CK_Refund_5]
+GO
+ALTER TABLE [dbo].[RefundAttempt]  WITH CHECK ADD  CONSTRAINT [CK_RefundAttempt_1] CHECK  (([AttemptNumber]>(0)))
+GO
+ALTER TABLE [dbo].[RefundAttempt] CHECK CONSTRAINT [CK_RefundAttempt_1]
+GO
+ALTER TABLE [dbo].[RefundAttempt]  WITH CHECK ADD  CONSTRAINT [CK_RefundAttempt_2] CHECK  (([Result]='FAILED' OR [Result]='SUCCEEDED' OR [Result]='UNKNOWN' OR [Result]='PENDING'))
+GO
+ALTER TABLE [dbo].[RefundAttempt] CHECK CONSTRAINT [CK_RefundAttempt_2]
+GO
+ALTER TABLE [dbo].[Review]  WITH CHECK ADD  CONSTRAINT [CK_Review_1] CHECK  (([Rating]>=(1) AND [Rating]<=(5)))
+GO
+ALTER TABLE [dbo].[Review] CHECK CONSTRAINT [CK_Review_1]
+GO
+ALTER TABLE [dbo].[Review]  WITH CHECK ADD  CONSTRAINT [CK_Review_2] CHECK  (([Status]='DELETED' OR [Status]='HIDDEN' OR [Status]='VISIBLE'))
+GO
+ALTER TABLE [dbo].[Review] CHECK CONSTRAINT [CK_Review_2]
+GO
+ALTER TABLE [dbo].[Room]  WITH CHECK ADD  CONSTRAINT [CK_Room_1] CHECK  (([Status]='INACTIVE' OR [Status]='ACTIVE'))
+GO
+ALTER TABLE [dbo].[Room] CHECK CONSTRAINT [CK_Room_1]
+GO
+ALTER TABLE [dbo].[Seat]  WITH CHECK ADD  CONSTRAINT [CK_Seat_1] CHECK  (([SeatNumber]>(0)))
+GO
+ALTER TABLE [dbo].[Seat] CHECK CONSTRAINT [CK_Seat_1]
+GO
+ALTER TABLE [dbo].[Seat]  WITH CHECK ADD  CONSTRAINT [CK_Seat_2] CHECK  (([Status]='INACTIVE' OR [Status]='ACTIVE'))
+GO
+ALTER TABLE [dbo].[Seat] CHECK CONSTRAINT [CK_Seat_2]
+GO
+ALTER TABLE [dbo].[Showtime]  WITH CHECK ADD  CONSTRAINT [CK_Showtime_1] CHECK  (([EndAt]>[StartAt]))
+GO
+ALTER TABLE [dbo].[Showtime] CHECK CONSTRAINT [CK_Showtime_1]
+GO
+ALTER TABLE [dbo].[Showtime]  WITH CHECK ADD  CONSTRAINT [CK_Showtime_2] CHECK  (([CleanupMinutes]=(15)))
+GO
+ALTER TABLE [dbo].[Showtime] CHECK CONSTRAINT [CK_Showtime_2]
+GO
+ALTER TABLE [dbo].[Showtime]  WITH CHECK ADD  CONSTRAINT [CK_Showtime_3] CHECK  (([Status]='CANCELLED' OR [Status]='CLOSED' OR [Status]='OPEN' OR [Status]='DRAFT'))
+GO
+ALTER TABLE [dbo].[Showtime] CHECK CONSTRAINT [CK_Showtime_3]
+GO
+ALTER TABLE [dbo].[ShowtimePrice]  WITH CHECK ADD  CONSTRAINT [CK_ShowtimePrice_1] CHECK  (([UnitPrice]>=(0)))
+GO
+ALTER TABLE [dbo].[ShowtimePrice] CHECK CONSTRAINT [CK_ShowtimePrice_1]
+GO
+ALTER TABLE [dbo].[ShowtimeSeat]  WITH CHECK ADD  CONSTRAINT [CK_ShowtimeSeat_1] CHECK  (([Status]='BLOCKED' OR [Status]='SOLD' OR [Status]='HELD' OR [Status]='AVAILABLE'))
+GO
+ALTER TABLE [dbo].[ShowtimeSeat] CHECK CONSTRAINT [CK_ShowtimeSeat_1]
+GO
+ALTER TABLE [dbo].[ShowtimeSeat]  WITH CHECK ADD  CONSTRAINT [CK_ShowtimeSeat_2] CHECK  ((([Status]='BLOCKED' OR [Status]='AVAILABLE') AND [CurrentHoldBookingID] IS NULL AND [CurrentHoldGeneration] IS NULL AND [HoldExpiresAt] IS NULL AND [CurrentBookingSeatID] IS NULL OR [Status]='HELD' AND [CurrentHoldBookingID] IS NOT NULL AND [CurrentHoldGeneration] IS NOT NULL AND [CurrentHoldGeneration]>(0) AND [HoldExpiresAt] IS NOT NULL AND [CurrentBookingSeatID] IS NULL OR [Status]='SOLD' AND [CurrentHoldBookingID] IS NULL AND [CurrentHoldGeneration] IS NULL AND [HoldExpiresAt] IS NULL AND [CurrentBookingSeatID] IS NOT NULL))
+GO
+ALTER TABLE [dbo].[ShowtimeSeat] CHECK CONSTRAINT [CK_ShowtimeSeat_2]
+GO
+ALTER TABLE [dbo].[Ticket]  WITH CHECK ADD  CONSTRAINT [CK_Ticket_1] CHECK  (([Status]='VOID' OR [Status]='VALID'))
+GO
+ALTER TABLE [dbo].[Ticket] CHECK CONSTRAINT [CK_Ticket_1]
+GO
+ALTER TABLE [dbo].[Ticket]  WITH CHECK ADD  CONSTRAINT [CK_Ticket_2] CHECK  (([Status]='VALID' AND [VoidedAt] IS NULL OR [Status]='VOID' AND [VoidedAt] IS NOT NULL))
+GO
+ALTER TABLE [dbo].[Ticket] CHECK CONSTRAINT [CK_Ticket_2]
+GO
+/****** Object:  Trigger [dbo].[TR_Account_UpdatedAt]    Script Date: 14/10/2026 7:18:23 CH ******/
+SET ANSI_NULLS ON
+GO
+SET QUOTED_IDENTIFIER ON
+GO
+
+CREATE TRIGGER [dbo].[TR_Account_UpdatedAt] ON [dbo].[Account]
+AFTER UPDATE AS
+BEGIN
+    SET NOCOUNT ON;
+    IF TRIGGER_NESTLEVEL(OBJECT_ID(N'dbo.TR_Account_UpdatedAt')) > 1 RETURN;
+    IF NOT EXISTS (SELECT 1 FROM inserted) RETURN;
+    IF EXISTS (SELECT 1 FROM inserted i JOIN deleted d ON i.[AccountID]=d.[AccountID]
+               WHERE i.CreatedAt <> d.CreatedAt)
+        THROW 51000, 'CreatedAt is immutable.', 1;
+    UPDATE t SET UpdatedAt = SYSUTCDATETIME()
+    FROM [dbo].[Account] t JOIN inserted i ON t.[AccountID]=i.[AccountID];
+END;
+
+GO
+ALTER TABLE [dbo].[Account] ENABLE TRIGGER [TR_Account_UpdatedAt]
+GO
+/****** Object:  Trigger [dbo].[TR_AuditRecord_UpdatedAt]    Script Date: 14/10/2026 7:18:24 CH ******/
+SET ANSI_NULLS ON
+GO
+SET QUOTED_IDENTIFIER ON
+GO
+
+CREATE TRIGGER [dbo].[TR_AuditRecord_UpdatedAt] ON [dbo].[AuditRecord]
+AFTER UPDATE AS
+BEGIN
+    SET NOCOUNT ON;
+    IF TRIGGER_NESTLEVEL(OBJECT_ID(N'dbo.TR_AuditRecord_UpdatedAt')) > 1 RETURN;
+    IF NOT EXISTS (SELECT 1 FROM inserted) RETURN;
+    IF EXISTS (SELECT 1 FROM inserted i JOIN deleted d ON i.[AuditRecordID]=d.[AuditRecordID]
+               WHERE i.CreatedAt <> d.CreatedAt)
+        THROW 51000, 'CreatedAt is immutable.', 1;
+    UPDATE t SET UpdatedAt = SYSUTCDATETIME()
+    FROM [dbo].[AuditRecord] t JOIN inserted i ON t.[AuditRecordID]=i.[AuditRecordID];
+END;
+
+GO
+ALTER TABLE [dbo].[AuditRecord] ENABLE TRIGGER [TR_AuditRecord_UpdatedAt]
+GO
+/****** Object:  Trigger [dbo].[TR_AuthSession_UpdatedAt]    Script Date: 14/10/2026 7:18:24 CH ******/
+SET ANSI_NULLS ON
+GO
+SET QUOTED_IDENTIFIER ON
+GO
+
+CREATE TRIGGER [dbo].[TR_AuthSession_UpdatedAt]
+ON [dbo].[AuthSession]
+AFTER UPDATE
+AS
+BEGIN
+    SET NOCOUNT ON;
+
+    IF TRIGGER_NESTLEVEL(
+        OBJECT_ID(N'dbo.TR_AuthSession_UpdatedAt')
+    ) > 1 RETURN;
+
+    IF NOT EXISTS (SELECT 1 FROM inserted) RETURN;
+
+    IF EXISTS
+    (
+        SELECT 1
+        FROM inserted i
+        JOIN deleted d
+            ON i.AuthSessionID = d.AuthSessionID
+        WHERE i.CreatedAt <> d.CreatedAt
+    )
+        THROW 51000, 'CreatedAt is immutable.', 1;
+
+    UPDATE s
+    SET UpdatedAt = SYSUTCDATETIME()
+    FROM dbo.AuthSession s
+    JOIN inserted i
+        ON s.AuthSessionID = i.AuthSessionID;
+END;
+GO
+ALTER TABLE [dbo].[AuthSession] ENABLE TRIGGER [TR_AuthSession_UpdatedAt]
+GO
+/****** Object:  Trigger [dbo].[TR_Booking_UpdatedAt]    Script Date: 14/10/2026 7:18:24 CH ******/
+SET ANSI_NULLS ON
+GO
+SET QUOTED_IDENTIFIER ON
+GO
+
+CREATE TRIGGER [dbo].[TR_Booking_UpdatedAt] ON [dbo].[Booking]
+AFTER UPDATE AS
+BEGIN
+    SET NOCOUNT ON;
+    IF TRIGGER_NESTLEVEL(OBJECT_ID(N'dbo.TR_Booking_UpdatedAt')) > 1 RETURN;
+    IF NOT EXISTS (SELECT 1 FROM inserted) RETURN;
+    IF EXISTS (SELECT 1 FROM inserted i JOIN deleted d ON i.[BookingID]=d.[BookingID]
+               WHERE i.CreatedAt <> d.CreatedAt)
+        THROW 51000, 'CreatedAt is immutable.', 1;
+    UPDATE t SET UpdatedAt = SYSUTCDATETIME()
+    FROM [dbo].[Booking] t JOIN inserted i ON t.[BookingID]=i.[BookingID];
+END;
+
+GO
+ALTER TABLE [dbo].[Booking] ENABLE TRIGGER [TR_Booking_UpdatedAt]
+GO
+/****** Object:  Trigger [dbo].[TR_BookingFood_UpdatedAt]    Script Date: 14/10/2026 7:18:24 CH ******/
+SET ANSI_NULLS ON
+GO
+SET QUOTED_IDENTIFIER ON
+GO
+
+CREATE TRIGGER [dbo].[TR_BookingFood_UpdatedAt] ON [dbo].[BookingFood]
+AFTER UPDATE AS
+BEGIN
+    SET NOCOUNT ON;
+    IF TRIGGER_NESTLEVEL(OBJECT_ID(N'dbo.TR_BookingFood_UpdatedAt')) > 1 RETURN;
+    IF NOT EXISTS (SELECT 1 FROM inserted) RETURN;
+    IF EXISTS (SELECT 1 FROM inserted i JOIN deleted d ON i.[BookingFoodID]=d.[BookingFoodID]
+               WHERE i.CreatedAt <> d.CreatedAt)
+        THROW 51000, 'CreatedAt is immutable.', 1;
+    UPDATE t SET UpdatedAt = SYSUTCDATETIME()
+    FROM [dbo].[BookingFood] t JOIN inserted i ON t.[BookingFoodID]=i.[BookingFoodID];
+END;
+
+GO
+ALTER TABLE [dbo].[BookingFood] ENABLE TRIGGER [TR_BookingFood_UpdatedAt]
+GO
+/****** Object:  Trigger [dbo].[TR_BookingSeat_UpdatedAt]    Script Date: 14/10/2026 7:18:24 CH ******/
+SET ANSI_NULLS ON
+GO
+SET QUOTED_IDENTIFIER ON
+GO
+
+CREATE TRIGGER [dbo].[TR_BookingSeat_UpdatedAt] ON [dbo].[BookingSeat]
+AFTER UPDATE AS
+BEGIN
+    SET NOCOUNT ON;
+    IF TRIGGER_NESTLEVEL(OBJECT_ID(N'dbo.TR_BookingSeat_UpdatedAt')) > 1 RETURN;
+    IF NOT EXISTS (SELECT 1 FROM inserted) RETURN;
+    IF EXISTS (SELECT 1 FROM inserted i JOIN deleted d ON i.[BookingSeatID]=d.[BookingSeatID]
+               WHERE i.CreatedAt <> d.CreatedAt)
+        THROW 51000, 'CreatedAt is immutable.', 1;
+    UPDATE t SET UpdatedAt = SYSUTCDATETIME()
+    FROM [dbo].[BookingSeat] t JOIN inserted i ON t.[BookingSeatID]=i.[BookingSeatID];
+END;
+
+GO
+ALTER TABLE [dbo].[BookingSeat] ENABLE TRIGGER [TR_BookingSeat_UpdatedAt]
+GO
+/****** Object:  Trigger [dbo].[TR_FoodProduct_UpdatedAt]    Script Date: 14/10/2026 7:18:24 CH ******/
+SET ANSI_NULLS ON
+GO
+SET QUOTED_IDENTIFIER ON
+GO
+
+CREATE TRIGGER [dbo].[TR_FoodProduct_UpdatedAt] ON [dbo].[FoodProduct]
+AFTER UPDATE AS
+BEGIN
+    SET NOCOUNT ON;
+    IF TRIGGER_NESTLEVEL(OBJECT_ID(N'dbo.TR_FoodProduct_UpdatedAt')) > 1 RETURN;
+    IF NOT EXISTS (SELECT 1 FROM inserted) RETURN;
+    IF EXISTS (SELECT 1 FROM inserted i JOIN deleted d ON i.[FoodProductID]=d.[FoodProductID]
+               WHERE i.CreatedAt <> d.CreatedAt)
+        THROW 51000, 'CreatedAt is immutable.', 1;
+    UPDATE t SET UpdatedAt = SYSUTCDATETIME()
+    FROM [dbo].[FoodProduct] t JOIN inserted i ON t.[FoodProductID]=i.[FoodProductID];
+END;
+
+GO
+ALTER TABLE [dbo].[FoodProduct] ENABLE TRIGGER [TR_FoodProduct_UpdatedAt]
+GO
+/****** Object:  Trigger [dbo].[TR_Genre_UpdatedAt]    Script Date: 14/10/2026 7:18:24 CH ******/
+SET ANSI_NULLS ON
+GO
+SET QUOTED_IDENTIFIER ON
+GO
+
+CREATE TRIGGER [dbo].[TR_Genre_UpdatedAt] ON [dbo].[Genre]
+AFTER UPDATE AS
+BEGIN
+    SET NOCOUNT ON;
+    IF TRIGGER_NESTLEVEL(OBJECT_ID(N'dbo.TR_Genre_UpdatedAt')) > 1 RETURN;
+    IF NOT EXISTS (SELECT 1 FROM inserted) RETURN;
+    IF EXISTS (SELECT 1 FROM inserted i JOIN deleted d ON i.[GenreID]=d.[GenreID]
+               WHERE i.CreatedAt <> d.CreatedAt)
+        THROW 51000, 'CreatedAt is immutable.', 1;
+    UPDATE t SET UpdatedAt = SYSUTCDATETIME()
+    FROM [dbo].[Genre] t JOIN inserted i ON t.[GenreID]=i.[GenreID];
+END;
+
+GO
+ALTER TABLE [dbo].[Genre] ENABLE TRIGGER [TR_Genre_UpdatedAt]
+GO
+/****** Object:  Trigger [dbo].[TR_IdempotencyRequest_UpdatedAt]    Script Date: 14/10/2026 7:18:24 CH ******/
+SET ANSI_NULLS ON
+GO
+SET QUOTED_IDENTIFIER ON
+GO
+
+CREATE TRIGGER [dbo].[TR_IdempotencyRequest_UpdatedAt] ON [dbo].[IdempotencyRequest]
+AFTER UPDATE AS
+BEGIN
+    SET NOCOUNT ON;
+    IF TRIGGER_NESTLEVEL(OBJECT_ID(N'dbo.TR_IdempotencyRequest_UpdatedAt')) > 1 RETURN;
+    IF NOT EXISTS (SELECT 1 FROM inserted) RETURN;
+    IF EXISTS (SELECT 1 FROM inserted i JOIN deleted d ON i.[IdempotencyRequestID]=d.[IdempotencyRequestID]
+               WHERE i.CreatedAt <> d.CreatedAt)
+        THROW 51000, 'CreatedAt is immutable.', 1;
+    UPDATE t SET UpdatedAt = SYSUTCDATETIME()
+    FROM [dbo].[IdempotencyRequest] t JOIN inserted i ON t.[IdempotencyRequestID]=i.[IdempotencyRequestID];
+END;
+
+GO
+ALTER TABLE [dbo].[IdempotencyRequest] ENABLE TRIGGER [TR_IdempotencyRequest_UpdatedAt]
+GO
+/****** Object:  Trigger [dbo].[TR_Movie_UpdatedAt]    Script Date: 14/10/2026 7:18:24 CH ******/
+SET ANSI_NULLS ON
+GO
+SET QUOTED_IDENTIFIER ON
+GO
+
+CREATE TRIGGER [dbo].[TR_Movie_UpdatedAt] ON [dbo].[Movie]
+AFTER UPDATE AS
+BEGIN
+    SET NOCOUNT ON;
+    IF TRIGGER_NESTLEVEL(OBJECT_ID(N'dbo.TR_Movie_UpdatedAt')) > 1 RETURN;
+    IF NOT EXISTS (SELECT 1 FROM inserted) RETURN;
+    IF EXISTS (SELECT 1 FROM inserted i JOIN deleted d ON i.[MovieID]=d.[MovieID]
+               WHERE i.CreatedAt <> d.CreatedAt)
+        THROW 51000, 'CreatedAt is immutable.', 1;
+    UPDATE t SET UpdatedAt = SYSUTCDATETIME()
+    FROM [dbo].[Movie] t JOIN inserted i ON t.[MovieID]=i.[MovieID];
+END;
+
+GO
+ALTER TABLE [dbo].[Movie] ENABLE TRIGGER [TR_Movie_UpdatedAt]
+GO
+/****** Object:  Trigger [dbo].[TR_MovieGenre_UpdatedAt]    Script Date: 14/10/2026 7:18:25 CH ******/
+SET ANSI_NULLS ON
+GO
+SET QUOTED_IDENTIFIER ON
+GO
+
+CREATE TRIGGER [dbo].[TR_MovieGenre_UpdatedAt] ON [dbo].[MovieGenre]
+AFTER UPDATE AS
+BEGIN
+    SET NOCOUNT ON;
+    IF TRIGGER_NESTLEVEL(OBJECT_ID(N'dbo.TR_MovieGenre_UpdatedAt')) > 1 RETURN;
+    IF NOT EXISTS (SELECT 1 FROM inserted) RETURN;
+    IF EXISTS (SELECT 1 FROM inserted i JOIN deleted d ON i.[MovieGenreID]=d.[MovieGenreID]
+               WHERE i.CreatedAt <> d.CreatedAt)
+        THROW 51000, 'CreatedAt is immutable.', 1;
+    UPDATE t SET UpdatedAt = SYSUTCDATETIME()
+    FROM [dbo].[MovieGenre] t JOIN inserted i ON t.[MovieGenreID]=i.[MovieGenreID];
+END;
+
+GO
+ALTER TABLE [dbo].[MovieGenre] ENABLE TRIGGER [TR_MovieGenre_UpdatedAt]
+GO
+/****** Object:  Trigger [dbo].[TR_NewsArticle_UpdatedAt]    Script Date: 14/10/2026 7:18:25 CH ******/
+SET ANSI_NULLS ON
+GO
+SET QUOTED_IDENTIFIER ON
+GO
+
+CREATE TRIGGER [dbo].[TR_NewsArticle_UpdatedAt] ON [dbo].[NewsArticle]
+AFTER UPDATE AS
+BEGIN
+    SET NOCOUNT ON;
+    IF TRIGGER_NESTLEVEL(OBJECT_ID(N'dbo.TR_NewsArticle_UpdatedAt')) > 1 RETURN;
+    IF NOT EXISTS (SELECT 1 FROM inserted) RETURN;
+    IF EXISTS (SELECT 1 FROM inserted i JOIN deleted d ON i.[NewsArticleID]=d.[NewsArticleID]
+               WHERE i.CreatedAt <> d.CreatedAt)
+        THROW 51000, 'CreatedAt is immutable.', 1;
+    UPDATE t SET UpdatedAt = SYSUTCDATETIME()
+    FROM [dbo].[NewsArticle] t JOIN inserted i ON t.[NewsArticleID]=i.[NewsArticleID];
+END;
+
+GO
+ALTER TABLE [dbo].[NewsArticle] ENABLE TRIGGER [TR_NewsArticle_UpdatedAt]
+GO
+/****** Object:  Trigger [dbo].[TR_Notification_UpdatedAt]    Script Date: 14/10/2026 7:18:25 CH ******/
+SET ANSI_NULLS ON
+GO
+SET QUOTED_IDENTIFIER ON
+GO
+
+CREATE TRIGGER [dbo].[TR_Notification_UpdatedAt] ON [dbo].[Notification]
+AFTER UPDATE AS
+BEGIN
+    SET NOCOUNT ON;
+    IF TRIGGER_NESTLEVEL(OBJECT_ID(N'dbo.TR_Notification_UpdatedAt')) > 1 RETURN;
+    IF NOT EXISTS (SELECT 1 FROM inserted) RETURN;
+    IF EXISTS (SELECT 1 FROM inserted i JOIN deleted d ON i.[NotificationID]=d.[NotificationID]
+               WHERE i.CreatedAt <> d.CreatedAt)
+        THROW 51000, 'CreatedAt is immutable.', 1;
+    UPDATE t SET UpdatedAt = SYSUTCDATETIME()
+    FROM [dbo].[Notification] t JOIN inserted i ON t.[NotificationID]=i.[NotificationID];
+END;
+
+GO
+ALTER TABLE [dbo].[Notification] ENABLE TRIGGER [TR_Notification_UpdatedAt]
+GO
+/****** Object:  Trigger [dbo].[TR_OtpChallenge_UpdatedAt]    Script Date: 14/10/2026 7:18:25 CH ******/
+SET ANSI_NULLS ON
+GO
+SET QUOTED_IDENTIFIER ON
+GO
+
+CREATE TRIGGER [dbo].[TR_OtpChallenge_UpdatedAt] ON [dbo].[OtpChallenge]
+AFTER UPDATE AS
+BEGIN
+    SET NOCOUNT ON;
+    IF TRIGGER_NESTLEVEL(OBJECT_ID(N'dbo.TR_OtpChallenge_UpdatedAt')) > 1 RETURN;
+    IF NOT EXISTS (SELECT 1 FROM inserted) RETURN;
+    IF EXISTS (SELECT 1 FROM inserted i JOIN deleted d ON i.[OtpChallengeID]=d.[OtpChallengeID]
+               WHERE i.CreatedAt <> d.CreatedAt)
+        THROW 51000, 'CreatedAt is immutable.', 1;
+    UPDATE t SET UpdatedAt = SYSUTCDATETIME()
+    FROM [dbo].[OtpChallenge] t JOIN inserted i ON t.[OtpChallengeID]=i.[OtpChallengeID];
+END;
+
+GO
+ALTER TABLE [dbo].[OtpChallenge] ENABLE TRIGGER [TR_OtpChallenge_UpdatedAt]
+GO
+/****** Object:  Trigger [dbo].[TR_OutboxEvent_UpdatedAt]    Script Date: 14/10/2026 7:18:25 CH ******/
+SET ANSI_NULLS ON
+GO
+SET QUOTED_IDENTIFIER ON
+GO
+
+CREATE TRIGGER [dbo].[TR_OutboxEvent_UpdatedAt] ON [dbo].[OutboxEvent]
+AFTER UPDATE AS
+BEGIN
+    SET NOCOUNT ON;
+    IF TRIGGER_NESTLEVEL(OBJECT_ID(N'dbo.TR_OutboxEvent_UpdatedAt')) > 1 RETURN;
+    IF NOT EXISTS (SELECT 1 FROM inserted) RETURN;
+    IF EXISTS (SELECT 1 FROM inserted i JOIN deleted d ON i.[OutboxEventID]=d.[OutboxEventID]
+               WHERE i.CreatedAt <> d.CreatedAt)
+        THROW 51000, 'CreatedAt is immutable.', 1;
+    UPDATE t SET UpdatedAt = SYSUTCDATETIME()
+    FROM [dbo].[OutboxEvent] t JOIN inserted i ON t.[OutboxEventID]=i.[OutboxEventID];
+END;
+
+GO
+ALTER TABLE [dbo].[OutboxEvent] ENABLE TRIGGER [TR_OutboxEvent_UpdatedAt]
+GO
+/****** Object:  Trigger [dbo].[TR_PaymentAttempt_UpdatedAt]    Script Date: 14/10/2026 7:18:25 CH ******/
+SET ANSI_NULLS ON
+GO
+SET QUOTED_IDENTIFIER ON
+GO
+
+CREATE TRIGGER [dbo].[TR_PaymentAttempt_UpdatedAt] ON [dbo].[PaymentAttempt]
+AFTER UPDATE AS
+BEGIN
+    SET NOCOUNT ON;
+    IF TRIGGER_NESTLEVEL(OBJECT_ID(N'dbo.TR_PaymentAttempt_UpdatedAt')) > 1 RETURN;
+    IF NOT EXISTS (SELECT 1 FROM inserted) RETURN;
+    IF EXISTS (SELECT 1 FROM inserted i JOIN deleted d ON i.[PaymentAttemptID]=d.[PaymentAttemptID]
+               WHERE i.CreatedAt <> d.CreatedAt)
+        THROW 51000, 'CreatedAt is immutable.', 1;
+    UPDATE t SET UpdatedAt = SYSUTCDATETIME()
+    FROM [dbo].[PaymentAttempt] t JOIN inserted i ON t.[PaymentAttemptID]=i.[PaymentAttemptID];
+END;
+
+GO
+ALTER TABLE [dbo].[PaymentAttempt] ENABLE TRIGGER [TR_PaymentAttempt_UpdatedAt]
+GO
+/****** Object:  Trigger [dbo].[TR_ProcessedEvent_UpdatedAt]    Script Date: 14/10/2026 7:18:25 CH ******/
+SET ANSI_NULLS ON
+GO
+SET QUOTED_IDENTIFIER ON
+GO
+
+CREATE TRIGGER [dbo].[TR_ProcessedEvent_UpdatedAt] ON [dbo].[ProcessedEvent]
+AFTER UPDATE AS
+BEGIN
+    SET NOCOUNT ON;
+    IF TRIGGER_NESTLEVEL(OBJECT_ID(N'dbo.TR_ProcessedEvent_UpdatedAt')) > 1 RETURN;
+    IF NOT EXISTS (SELECT 1 FROM inserted) RETURN;
+    IF EXISTS (SELECT 1 FROM inserted i JOIN deleted d ON i.[ProcessedEventID]=d.[ProcessedEventID]
+               WHERE i.CreatedAt <> d.CreatedAt)
+        THROW 51000, 'CreatedAt is immutable.', 1;
+    UPDATE t SET UpdatedAt = SYSUTCDATETIME()
+    FROM [dbo].[ProcessedEvent] t JOIN inserted i ON t.[ProcessedEventID]=i.[ProcessedEventID];
+END;
+
+GO
+ALTER TABLE [dbo].[ProcessedEvent] ENABLE TRIGGER [TR_ProcessedEvent_UpdatedAt]
+GO
+/****** Object:  Trigger [dbo].[TR_Refund_UpdatedAt]    Script Date: 14/10/2026 7:18:25 CH ******/
+SET ANSI_NULLS ON
+GO
+SET QUOTED_IDENTIFIER ON
+GO
+
+CREATE TRIGGER [dbo].[TR_Refund_UpdatedAt] ON [dbo].[Refund]
+AFTER UPDATE AS
+BEGIN
+    SET NOCOUNT ON;
+    IF TRIGGER_NESTLEVEL(OBJECT_ID(N'dbo.TR_Refund_UpdatedAt')) > 1 RETURN;
+    IF NOT EXISTS (SELECT 1 FROM inserted) RETURN;
+    IF EXISTS (SELECT 1 FROM inserted i JOIN deleted d ON i.[RefundID]=d.[RefundID]
+               WHERE i.CreatedAt <> d.CreatedAt)
+        THROW 51000, 'CreatedAt is immutable.', 1;
+    UPDATE t SET UpdatedAt = SYSUTCDATETIME()
+    FROM [dbo].[Refund] t JOIN inserted i ON t.[RefundID]=i.[RefundID];
+END;
+
+GO
+ALTER TABLE [dbo].[Refund] ENABLE TRIGGER [TR_Refund_UpdatedAt]
+GO
+/****** Object:  Trigger [dbo].[TR_RefundAttempt_UpdatedAt]    Script Date: 14/10/2026 7:18:25 CH ******/
+SET ANSI_NULLS ON
+GO
+SET QUOTED_IDENTIFIER ON
+GO
+
+CREATE TRIGGER [dbo].[TR_RefundAttempt_UpdatedAt] ON [dbo].[RefundAttempt]
+AFTER UPDATE AS
+BEGIN
+    SET NOCOUNT ON;
+    IF TRIGGER_NESTLEVEL(OBJECT_ID(N'dbo.TR_RefundAttempt_UpdatedAt')) > 1 RETURN;
+    IF NOT EXISTS (SELECT 1 FROM inserted) RETURN;
+    IF EXISTS (SELECT 1 FROM inserted i JOIN deleted d ON i.[RefundAttemptID]=d.[RefundAttemptID]
+               WHERE i.CreatedAt <> d.CreatedAt)
+        THROW 51000, 'CreatedAt is immutable.', 1;
+    UPDATE t SET UpdatedAt = SYSUTCDATETIME()
+    FROM [dbo].[RefundAttempt] t JOIN inserted i ON t.[RefundAttemptID]=i.[RefundAttemptID];
+END;
+
+GO
+ALTER TABLE [dbo].[RefundAttempt] ENABLE TRIGGER [TR_RefundAttempt_UpdatedAt]
+GO
+/****** Object:  Trigger [dbo].[TR_Review_UpdatedAt]    Script Date: 14/10/2026 7:18:25 CH ******/
+SET ANSI_NULLS ON
+GO
+SET QUOTED_IDENTIFIER ON
+GO
+
+CREATE TRIGGER [dbo].[TR_Review_UpdatedAt] ON [dbo].[Review]
+AFTER UPDATE AS
+BEGIN
+    SET NOCOUNT ON;
+    IF TRIGGER_NESTLEVEL(OBJECT_ID(N'dbo.TR_Review_UpdatedAt')) > 1 RETURN;
+    IF NOT EXISTS (SELECT 1 FROM inserted) RETURN;
+    IF EXISTS (SELECT 1 FROM inserted i JOIN deleted d ON i.[ReviewID]=d.[ReviewID]
+               WHERE i.CreatedAt <> d.CreatedAt)
+        THROW 51000, 'CreatedAt is immutable.', 1;
+    UPDATE t SET UpdatedAt = SYSUTCDATETIME()
+    FROM [dbo].[Review] t JOIN inserted i ON t.[ReviewID]=i.[ReviewID];
+END;
+
+GO
+ALTER TABLE [dbo].[Review] ENABLE TRIGGER [TR_Review_UpdatedAt]
+GO
+/****** Object:  Trigger [dbo].[TR_Room_UpdatedAt]    Script Date: 14/10/2026 7:18:25 CH ******/
+SET ANSI_NULLS ON
+GO
+SET QUOTED_IDENTIFIER ON
+GO
+
+CREATE TRIGGER [dbo].[TR_Room_UpdatedAt] ON [dbo].[Room]
+AFTER UPDATE AS
+BEGIN
+    SET NOCOUNT ON;
+    IF TRIGGER_NESTLEVEL(OBJECT_ID(N'dbo.TR_Room_UpdatedAt')) > 1 RETURN;
+    IF NOT EXISTS (SELECT 1 FROM inserted) RETURN;
+    IF EXISTS (SELECT 1 FROM inserted i JOIN deleted d ON i.[RoomID]=d.[RoomID]
+               WHERE i.CreatedAt <> d.CreatedAt)
+        THROW 51000, 'CreatedAt is immutable.', 1;
+    UPDATE t SET UpdatedAt = SYSUTCDATETIME()
+    FROM [dbo].[Room] t JOIN inserted i ON t.[RoomID]=i.[RoomID];
+END;
+
+GO
+ALTER TABLE [dbo].[Room] ENABLE TRIGGER [TR_Room_UpdatedAt]
+GO
+/****** Object:  Trigger [dbo].[TR_Seat_UpdatedAt]    Script Date: 14/10/2026 7:18:25 CH ******/
+SET ANSI_NULLS ON
+GO
+SET QUOTED_IDENTIFIER ON
+GO
+
+CREATE TRIGGER [dbo].[TR_Seat_UpdatedAt] ON [dbo].[Seat]
+AFTER UPDATE AS
+BEGIN
+    SET NOCOUNT ON;
+    IF TRIGGER_NESTLEVEL(OBJECT_ID(N'dbo.TR_Seat_UpdatedAt')) > 1 RETURN;
+    IF NOT EXISTS (SELECT 1 FROM inserted) RETURN;
+    IF EXISTS (SELECT 1 FROM inserted i JOIN deleted d ON i.[SeatID]=d.[SeatID]
+               WHERE i.CreatedAt <> d.CreatedAt)
+        THROW 51000, 'CreatedAt is immutable.', 1;
+    UPDATE t SET UpdatedAt = SYSUTCDATETIME()
+    FROM [dbo].[Seat] t JOIN inserted i ON t.[SeatID]=i.[SeatID];
+END;
+
+GO
+ALTER TABLE [dbo].[Seat] ENABLE TRIGGER [TR_Seat_UpdatedAt]
+GO
+/****** Object:  Trigger [dbo].[TR_SeatType_UpdatedAt]    Script Date: 14/10/2026 7:18:25 CH ******/
+SET ANSI_NULLS ON
+GO
+SET QUOTED_IDENTIFIER ON
+GO
+
+CREATE TRIGGER [dbo].[TR_SeatType_UpdatedAt] ON [dbo].[SeatType]
+AFTER UPDATE AS
+BEGIN
+    SET NOCOUNT ON;
+    IF TRIGGER_NESTLEVEL(OBJECT_ID(N'dbo.TR_SeatType_UpdatedAt')) > 1 RETURN;
+    IF NOT EXISTS (SELECT 1 FROM inserted) RETURN;
+    IF EXISTS (SELECT 1 FROM inserted i JOIN deleted d ON i.[SeatTypeID]=d.[SeatTypeID]
+               WHERE i.CreatedAt <> d.CreatedAt)
+        THROW 51000, 'CreatedAt is immutable.', 1;
+    UPDATE t SET UpdatedAt = SYSUTCDATETIME()
+    FROM [dbo].[SeatType] t JOIN inserted i ON t.[SeatTypeID]=i.[SeatTypeID];
+END;
+
+GO
+ALTER TABLE [dbo].[SeatType] ENABLE TRIGGER [TR_SeatType_UpdatedAt]
+GO
+/****** Object:  Trigger [dbo].[TR_Showtime_UpdatedAt]    Script Date: 14/10/2026 7:18:25 CH ******/
+SET ANSI_NULLS ON
+GO
+SET QUOTED_IDENTIFIER ON
+GO
+
+CREATE TRIGGER [dbo].[TR_Showtime_UpdatedAt] ON [dbo].[Showtime]
+AFTER UPDATE AS
+BEGIN
+    SET NOCOUNT ON;
+    IF TRIGGER_NESTLEVEL(OBJECT_ID(N'dbo.TR_Showtime_UpdatedAt')) > 1 RETURN;
+    IF NOT EXISTS (SELECT 1 FROM inserted) RETURN;
+    IF EXISTS (SELECT 1 FROM inserted i JOIN deleted d ON i.[ShowtimeID]=d.[ShowtimeID]
+               WHERE i.CreatedAt <> d.CreatedAt)
+        THROW 51000, 'CreatedAt is immutable.', 1;
+    UPDATE t SET UpdatedAt = SYSUTCDATETIME()
+    FROM [dbo].[Showtime] t JOIN inserted i ON t.[ShowtimeID]=i.[ShowtimeID];
+END;
+
+GO
+ALTER TABLE [dbo].[Showtime] ENABLE TRIGGER [TR_Showtime_UpdatedAt]
+GO
+/****** Object:  Trigger [dbo].[TR_ShowtimePrice_UpdatedAt]    Script Date: 14/10/2026 7:18:25 CH ******/
+SET ANSI_NULLS ON
+GO
+SET QUOTED_IDENTIFIER ON
+GO
+
+CREATE TRIGGER [dbo].[TR_ShowtimePrice_UpdatedAt] ON [dbo].[ShowtimePrice]
+AFTER UPDATE AS
+BEGIN
+    SET NOCOUNT ON;
+    IF TRIGGER_NESTLEVEL(OBJECT_ID(N'dbo.TR_ShowtimePrice_UpdatedAt')) > 1 RETURN;
+    IF NOT EXISTS (SELECT 1 FROM inserted) RETURN;
+    IF EXISTS (SELECT 1 FROM inserted i JOIN deleted d ON i.[ShowtimePriceID]=d.[ShowtimePriceID]
+               WHERE i.CreatedAt <> d.CreatedAt)
+        THROW 51000, 'CreatedAt is immutable.', 1;
+    UPDATE t SET UpdatedAt = SYSUTCDATETIME()
+    FROM [dbo].[ShowtimePrice] t JOIN inserted i ON t.[ShowtimePriceID]=i.[ShowtimePriceID];
+END;
+
+GO
+ALTER TABLE [dbo].[ShowtimePrice] ENABLE TRIGGER [TR_ShowtimePrice_UpdatedAt]
+GO
+/****** Object:  Trigger [dbo].[TR_ShowtimeSeat_UpdatedAt]    Script Date: 14/10/2026 7:18:25 CH ******/
+SET ANSI_NULLS ON
+GO
+SET QUOTED_IDENTIFIER ON
+GO
+
+CREATE TRIGGER [dbo].[TR_ShowtimeSeat_UpdatedAt] ON [dbo].[ShowtimeSeat]
+AFTER UPDATE AS
+BEGIN
+    SET NOCOUNT ON;
+    IF TRIGGER_NESTLEVEL(OBJECT_ID(N'dbo.TR_ShowtimeSeat_UpdatedAt')) > 1 RETURN;
+    IF NOT EXISTS (SELECT 1 FROM inserted) RETURN;
+    IF EXISTS (SELECT 1 FROM inserted i JOIN deleted d ON i.[ShowtimeSeatID]=d.[ShowtimeSeatID]
+               WHERE i.CreatedAt <> d.CreatedAt)
+        THROW 51000, 'CreatedAt is immutable.', 1;
+    UPDATE t SET UpdatedAt = SYSUTCDATETIME()
+    FROM [dbo].[ShowtimeSeat] t JOIN inserted i ON t.[ShowtimeSeatID]=i.[ShowtimeSeatID];
+END;
+
+GO
+ALTER TABLE [dbo].[ShowtimeSeat] ENABLE TRIGGER [TR_ShowtimeSeat_UpdatedAt]
+GO
+/****** Object:  Trigger [dbo].[TR_Ticket_UpdatedAt]    Script Date: 14/10/2026 7:18:26 CH ******/
+SET ANSI_NULLS ON
+GO
+SET QUOTED_IDENTIFIER ON
+GO
+
+CREATE TRIGGER [dbo].[TR_Ticket_UpdatedAt] ON [dbo].[Ticket]
+AFTER UPDATE AS
+BEGIN
+    SET NOCOUNT ON;
+    IF TRIGGER_NESTLEVEL(OBJECT_ID(N'dbo.TR_Ticket_UpdatedAt')) > 1 RETURN;
+    IF NOT EXISTS (SELECT 1 FROM inserted) RETURN;
+    IF EXISTS (SELECT 1 FROM inserted i JOIN deleted d ON i.[TicketID]=d.[TicketID]
+               WHERE i.CreatedAt <> d.CreatedAt)
+        THROW 51000, 'CreatedAt is immutable.', 1;
+    UPDATE t SET UpdatedAt = SYSUTCDATETIME()
+    FROM [dbo].[Ticket] t JOIN inserted i ON t.[TicketID]=i.[TicketID];
+END;
+
+GO
+ALTER TABLE [dbo].[Ticket] ENABLE TRIGGER [TR_Ticket_UpdatedAt]
+GO
