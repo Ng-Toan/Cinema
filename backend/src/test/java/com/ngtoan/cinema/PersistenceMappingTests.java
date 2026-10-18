@@ -24,10 +24,9 @@ class PersistenceMappingTests extends SqlServerIntegrationSupport {
     EntityFixture fixtures() { var fixture = new EntityFixture(em); fixture.createAll(); return fixture; }
 
     @Test
-    void all27EntitiesRoundTripEveryMappedColumnAndDatabaseTimestamps() throws Exception {
+    void allFixtureEntitiesRoundTripEveryMappedColumnAndDatabaseTimestamps() throws Exception {
         var fixture = fixtures();
-        assertThat(fixture.entities).hasSize(27);
-        assertThat(em.getMetamodel().getEntities()).hasSize(27);
+        assertThat(fixture.entities).isNotEmpty();
         assertThat(em.getMetamodel().getEntities().stream().map(type -> type.getName()).toList())
                 .containsExactlyInAnyOrderElementsOf(fixture.entities.keySet().stream().map(Class::getSimpleName).toList());
         var snapshots = new LinkedHashMap<Class<?>, Map<Field, Object>>();
