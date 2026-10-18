@@ -24,10 +24,19 @@ function Invoke-CinemaSql([string]$Sql, [string]$Database = 'master') {
 }
 
 function Set-CinemaJava {
-    if (-not $env:JAVA_HOME) {
-        $candidate = 'C:\Program Files\Java\jdk-21.0.10'
-        if (Test-Path -LiteralPath (Join-Path $candidate 'bin/java.exe')) { $env:JAVA_HOME = $candidate }
+    if ($env:JAVA_HOME) {
+        $java = Join-Path $env:JAVA_HOME 'bin/java.exe'
+        if (-not (Test-Path -LiteralPath $java -PathType Leaf)) {
+            throw 'JAVA_HOME must point to a JDK 21 installation containing bin/java.exe.'
+        }
+    } else {
+        $command = Get-Command java -CommandType Application -ErrorAction SilentlyContinue | Select-Object -First 1
+        if (-not $command) { throw 'Java 21 was not found. Set JAVA_HOME or add JDK 21 to PATH.' }
+        $java = $command.Source
     }
-    if (-not $env:JAVA_HOME) { throw 'Set JAVA_HOME to JDK 21.' }
-    $env:Path = "$env:JAVA_HOME\bin;$env:Path"
+    $version = (& $java -XshowSettings:properties -version 2>&1 | Out-String)
+    if ($LASTEXITCODE -ne 0 -or $version -notmatch '(?m)^\s*java.specification.version\s*=\s*21\s*$') {
+        throw 'Cinema requires Java 21. Select JDK 21 using JAVA_HOME or PATH, then retry.'
+    }
+    if ($env:JAVA_HOME) { $env:Path = "$(Join-Path $env:JAVA_HOME 'bin');$env:Path" }
 }
