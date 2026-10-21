@@ -1,3 +1,15 @@
 spring:
   application:
     name: cinema
+
+server:
+  forward-headers-strategy: none
+
+cinema:
+  registration:
+    hmac-secret: ${CINEMA_OTP_HMAC_SECRET:}
+    frontend-origin: ${CINEMA_FRONTEND_ORIGIN:http://localhost:5173}
+  brevo:
+    api-key: ${BREVO_API_KEY:}
+    sender-email: ${BREVO_SENDER_EMAIL:}
+    sender-name: ${BREVO_SENDER_NAME:Cinema}
