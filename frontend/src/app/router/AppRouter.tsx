@@ -1,4 +1,5 @@
 import { BrowserRouter, Link, Route, Routes } from 'react-router-dom'
+import { RegisterPage } from '../../features/registration/RegisterPage'
 
 function HomePage() {
   return (
@@ -6,6 +7,7 @@ function HomePage() {
       <p className="eyebrow">Chào mừng đến với</p>
       <h1>Cinema</h1>
       <p>Khám phá điện ảnh, cùng nhau trải nghiệm.</p>
+      <Link to="/register">Tạo tài khoản</Link>
     </main>
   )
 }
@@ -26,6 +28,7 @@ export function AppRouter() {
     <BrowserRouter>
       <Routes>
         <Route path="/" element={<HomePage />} />
+        <Route path="/register" element={<RegisterPage />} />
         <Route path="*" element={<NotFoundPage />} />
       </Routes>
     </BrowserRouter>

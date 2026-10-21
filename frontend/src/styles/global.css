@@ -14,3 +14,23 @@ p { line-height: 1.6; }
 .eyebrow { color: #555c73; }
 a { color: #3e45bb; text-underline-offset: 0.2em; }
 a:focus-visible { outline: 2px solid currentColor; outline-offset: 4px; }
+
+.registration { max-width: 36rem; margin: 4vh auto; }
+.registration h1 { font-size: clamp(2rem, 6vw, 3rem); }
+fieldset { border: 0; padding: 0; margin: 0; min-width: 0; }
+.form-field { margin: 1.25rem 0; }
+label { display: block; font-weight: 600; margin-bottom: .4rem; }
+input:not([type=checkbox]) { box-sizing: border-box; width: 100%; padding: .8rem; border: 1px solid #73798b; border-radius: .5rem; font: inherit; background: white; color: #202437; }
+input[aria-invalid=true] { border-color: #aa2434; }
+.field-error { display: block; color: #aa2434; font-size: .9rem; }
+.hint { color: #555c73; font-size: .85rem; }
+.verified { color: #17663b; font-weight: 600; }
+.checkbox { display: flex; align-items: center; gap: .5rem; font-weight: 400; }
+button { font: inherit; border: 1px solid #555c73; background: white; color: #202437; padding: .65rem 1rem; border-radius: .5rem; cursor: pointer; }
+button:disabled { opacity: .55; cursor: default; }
+button:focus-visible, input:focus-visible { outline: 3px solid #3e45bb; outline-offset: 3px; }
+.primary { background: #3e45bb; color: white; border-color: #3e45bb; }
+.email-actions, .dialog-actions { display: flex; flex-wrap: wrap; align-items: center; gap: .65rem; margin-top: .5rem; }
+dialog { box-sizing: border-box; max-width: min(30rem, 92vw); border: 1px solid #c2c6d2; border-radius: 1rem; padding: 1.7rem; color: #202437; }
+dialog::backdrop { background: rgb(16 20 40 / 55%); }
+dialog p { overflow-wrap: anywhere; }
