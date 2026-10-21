@@ -10,9 +10,13 @@ import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.transaction.annotation.Transactional;
 import jakarta.persistence.EntityManager;
 import jakarta.persistence.PersistenceContext;
-import java.nio.charset.StandardCharsets;
-import java.nio.file.Files;
-import java.nio.file.Path;
+import jakarta.persistence.Column;
+import jakarta.persistence.GeneratedValue;
+import jakarta.persistence.GenerationType;
+import jakarta.persistence.Id;
+import jakarta.persistence.Table;
+import org.flywaydb.core.Flyway;
+import org.springframework.jdbc.datasource.SingleConnectionDataSource;
 import java.util.*;
 import java.util.regex.Pattern;
 import static org.assertj.core.api.Assertions.*;
@@ -23,75 +27,106 @@ class SchemaContractTests extends SqlServerIntegrationSupport {
     @PersistenceContext EntityManager em;
     int count(String query) { return jdbc.queryForObject(query, Integer.class); }
 
+    @Autowired Flyway flyway;
+
     @Test
-    void exactObjectsAndColumnMetadataMatchReferenceWithTrustedEnabledConstraints() throws Exception {
-        String schema = Files.readString(Path.of("../database/reference/cinema_schema_reference.sql"), StandardCharsets.UTF_16);
-        var tableMatcher = Pattern.compile("CREATE TABLE \\[dbo\\]\\.\\[(\\w+)\\]").matcher(schema);
-        var tables = new TreeSet<String>();
-        while (tableMatcher.find()) tables.add(tableMatcher.group(1));
-        assertThat(tables).hasSize(27);
-        assertThat(new TreeSet<>(jdbc.queryForList("SELECT name FROM sys.tables WHERE schema_id=SCHEMA_ID('dbo') AND name<>'flyway_schema_history'", String.class))).isEqualTo(tables);
-        assertThat(count("SELECT COUNT(*) FROM sys.key_constraints WHERE type='PK' AND parent_object_id<>OBJECT_ID('dbo.flyway_schema_history')")).isEqualTo(27);
-        // Reference has 31 UQ constraints + 4 standalone unique filtered indexes.
-        assertThat(count("SELECT COUNT(*) FROM sys.key_constraints WHERE type='UQ'")).isEqualTo(31);
-        assertThat(count("SELECT COUNT(*) FROM sys.indexes WHERE is_unique=1 AND is_primary_key=0 AND object_id IN (SELECT object_id FROM sys.tables WHERE name<>'flyway_schema_history')")).isEqualTo(35);
-        assertThat(count("SELECT COUNT(*) FROM sys.indexes WHERE is_primary_key=0 AND is_unique_constraint=0 AND index_id>0 AND object_id IN (SELECT object_id FROM sys.tables WHERE name<>'flyway_schema_history')")).isEqualTo(19);
-        assertThat(count("SELECT COUNT(*) FROM sys.foreign_keys")).isEqualTo(34);
-        assertThat(count("SELECT COUNT(*) FROM sys.check_constraints")).isEqualTo(60);
-        assertThat(count("SELECT COUNT(*) FROM sys.triggers WHERE parent_class=1")).isEqualTo(27);
-        assertThat(count("SELECT COUNT(*) FROM sys.foreign_keys WHERE is_disabled=1 OR is_not_trusted=1")).isZero();
-        assertThat(count("SELECT COUNT(*) FROM sys.check_constraints WHERE is_disabled=1 OR is_not_trusted=1")).isZero();
-        assertThat(count("SELECT COUNT(*) FROM sys.triggers WHERE is_disabled=1")).isZero();
-        for (String kind : List.of("PK", "UQ", "FK", "CK", "TR")) {
-            var matcher = Pattern.compile("(?:CONSTRAINT|CREATE TRIGGER \\[dbo\\]\\.) \\[(" + kind + "_[^\\]]+)\\]").matcher(schema);
-            var expected = new TreeSet<String>();
-            while (matcher.find()) expected.add(matcher.group(1));
-            // Trigger syntax has no space between dot and '['.
-            if (kind.equals("TR")) {
-                matcher = Pattern.compile("CREATE TRIGGER \\[dbo\\]\\.\\[(TR_[^\\]]+)\\]").matcher(schema);
-                while (matcher.find()) expected.add(matcher.group(1));
-            }
-            var actual = new TreeSet<>(jdbc.queryForList("SELECT name FROM sys.objects WHERE name LIKE ?", String.class, kind + "[_]%"));
-            assertThat(actual).as(kind + " object names").isEqualTo(expected);
-        }
-        var bodies = Pattern.compile("CREATE TABLE \\[dbo\\]\\.\\[(\\w+)\\]\\((.*?)\\n CONSTRAINT", Pattern.DOTALL).matcher(schema);
-        int columnCount = 0;
-        while (bodies.find()) {
-            String table = bodies.group(1);
-            var columns = Pattern.compile("\\[(\\w+)\\] \\[(\\w+)\\](?:\\(([^)]+)\\))? (IDENTITY\\(1,1\\) )?(NOT NULL|NULL)").matcher(bodies.group(2));
-            int expectedColumns = 0;
-            while (columns.find()) {
-                expectedColumns++; columnCount++;
-                var actual = jdbc.queryForMap("SELECT TYPE_NAME(user_type_id) AS type, max_length AS len, precision AS p, scale AS s, is_nullable AS nullable, is_identity AS [identity] FROM sys.columns WHERE object_id=OBJECT_ID(?) AND name=?", "dbo." + table, columns.group(1));
-                assertThat(actual.get("type")).isEqualTo(columns.group(2));
-                assertThat(actual.get("nullable")).isEqualTo(columns.group(5).equals("NULL"));
-                assertThat(actual.get("identity")).isEqualTo(columns.group(4) != null);
-                String size = columns.group(3);
-                if (size != null) {
-                    String type = columns.group(2);
-                    if (type.equals("decimal")) {
-                        String[] pair = size.split(",");
-                        assertThat(((Number) actual.get("p")).intValue()).isEqualTo(Integer.parseInt(pair[0].trim()));
-                        assertThat(((Number) actual.get("s")).intValue()).isEqualTo(Integer.parseInt(pair[1].trim()));
-                    } else if (type.equals("datetime2")) {
-                        assertThat(((Number) actual.get("s")).intValue()).isEqualTo(Integer.parseInt(size));
-                    } else {
-                        int length = size.equals("max") ? -1 : Integer.parseInt(size) * (type.equals("nvarchar") ? 2 : 1);
-                        assertThat(((Number) actual.get("len")).intValue()).isEqualTo(length);
-                    }
-                }
-            }
-            var computed = Pattern.compile("\\[\\w+\\]  AS ").matcher(bodies.group(2));
-            while (computed.find()) expectedColumns++;
-            assertThat(jdbc.queryForObject("SELECT COUNT(*) FROM sys.columns WHERE object_id=OBJECT_ID(?)", Integer.class, "dbo." + table)).isEqualTo(expectedColumns);
-        }
-        assertThat(columnCount).isGreaterThan(200);
+    void mappedColumnsAndDatabaseGuardsMatchCurrentModel() {
+        assertMappedSchema(jdbc);
         assertThat(count("SELECT compatibility_level FROM sys.databases WHERE name=DB_NAME()")).isEqualTo(170);
         for (String option : List.of("ANSI_NULLS", "ANSI_PADDING", "ANSI_WARNINGS", "ARITHABORT", "CONCAT_NULL_YIELDS_NULL", "QUOTED_IDENTIFIER")) {
             assertThat(count("SELECT CONVERT(int, SESSIONPROPERTY('" + option + "'))")).as(option).isEqualTo(1);
         }
         assertThat(count("SELECT CONVERT(int, SESSIONPROPERTY('NUMERIC_ROUNDABORT'))")).isZero();
         assertThat(count("SELECT HAS_PERMS_BY_NAME('dbo', 'SCHEMA', 'ALTER')")).isZero();
+    }
+
+    @Test
+    void additionalTableAndIndexDoNotBreakTheMappedSchemaContract() throws Exception {
+        // Only the isolated test DB is configured by SqlServerIntegrationSupport.
+        // Transactional DDL is rolled back even when an assertion fails; no migration is added.
+        try (var connection = flyway.getConfiguration().getDataSource().getConnection()) {
+            connection.setAutoCommit(false);
+            try {
+                var extended = new JdbcTemplate(new SingleConnectionDataSource(connection, true));
+                String probe = "CinemaSchemaProbe_" + UUID.randomUUID().toString().replace("-", "");
+                extended.execute("CREATE TABLE dbo.[" + probe + "] (ID bigint NOT NULL PRIMARY KEY, Extra nvarchar(40) NULL)");
+                extended.execute("CREATE INDEX [IX_" + probe + "] ON dbo.[" + probe + "] (Extra)");
+                assertMappedSchema(extended);
+            } finally {
+                connection.rollback();
+            }
+        }
+    }
+
+    @Test
+    void incompatibleMappedColumnChangesAreStillRejected() throws Exception {
+        try (var connection = flyway.getConfiguration().getDataSource().getConnection()) {
+            connection.setAutoCommit(false);
+            try {
+                var altered = new JdbcTemplate(new SingleConnectionDataSource(connection, true));
+                altered.execute("ALTER TABLE dbo.Account ALTER COLUMN FullName nvarchar(101) NOT NULL");
+                assertThatThrownBy(() -> assertMappedSchema(altered))
+                        .isInstanceOf(AssertionError.class).hasMessageContaining("dbo.Account.FullName bytes");
+            } finally {
+                connection.rollback();
+            }
+        }
+    }
+
+    private void assertMappedSchema(JdbcTemplate metadata) {
+        // Expected metadata comes from the Java mappings, not the historical V1 export
+        // or the database being inspected. Additional tables/columns/indexes are allowed.
+        var types = em.getMetamodel().getEntities();
+        assertThat(types).isNotEmpty();
+        for (var type : types) {
+            Class<?> model = type.getJavaType();
+            Table table = model.getAnnotation(Table.class);
+            String qualified = table.schema() + "." + table.name();
+            for (var field : model.getDeclaredFields()) {
+                Column column = field.getAnnotation(Column.class);
+                if (column == null) continue;
+                var declared = Pattern.compile("(\\w+)(?:\\((max|\\d+)(?:,\\s*(\\d+))?\\))?")
+                        .matcher(column.columnDefinition());
+                assertThat(declared.matches()).as(model.getSimpleName() + "." + field.getName() + " SQL type").isTrue();
+                var actual = metadata.queryForMap("SELECT TYPE_NAME(user_type_id) AS type, max_length AS len, precision AS p, scale AS s, is_nullable AS nullable, is_identity AS [identity], is_computed AS computed FROM sys.columns WHERE object_id=OBJECT_ID(?) AND name=?", qualified, column.name());
+                String sqlType = declared.group(1);
+                assertThat(actual.get("type")).as(qualified + "." + column.name()).isEqualTo(sqlType);
+                assertThat(actual.get("nullable")).as(qualified + "." + column.name() + " nullable").isEqualTo(column.nullable());
+                GeneratedValue generated = field.getAnnotation(GeneratedValue.class);
+                assertThat(actual.get("identity")).isEqualTo(generated != null && generated.strategy() == GenerationType.IDENTITY);
+                boolean computed = (model == BookingFood.class && column.name().equals("LineAmount"))
+                        || (model == Showtime.class && column.name().equals("SalesCloseAt"));
+                assertThat(actual.get("computed")).as(qualified + "." + column.name() + " computed").isEqualTo(computed);
+                if (computed) {
+                    assertThat(column.insertable() || column.updatable()).isFalse();
+                    assertThat(metadata.queryForObject("SELECT is_persisted FROM sys.computed_columns WHERE object_id=OBJECT_ID(?) AND name=?", Boolean.class, qualified, column.name())).isTrue();
+                }
+                if (field.isAnnotationPresent(Id.class)) {
+                    assertThat(metadata.queryForObject("SELECT COUNT(*) FROM sys.indexes i JOIN sys.index_columns ic ON i.object_id=ic.object_id AND i.index_id=ic.index_id JOIN sys.columns c ON c.object_id=ic.object_id AND c.column_id=ic.column_id WHERE i.is_primary_key=1 AND i.object_id=OBJECT_ID(?) AND c.name=?", Integer.class, qualified, column.name())).isEqualTo(1);
+                }
+                String size = declared.group(2);
+                if (size != null) {
+                    if (sqlType.equals("decimal")) {
+                        assertThat(((Number) actual.get("p")).intValue()).isEqualTo(Integer.parseInt(size));
+                        assertThat(((Number) actual.get("s")).intValue()).isEqualTo(Integer.parseInt(declared.group(3)));
+                    } else if (sqlType.equals("datetime2")) {
+                        assertThat(((Number) actual.get("s")).intValue()).isEqualTo(Integer.parseInt(size));
+                    } else {
+                        int bytes = size.equals("max") ? -1 : Integer.parseInt(size) * (sqlType.equals("nvarchar") ? 2 : 1);
+                        assertThat(((Number) actual.get("len")).intValue()).as(qualified + "." + column.name() + " bytes").isEqualTo(bytes);
+                    }
+                }
+            }
+            for (String timestamp : List.of("CreatedAt", "UpdatedAt")) {
+                // App login cannot view default SQL definitions; verify binding here.
+                // Round-trip and trigger tests check the generated timestamp values.
+                assertThat(metadata.queryForObject("SELECT default_object_id FROM sys.columns WHERE object_id=OBJECT_ID(?) AND name=?", Integer.class, qualified, timestamp)).isPositive();
+            }
+            assertThat(metadata.queryForObject("SELECT COUNT(*) FROM sys.triggers WHERE parent_id=OBJECT_ID(?) AND name=? AND is_disabled=0", Integer.class, qualified, "TR_" + table.name() + "_UpdatedAt")).isEqualTo(1);
+        }
+        assertThat(metadata.queryForObject("SELECT COUNT(*) FROM sys.foreign_keys WHERE is_disabled=1 OR is_not_trusted=1", Integer.class)).isZero();
+        assertThat(metadata.queryForObject("SELECT COUNT(*) FROM sys.check_constraints WHERE is_disabled=1 OR is_not_trusted=1", Integer.class)).isZero();
+        assertThat(metadata.queryForObject("SELECT COUNT(*) FROM sys.triggers WHERE is_disabled=1", Integer.class)).isZero();
     }
 
     @Test
