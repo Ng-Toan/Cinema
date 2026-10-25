@@ -1,0 +1,56 @@
+
+@scope (.cinema-home) {
+/* A cool blue-black finale contrasts with the warm copper combo scene. */
+#booking.booking{position:relative;isolation:isolate;height:100svh;min-height:740px;padding:0 6%;overflow:clip;background:#08131d;color:#edf3f4;display:flex;align-items:center;justify-content:center;border-top:1px solid #a4c3d922;perspective:none}
+#booking:before{content:'';position:absolute;inset:0;background:radial-gradient(ellipse at 50% 50%,#1c3a4a55,transparent 67%);z-index:-1}
+.booking-wall{position:absolute;inset:-4% -8%;perspective:1400px;z-index:0;pointer-events:none;transform:scale(calc(.92 + var(--booking-light,.3)*.08));transform-origin:center;will-change:transform}
+.wall-lane{position:absolute;inset:0;transform-style:preserve-3d}
+.wall-film{position:absolute;left:0;top:0;aspect-ratio:16/9;border-radius:12px;overflow:hidden;border:1px solid #b4d4df33;box-shadow:0 12px 25px #0007;background:#172834;backface-visibility:hidden;will-change:transform}
+.wall-film img{width:100%;height:100%;display:block;object-fit:cover;filter:saturate(.82) brightness(.83)}
+.wall-film:after{content:'';position:absolute;inset:0;background:linear-gradient(180deg,transparent 55%,#06101b9c)}
+.wall-film span{position:absolute;bottom:12px;left:14px;right:10px;z-index:1;font-size:8px;font-weight:600;letter-spacing:2px;color:#fff9}
+.wall-shade{position:absolute;inset:0;z-index:1;pointer-events:none;background:radial-gradient(ellipse at center,#08131dec 0,#08131dbf 20%,#08131d55 43%,transparent 66%),linear-gradient(90deg,#08131d 0,transparent 14%,transparent 86%,#08131d 100%),linear-gradient(#08131d 0,transparent 18%,transparent 82%,#08131d 100%)}
+.booking-center{position:relative;z-index:2;display:flex;flex-direction:column;align-items:center;text-align:center;width:min(660px,100%);padding:38px 20px}
+#booking .booking-center .eyebrow{font-size:8px;letter-spacing:4px;color:#b1c8d4;margin:0 0 20px}
+#booking .booking-center h2{font-size:clamp(32px,4.1vw,62px);line-height:1.05;letter-spacing:-.5px;margin:0;color:#f3f0e5;transform:none!important;opacity:1!important;text-shadow:0 3px 25px #0005}
+#booking .booking-cta{width:clamp(245px,27vw,340px);margin:28px auto 23px;padding:23px 27px;border:1px solid #fff6dc;background:#f0eadb;color:#14232e;border-radius:5px;box-shadow:0 8px 38px #c5e9f018;transform:none;font-size:14px;font-weight:700;letter-spacing:1px;transition:transform .3s,background .3s,box-shadow .3s}
+#booking .booking-cta:hover{transform:translateY(-4px);background:#fff9eb;box-shadow:0 12px 50px #d5f5ff33}
+#booking .booking-cta:focus-visible,#booking .wall-motion:focus-visible{outline:2px solid #c8e9ff;outline-offset:6px}
+#booking .booking-meta{font-size:7px;letter-spacing:1.7px;color:#b3c5cc;gap:15px}
+#booking .booking-meta b{color:#e5ecdf}
+.wall-motion{position:absolute;right:5%;bottom:35px;z-index:3;width:38px;height:38px;border:1px solid #a2c8dc55;border-radius:50%;background:#0b1a24b3;color:#d8e8ee;cursor:pointer}
+.wall-footnote{position:absolute;bottom:38px;left:5%;z-index:2;font-size:7px;letter-spacing:2.5px;color:#8eabb9}
+#booking .booking-glow{display:none}
+footer{border-top:1px solid #d5e7f018;background:#071019}
+@media(max-width:760px){#booking.booking{min-height:700px;height:95svh}.booking-wall{inset:0 -25%;perspective:1000px}.wall-film{border-radius:9px}.wall-shade{background:radial-gradient(ellipse at center,#08131df2 0,#08131dc9 30%,#08131d22 65%,transparent),linear-gradient(#08131d,transparent 17%,transparent 83%,#08131d)}#booking .booking-center h2{font-size:39px}#booking .booking-meta{font-size:6px;gap:10px}.wall-footnote{font-size:5px;letter-spacing:1.4px;bottom:35px}}
+@media(prefers-reduced-motion:reduce){.booking-wall,.wall-film{will-change:auto}#booking .booking-cta{transition:none}.wall-motion{display:none}}
+#booking .booking-center h2 .exp-word{padding:.15em .02em .12em;margin:-.15em -.02em -.12em}
+#booking .booking-cta{transform:translateY(var(--cta-entry,0px))}
+#booking .booking-cta:hover{transform:translateY(calc(var(--cta-entry,0px) - 4px))}
+/* The pale curtain continues the section-to-section reveal used by the combo. */
+.finale-curtain{position:absolute;z-index:9;pointer-events:none;left:-15%;width:130%;height:145%;bottom:-27%;border-radius:50% 50% 0 0 / 13% 13% 0 0;background:#f4f5f1;border-top:1px solid #fff;box-shadow:0 -12px 40px #e5efe526;transform:translate3d(0,100%,0);will-change:transform}
+#booking.booking{background:#f4f5f1;color:#25312e;border-top:0;border-radius:50% 50% 0 0 / var(--finale-curve,95px) var(--finale-curve,95px) 0 0;margin-top:-1px}
+#booking:before{background:radial-gradient(ellipse at center,#d6e4df66,transparent 70%)}
+.wall-film{border-color:#748c7b30;background:#dce3de;box-shadow:0 10px 22px #233c342a}
+.wall-film img{filter:saturate(.9) brightness(.95)}
+.wall-shade{background:radial-gradient(ellipse at center,#f4f5f1f5 0,#f4f5f1d9 22%,#f4f5f170 43%,transparent 65%),linear-gradient(90deg,#f4f5f1,transparent 15%,transparent 85%,#f4f5f1),linear-gradient(#f4f5f1,transparent 17%,transparent 83%,#f4f5f1)}
+#booking .booking-center .eyebrow{color:#526a60}
+#booking .booking-center h2{color:#263c33;text-shadow:0 2px 18px #f4f5f166}
+#booking .booking-cta{background:#ff4c32;border-color:#ff4c32;color:#fff8ef;box-shadow:0 8px 30px #d83d282b}
+#booking .booking-cta:hover{background:#e8422a;box-shadow:0 12px 40px #d83d283d}
+#booking .booking-meta{color:#52665c}#booking .booking-meta b{color:#bd4e38}
+.wall-motion{color:#3b5347;border-color:#52695955;background:#f4f5f1cc}
+.wall-footnote{color:#60796b}
+#booking .booking-cta:focus-visible,#booking .wall-motion:focus-visible{outline-color:#335d4c}
+@media(max-width:760px){.wall-shade{background:radial-gradient(ellipse at center,#f4f5f1f8 0,#f4f5f1dc 30%,#f4f5f144 67%,transparent),linear-gradient(#f4f5f1,transparent 18%,transparent 82%,#f4f5f1)}}
+@media(prefers-reduced-motion:reduce){.finale-curtain{will-change:auto}}
+/* The curtain supplies the curved edge; the next background joins it without a gap. */
+#booking.booking{border-radius:0}
+
+/* Reserve scrolling distance while the final screen stays in view. */
+.booking-scroll{position:relative;height:190svh;background:#f4f5f1}
+.booking-scroll #booking.booking{position:sticky;top:0;height:100svh;min-height:0;margin-top:0}
+@media(max-width:760px){.booking-scroll{height:165svh}.booking-scroll #booking.booking{height:100svh;min-height:0}}
+@media(prefers-reduced-motion:reduce){.booking-scroll{height:auto}.booking-scroll #booking.booking{position:relative;min-height:100svh;height:auto}}
+
+}

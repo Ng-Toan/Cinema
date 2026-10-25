@@ -1,0 +1,25 @@
+
+@scope (.cinema-home) {
+/* Crossfade cached, solid background layers. Avoid full viewport gradient repaint. */
+:scope{background:#10100f}
+.cinema-atmosphere{background:#10100f}
+.journey-layer{position:absolute;inset:0;pointer-events:none;opacity:0;will-change:opacity}
+.journey-light{background:#f1efe7}.journey-dark{background:#121211}.journey-warm{background:#18110e}
+.light-a{background:radial-gradient(ellipse at 70% 45%,#ef6c31,transparent 52%)}
+.light-b{background:radial-gradient(ellipse at 25% 65%,#ae4528,transparent 50%)}
+/* Static raster shadow; the live aura still follows the video's colors. */
+.hero-scroll .hero-media{box-shadow:0 22px 55px #0006}
+.hero:not(.motion-visible) .ticket-flight,.hero:not(.motion-visible) .ticket-shadow,.experience:not(.motion-visible) .orb{animation-play-state:paused!important}
+.hero-controls button{backdrop-filter:none;-webkit-backdrop-filter:none}
+header.is-scrolled{background:rgba(245,242,235,.95);backdrop-filter:blur(8px);-webkit-backdrop-filter:blur(8px)}
+header:not(.is-scrolled)>nav:not(.header-dropdown){backdrop-filter:blur(4px);-webkit-backdrop-filter:blur(4px)}
+/* Edge fades are small overlays, rather than a mask over the moving 3D gallery. */
+@media(min-width:761px) and (prefers-reduced-motion:no-preference){
+ .poster-window{mask-image:none;-webkit-mask-image:none}
+ .poster-window:before,.poster-window:after{content:'';position:absolute;top:0;bottom:0;width:4vw;z-index:500;pointer-events:none}
+ .poster-window:before{left:0;background:linear-gradient(90deg,var(--gallery-edge,#f1efe7),transparent)}
+ .poster-window:after{right:0;background:linear-gradient(270deg,var(--gallery-edge,#f1efe7),transparent)}
+}
+@media(prefers-reduced-motion:reduce){.journey-layer{will-change:auto}}
+
+}

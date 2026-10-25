@@ -1,0 +1,15 @@
+@scope (.cinema-home) {
+  :scope { min-height:100vh; background:#10100f; color:#f1efe7; font-family:'Be Vietnam Pro',sans-serif; }
+  .homepage-main { max-width:none; margin:0; padding:0; }
+  .catalogue-state { position:relative; display:grid; align-content:center; justify-items:center; text-align:center; min-height:360px; padding:32px; color:inherit; }
+  .catalogue-state h3 { font-size:clamp(22px,3vw,32px); text-transform:none; }
+  .catalogue-state p { max-width:520px; font-size:15px; line-height:1.7; }
+  .catalogue-state button { color:inherit; border:1px solid currentColor; background:transparent; padding:12px 22px; }
+  .poster-window:has(.catalogue-state) { min-height:380px; }
+  .quick-booking h2 { font-size:36px; }
+  .quick-booking p { font-size:15px; line-height:1.65; }
+  button:disabled { opacity:.45; cursor:default; }
+  :scope:has(dialog[open]) * { animation-play-state:paused!important; }
+}
+body:has(.auth-dialog[open]),body:has(.quick-booking[open]) { overflow:hidden; }
+body:has(.auth-dialog[open]) .cinema-home * { animation-play-state:paused!important; }

@@ -1,0 +1,31 @@
+
+@scope (.cinema-home) {
+/* Stable line masks and compositor transforms; no timers on scene changes. */
+.experience-scroll{height:340svh}
+.experience-copy{transform:none;opacity:1}
+.experience-stack{display:grid;position:relative}
+.experience-panel{grid-area:1/1;min-width:0;visibility:hidden;pointer-events:none}
+.experience-panel:first-child{visibility:visible}
+.experience-panel h2{margin:20px 0}
+.exp-line{display:block;overflow:hidden;padding:.08em .04em .13em;margin:-.08em -.04em -.13em;perspective:800px}
+.exp-line>span{display:block;transform-origin:left bottom;will-change:transform}
+.experience-panel .eyebrow,.exp-description{opacity:var(--copy-reveal,1);transform:translate3d(0,calc((1 - var(--copy-reveal,1))*16px),0)}
+.exp-description{max-width:365px;line-height:1.9;color:#a5a39e;font-size:12px}
+.sound-rings{position:absolute;inset:0;pointer-events:none;opacity:0;transform:translateZ(-55px)}
+.sound-rings i{position:absolute;inset:-15% -5%;border:1px solid #ffad7955;border-radius:50%;will-change:transform;box-shadow:inset 0 0 22px #ff92530b}
+.experience[data-scene="1"] .orb{animation:none;border-color:#ff795c44}
+.experience[data-scene="2"] .seat{background:linear-gradient(110deg,#983f30,#4c1e1a);box-shadow:inset 3px 3px 5px #ffb09335,4px 8px 0 #291512,5px 16px 15px #0009}
+.experience[data-scene="2"] .seat:nth-child(17){background:linear-gradient(100deg,#e18a5e,#963d29);box-shadow:inset 3px 3px 5px #ffdc9b80,4px 8px 0 #291512,0 0 25px #ff975d55}
+@media(max-width:760px){.experience-scroll{height:310svh}.experience-panel h2{font-size:clamp(38px,8vw,58px)}.exp-description{font-size:11px;line-height:1.65}.experience-copy .scroll-note{margin-top:18px}}
+@media(prefers-reduced-motion:reduce){.experience-scroll{height:260svh}.exp-line>span{will-change:auto}.sound-rings{display:none}}
+
+/* Individual word masks also follow natural wrapping in the description. */
+.exp-line{overflow:visible;perspective:none}
+.exp-line>span{transform:none!important;will-change:auto}
+.exp-word{display:inline-block;overflow:hidden;vertical-align:bottom;padding:.16em .025em .12em;margin:-.16em -.025em -.12em}
+.exp-word>span{display:inline-block;will-change:transform}
+.experience-panel .eyebrow,.experience-panel .exp-description{opacity:1;transform:none}
+.exp-line em{display:block}
+@media(prefers-reduced-motion:reduce){.exp-word>span{will-change:auto}}
+
+}

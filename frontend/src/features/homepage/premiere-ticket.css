@@ -1,0 +1,20 @@
+
+@scope (.cinema-home) {
+/* Opening ticket: same ivory stock, different full-bleed artwork. */
+.intro-ticket .ticket-face{color:#1c1a17;background:radial-gradient(circle at var(--shine-x,25%) var(--shine-y,20%),#fffdf6,#eee6d5 60%,#dbd0b9)}
+.intro-pass-art{position:absolute;inset:0 0 auto;height:50%;overflow:hidden;background:#172d46;isolation:isolate}
+.intro-pass-art img{display:block;width:100%;height:100%;object-fit:cover;object-position:50% 50%;backface-visibility:hidden}
+.intro-pass-art:after{content:'';position:absolute;inset:0;background:linear-gradient(#07101cb8,transparent 28%,transparent 85%,#10223920);pointer-events:none}
+.intro-ticket .ticket-topline{z-index:2;color:#f6efdf;border-color:#ffffff26;background:#07101c22}
+.intro-ticket .ticket-topline span:last-child{font-weight:500;letter-spacing:1px}
+.premiere-copy{position:absolute;left:9%;right:7%;top:53%;height:21%}
+.hero-ticket .premiere-copy small{display:block;color:#766f63;font-size:clamp(5px,.42vw,7px);letter-spacing:1.2px;margin-bottom:6px}
+.hero-ticket .premiere-copy strong{display:block;font-family:'Barlow Condensed',sans-serif;font-size:clamp(27px,2.4vw,39px);font-weight:700;letter-spacing:-.4px;line-height:.96;color:#ae3928;margin:0}
+.hero-ticket .premiere-copy p{color:#635c51;font-size:clamp(5px,.43vw,7px);font-weight:500;line-height:1.5;letter-spacing:.3px;margin:7px 0 0}
+.intro-ticket .ticket-stub>span{display:flex;align-items:center;justify-content:space-between}
+.intro-ticket .ticket-stub b{font-weight:400;font-size:12px}
+.poster-fallback{height:100%;display:flex;align-items:center;justify-content:center;background:#e3dac8;color:#786448;font-family:'Barlow Condensed',sans-serif;letter-spacing:3px;font-size:18px}
+.ticket-film-art img{backface-visibility:hidden;-webkit-backface-visibility:hidden;transform:translateZ(0)}
+@media(max-width:760px){.hero-ticket .premiere-copy strong{font-size:24px}.hero-ticket .premiere-copy small{font-size:4.5px;letter-spacing:.8px;margin-bottom:5px}.hero-ticket .premiere-copy p{font-size:4.8px;margin-top:5px}}
+
+}

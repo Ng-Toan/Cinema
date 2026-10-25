@@ -5,9 +5,9 @@ import axios from 'axios'
 export type Challenge = { challengeId: string; expiresAt: string; resendAt: string; serverTime: string }
 export type Proof = { verificationToken: string; expiresAt: string; serverTime: string }
 export const registrationApi = {
-  send: async (email: string) => (await apiClient.post<Challenge>('/api/auth/registration/otp', { email })).data,
+  send: async (data: RegistrationForm) => (await apiClient.post<Challenge>('/api/auth/registration/otp', data)).data,
   verify: async (challengeId: string, code: string) => (await apiClient.post<Proof>('/api/auth/registration/otp/verify', { challengeId, code })).data,
-  register: async (data: RegistrationForm, verificationToken: string) => (await apiClient.post<{ fullName: string }>('/api/auth/register', { ...data, phone: data.phone || null, verificationToken })).data,
+  register: async (data: RegistrationForm, verificationToken: string) => (await apiClient.post<{ fullName: string }>('/api/auth/register', { ...data, verificationToken })).data,
 }
 export function registrationError(error: unknown): { message: string; fields: Record<string, string>; retryAfter: number; code?: string } {
   if (axios.isAxiosError(error)) {

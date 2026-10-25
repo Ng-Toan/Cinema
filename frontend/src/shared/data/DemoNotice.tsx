@@ -1,0 +1,9 @@
+import { useLocation } from 'react-router-dom'
+import { customerService } from '../../features/customer/customerService'
+import { dataSource } from './config'
+import { setDemoSession, useDemoSession } from '../../features/auth/demoSession'
+export function DemoNotice() {
+  const session = useDemoSession(), location = useLocation()
+  if (dataSource !== 'mock' || /^\/(booking|payment|orders|account|notifications|news|info)(\/|$)/.test(location.pathname)) return null
+  return <aside className="demo-notice" aria-label="Chế độ demo"><span><b>Demo giao diện</b> · Phim và tài khoản mô phỏng. Đăng ký dùng API thật.</span>{session && <button onClick={() => { customerService.clear(); setDemoSession(false) }}>Thoát demo</button>}</aside>
+}

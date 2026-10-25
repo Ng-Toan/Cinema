@@ -1,46 +1,51 @@
 import { useEffect, useRef, useState } from 'react'
-import { Link } from 'react-router-dom'
-import { useForm } from 'react-hook-form'
+import { Link, useLocation } from 'react-router-dom'
+import { useForm, useWatch } from 'react-hook-form'
 import { zodResolver } from '@hookform/resolvers/zod'
-import { registrationSchema, normalizedEmail, vietnamToday, type RegistrationForm } from './registrationSchema'
+import { registrationSchema, normalizedEmail, passwordConditions, vietnamToday, type RegistrationForm } from './registrationSchema'
 import { registrationApi, registrationError, type Challenge, type Proof } from './registrationApi'
 
+const labels = { fullName: 'Họ và tên', dateOfBirth: 'Ngày sinh', phone: 'Số điện thoại', email: 'Email', password: 'Mật khẩu', confirmPassword: 'Xác nhận mật khẩu' }
+const fieldNames = Object.keys(labels) as (keyof RegistrationForm)[]
+
 export function RegisterPage() {
+  const location = useLocation()
   const form = useForm<RegistrationForm>({ resolver: zodResolver(registrationSchema), defaultValues: { fullName: '', dateOfBirth: '', email: '', phone: '', password: '', confirmPassword: '' } })
+  const [step, setStep] = useState<'details' | 'otp' | 'complete'>('details')
   const [challenge, setChallenge] = useState<(Challenge & { email: string }) | null>(null)
   const [proof, setProof] = useState<(Proof & { email: string }) | null>(null)
-  const [open, setOpen] = useState(false)
   const [code, setCode] = useState('')
   const [message, setMessage] = useState('')
-  const [otpMessage, setOtpMessage] = useState('')
   const [busy, setBusy] = useState('')
-  const [visible, setVisible] = useState(false)
-  const [completed, setCompleted] = useState(false)
+  const [visible, setVisible] = useState({ password: false, confirmPassword: false })
   const [tick, setTick] = useState(() => Date.now())
-  const [emailValue, setEmailValue] = useState('')
   const [offset, setOffset] = useState(0)
   const [retryAt, setRetryAt] = useState(0)
+  const [emailValue, setEmailValue] = useState('')
   const generation = useRef(0)
   const inFlight = useRef('')
-  const dialog = useRef<HTMLDialogElement>(null)
-  const otpInput = useRef<HTMLInputElement>(null)
-  const sendButton = useRef<HTMLButtonElement>(null)
   const currentEmail = useRef('')
+  const phoneRejected = useRef(false)
+  const otpInput = useRef<HTMLInputElement>(null)
+  const heading = useRef<HTMLHeadingElement>(null)
+  const password = useWatch({ control: form.control, name: 'password' }) || ''
+  const conditions = passwordConditions(password)
   const now = tick + offset
-  const verified = proof && proof.email === emailValue && Date.parse(proof.expiresAt) > now
+  const validProof = proof && proof.email === emailValue && Date.parse(proof.expiresAt) > now
   const resendSeconds = Math.max(0, Math.ceil((Math.max(retryAt, challenge ? Date.parse(challenge.resendAt) : 0) - now) / 1000))
   const expirySeconds = Math.max(0, Math.ceil(((challenge ? Date.parse(challenge.expiresAt) : 0) - now) / 1000))
   useEffect(() => { const timer = window.setInterval(() => setTick(Date.now()), 1000); return () => window.clearInterval(timer) }, [])
   useEffect(() => {
-    if (open) { dialog.current?.showModal(); otpInput.current?.focus() }
-    else if (dialog.current?.open) { dialog.current.close(); sendButton.current?.focus() }
-  }, [open])
+    if (step === 'otp') otpInput.current?.focus()
+    else heading.current?.focus()
+  }, [step])
   useEffect(() => () => { generation.current++ }, [])
+
   function emailChanged(value: string) {
     const next = normalizedEmail(value)
     if (next !== currentEmail.current) {
       currentEmail.current = next; setEmailValue(next); generation.current++
-      setProof(null); setChallenge(null); setOpen(false); setCode(''); setMessage(''); setOtpMessage('')
+      setProof(null); setChallenge(null); setCode(''); setMessage('')
     }
   }
   function begin(operation: string) {
@@ -48,103 +53,147 @@ export function RegisterPage() {
     inFlight.current = operation; setBusy(operation); return true
   }
   function end() { inFlight.current = ''; setBusy('') }
-  function closeModal() { setOpen(false) }
-  async function send() {
-    if (inFlight.current || resendSeconds > 0) return
-    if (!await form.trigger('email') || !begin('send')) return
-    const email = normalizedEmail(form.getValues('email')); const version = generation.current
-    setMessage(''); setOtpMessage(''); setProof(null)
+  function serverClock(serverTime: string) { setOffset(Date.parse(serverTime) - Date.now()); setTick(Date.now()) }
+  function showError(error: unknown) {
+    const detail = registrationError(error)
+    setMessage(detail.message)
+    for (const name of fieldNames) if (detail.fields[name]) form.setError(name, { message: detail.fields[name] })
+    return detail
+  }
+  function rejectPhone() {
+    phoneRejected.current = true
+    form.setError('phone', { type: 'phoneInput', message: 'Số điện thoại không được quá 10 chữ số. Nội dung vừa nhập chưa được áp dụng.' })
+  }
+  async function send(data: RegistrationForm) {
+    if (!begin('send')) return
+    const email = normalizedEmail(data.email); const version = generation.current
+    setMessage(''); setProof(null)
     try {
-      const result = await registrationApi.send(form.getValues('email'))
+      const result = await registrationApi.send(data)
       if (version !== generation.current || email !== currentEmail.current) return
-      setOffset(Date.parse(result.serverTime) - Date.now()); setTick(Date.now())
-      setChallenge({ ...result, email }); setCode(''); setOpen(true)
+      serverClock(result.serverTime); setChallenge({ ...result, email }); setCode(''); setStep('otp')
     } catch (error) {
       if (version !== generation.current) return
-      const detail = registrationError(error)
-      setMessage(detail.message); setOtpMessage(detail.message)
-      // A failed/ambiguous accepted send invalidates the prior challenge on the server.
+      const detail = showError(error)
       setChallenge(null)
+      // No automatic email retry, including ambiguous delivery. Preserve the form.
       setRetryAt(Date.now() + offset + Math.max(detail.retryAfter, 60) * 1000)
     } finally { end() }
   }
-  async function verify() {
-    if (!challenge || !/^[0-9]{6}$/.test(code) || !begin('verify')) return
-    const active = challenge; const version = generation.current
-    setOtpMessage('')
-    try {
-      const result = await registrationApi.verify(active.challengeId, code)
-      if (version !== generation.current || active.email !== currentEmail.current) return
-      setOffset(Date.parse(result.serverTime) - Date.now()); setTick(Date.now())
-      setProof({ ...result, email: active.email }); setOpen(false); setCode('')
-    } catch (error) {
-      if (version === generation.current) setOtpMessage(registrationError(error).message)
-    } finally { end() }
+  async function continueDetails(data: RegistrationForm) {
+    if (inFlight.current) return
+    const email = normalizedEmail(data.email)
+    const time = Date.now() + offset
+    if ((proof?.email === email && Date.parse(proof.expiresAt) > time) || (challenge?.email === email && Date.parse(challenge.expiresAt) > time)) {
+      setMessage(''); setStep('otp'); return
+    }
+    if (resendSeconds > 0) { setMessage(`Vui lòng chờ ${resendSeconds} giây trước khi gửi lại.`); return }
+    await send(data)
   }
-  async function submitRegistration(data: RegistrationForm) {
-    if (!proof || proof.email !== normalizedEmail(data.email) || Date.parse(proof.expiresAt) <= Date.now() + offset) { setMessage('Vui lòng xác minh email trước khi đăng ký.'); return }
-    if (!begin('register')) return
+  async function resend() {
+    if (inFlight.current || resendSeconds > 0) return
+    await form.handleSubmit(send, () => { setStep('details'); setMessage('Vui lòng kiểm tra lại thông tin.') })()
+  }
+  async function confirmRegistration() {
+    if (!begin('confirm')) return
     const version = generation.current
     setMessage('')
     try {
-      await registrationApi.register(data, proof.verificationToken)
+      const parsed = registrationSchema.safeParse(form.getValues())
+      if (!parsed.success) { setStep('details'); await form.trigger(); return }
+      const data = parsed.data
+      let activeProof = proof
+      if (!activeProof || activeProof.email !== normalizedEmail(data.email) || Date.parse(activeProof.expiresAt) <= Date.now() + offset) {
+        setProof(null)
+        if (!challenge || expirySeconds === 0) { setMessage('Mã OTP đã hết hạn. Vui lòng gửi lại.'); return }
+        if (!/^[0-9]{6}$/.test(code)) { setMessage('Vui lòng nhập đủ 6 chữ số OTP.'); return }
+        const verified = await registrationApi.verify(challenge.challengeId, code)
+        if (version !== generation.current) return
+        serverClock(verified.serverTime)
+        activeProof = { ...verified, email: normalizedEmail(data.email) }
+        setProof(activeProof); setCode('')
+      }
+      await registrationApi.register(data, activeProof.verificationToken)
       if (version !== generation.current) return
-      setCompleted(true); setProof(null); setChallenge(null); form.reset(); currentEmail.current = ''
+      setProof(null); setChallenge(null); setCode(''); form.reset(); setStep('complete')
     } catch (error) {
       if (version !== generation.current) return
-      const detail = registrationError(error); setMessage(detail.message)
+      const detail = showError(error)
       if (detail.code === 'VERIFICATION_INVALID') setProof(null)
-      for (const [key, value] of Object.entries(detail.fields)) if (key in data) form.setError(key as keyof RegistrationForm, { message: value })
+      if (Object.keys(detail.fields).length) setStep('details')
+      // A valid proof survives retryable registration errors; never verify consumed OTP again.
     } finally { end() }
   }
-  const emailField = form.register('email')
-  if (completed) return <main className="registration"><Link to="/">← Cinema</Link><h1>Đăng ký thành công</h1><p role="status">Email của bạn đã được xác minh và tài khoản đã sẵn sàng. Chức năng đăng nhập sẽ được bổ sung sau.</p><Link to="/">Về trang chủ</Link></main>
+  if (step === 'complete') return <main className="registration"><h1 ref={heading} tabIndex={-1}>Đăng ký thành công</h1><p role="status">Tài khoản của bạn đã được tạo và email đã được xác thực.</p><Link replace to={'/login' + location.search} state={location.state}>Tiếp tục đăng nhập</Link><p><Link to="/">Về trang chủ</Link></p></main>
   return <main className="registration">
-    <Link to="/">← Cinema</Link><p className="eyebrow">Bắt đầu hành trình điện ảnh</p><h1>Tạo tài khoản</h1>
-    <p>Xác minh email, sau đó hoàn tất đăng ký. Số điện thoại không bắt buộc.</p>
-    <form onSubmit={event => { void form.handleSubmit(submitRegistration)(event) }} noValidate aria-busy={!!busy}>
-      <fieldset disabled={busy === 'register'}>
-        {(['fullName', 'dateOfBirth', 'email', 'phone', 'password', 'confirmPassword'] as const).map(name => {
-          const labels = { fullName: 'Họ tên', dateOfBirth: 'Ngày sinh', email: 'Email', phone: 'Số điện thoại (không bắt buộc)', password: 'Mật khẩu', confirmPassword: 'Xác nhận mật khẩu' }
-          const secret = name === 'password' || name === 'confirmPassword'
-          return <div className="form-field" key={name}>
-            <label htmlFor={name}>{labels[name]}</label>
-            <input id={name} type={secret ? visible ? 'text' : 'password' : name === 'dateOfBirth' ? 'date' : name === 'email' ? 'email' : name === 'phone' ? 'tel' : 'text'}
-              autoComplete={secret ? 'new-password' : name === 'fullName' ? 'name' : name === 'dateOfBirth' ? 'bday' : name === 'phone' ? 'tel' : 'email'}
-              max={name === 'dateOfBirth' ? vietnamToday() : undefined}
-              aria-invalid={!!form.formState.errors[name]} aria-describedby={`${name}-help`}
-              {...(name === 'email' ? { ...emailField, onChange: (event: React.ChangeEvent<HTMLInputElement>) => { emailChanged(event.target.value); void emailField.onChange(event) } } : form.register(name))} />
-            <span id={`${name}-help`} className={form.formState.errors[name] ? 'field-error' : 'hint'}>
-              {form.formState.errors[name]?.message || (name === 'password' ? '15–64 ký tự, có chữ và số. Cho phép khoảng trắng và ký tự đặc biệt.' : '')}
-            </span>
-            {name === 'email' && <div className="email-actions">
-              {verified ? <p className="verified" role="status">✓ Email đã được xác minh</p> : <>
-                {proof && <p className="hint">Quyền xác minh đã hết hạn. Vui lòng gửi mã mới.</p>}
-                <button type="button" ref={sendButton} disabled={!!busy || resendSeconds > 0} onClick={() => void send()}>{busy === 'send' ? 'Đang gửi…' : resendSeconds > 0 ? `Gửi lại sau ${resendSeconds}s` : 'Gửi mã OTP'}</button>
-                {challenge && <button type="button" onClick={() => setOpen(true)}>Nhập mã OTP</button>}
-              </>}
-            </div>}
-          </div>
-        })}
-        <label className="checkbox"><input type="checkbox" checked={visible} onChange={e => setVisible(e.target.checked)} /> Hiện mật khẩu</label>
+    <Link to="/">← Cinema</Link>
+    <p className="eyebrow">Bước {step === 'details' ? '1' : '2'} / 2</p>
+    <h1 ref={heading} tabIndex={-1}>{step === 'details' ? 'Tạo tài khoản' : 'Xác thực email'}</h1>
+    {step === 'details' ? <>
+      <p>Nhập thông tin của bạn để tiếp tục. Tất cả các trường đều bắt buộc.</p>
+      <form noValidate aria-busy={!!busy} onSubmit={event => { event.preventDefault(); if (!phoneRejected.current) void form.handleSubmit(continueDetails)(event) }}>
+        <fieldset disabled={!!busy} className="registration-fields">
+          {fieldNames.map(name => {
+            const secret = name === 'password' || name === 'confirmPassword'
+            const field = form.register(name)
+            return <div className="form-field" key={name}>
+              <label htmlFor={name}>{labels[name]}</label>
+              <div className={secret ? 'password-input' : undefined}>
+                <input id={name} required type={secret ? visible[name] ? 'text' : 'password' : name === 'dateOfBirth' ? 'date' : name === 'email' ? 'email' : name === 'phone' ? 'tel' : 'text'}
+                  inputMode={name === 'phone' ? 'numeric' : undefined} maxLength={name === 'phone' ? 10 : undefined}
+                  autoComplete={secret ? 'new-password' : name === 'fullName' ? 'name' : name === 'dateOfBirth' ? 'bday' : name === 'phone' ? 'tel' : 'email'}
+                  max={name === 'dateOfBirth' ? vietnamToday() : undefined}
+                  aria-invalid={!!form.formState.errors[name]} aria-describedby={`${name}-help${name === 'password' ? ' password-conditions' : ''}`}
+                  {...field}
+                  onChange={event => {
+                    if (name === 'email') emailChanged(event.target.value)
+                    if (name === 'phone') { phoneRejected.current = false; form.clearErrors('phone') }
+                    void field.onChange(event)
+                  }}
+                  onKeyDown={name === 'phone' ? event => {
+                    if (event.ctrlKey || event.metaKey || event.altKey || event.key.length !== 1) return
+                    const input = event.currentTarget
+                    if (input.value.length - ((input.selectionEnd || 0) - (input.selectionStart || 0)) + event.key.length > 10) { event.preventDefault(); rejectPhone() }
+                  } : undefined}
+                  onPaste={name === 'phone' ? event => {
+                    const input = event.currentTarget
+                    const pasted = event.clipboardData.getData('text')
+                    const candidate = input.value.slice(0, input.selectionStart || 0) + pasted + input.value.slice(input.selectionEnd || 0)
+                    event.preventDefault()
+                    if (candidate.length > 10) { rejectPhone(); return }
+                    phoneRejected.current = false; form.clearErrors('phone'); form.setValue('phone', candidate, { shouldValidate: true, shouldDirty: true })
+                  } : undefined} />
+                {secret && <button type="button" className="password-toggle" aria-controls={name} aria-pressed={visible[name]} aria-label={`${visible[name] ? 'Ẩn' : 'Hiện'} ${labels[name].toLowerCase()}`} onClick={() => setVisible(previous => ({ ...previous, [name]: !previous[name] }))}>{visible[name] ? 'Ẩn' : 'Hiện'}</button>}
+              </div>
+              <span id={`${name}-help`} className="field-error">{form.formState.errors[name]?.message}</span>
+              {name === 'password' && <ul id="password-conditions" className="password-conditions" aria-label="Điều kiện mật khẩu">
+                {([[conditions.length, '10–20 ký tự Unicode'], [conditions.letter, 'Có ít nhất một chữ cái'], [conditions.digit, 'Có ít nhất một chữ số'], [conditions.uncommon, 'Không thuộc danh sách mật khẩu phổ biến']] as const).map(([met, text]) => <li key={text} className={met ? 'condition-met' : undefined}>{met ? '✓ Đạt:' : '○ Chưa đạt:'} {text}</li>)}
+              </ul>}
+            </div>
+          })}
+        </fieldset>
         <p role="alert" className="field-error">{message}</p>
-        <button className="primary" type="submit" disabled={!!busy || !verified}>{busy === 'register' ? 'Đang đăng ký…' : 'Đăng ký'}</button>
-      </fieldset>
-    </form>
-    <dialog ref={dialog} aria-labelledby="otp-title" aria-describedby="otp-description" onCancel={event => { event.preventDefault(); closeModal() }}>
-      <h2 id="otp-title">Xác minh email</h2>
-      <p id="otp-description">Nhập mã đã gửi đến {challenge?.email.toLowerCase() || emailValue.toLowerCase()}. Kiểm tra cả thư rác.</p>
-      <form onSubmit={event => { event.preventDefault(); void verify() }}>
-        <label htmlFor="otp">Mã OTP gồm 6 chữ số</label>
-        <input ref={otpInput} id="otp" inputMode="numeric" autoComplete="one-time-code" value={code} onChange={e => setCode(e.target.value.replace(/[^0-9]/g, '').slice(0, 6))} aria-describedby="otp-status" />
-        <p id="otp-status" role="status">{expirySeconds > 0 ? `Mã còn hiệu lực ${expirySeconds}s.` : 'Mã đã hết hạn hoặc không còn khả dụng. Vui lòng gửi lại.'}</p>
-        <p role="alert" className="field-error">{otpMessage}</p>
-        <div className="dialog-actions">
-          <button className="primary" disabled={!!busy || !challenge || expirySeconds === 0 || !/^[0-9]{6}$/.test(code)}>{busy === 'verify' ? 'Đang xác nhận…' : 'Xác nhận'}</button>
-          <button type="button" disabled={!!busy || resendSeconds > 0} onClick={() => void send()}>{resendSeconds > 0 ? `Gửi lại sau ${resendSeconds}s` : 'Gửi lại mã'}</button>
-          <button type="button" onClick={closeModal}>Đóng</button>
+        <button className="primary" type="submit" disabled={!!busy}>{busy === 'send' ? 'Đang gửi mã…' : 'Tiếp tục'}</button>
+      </form>
+    </> : <>
+      <p>Mã xác thực đã được gửi đến <strong className="recipient-email">{emailValue.toLowerCase()}</strong>. Kiểm tra cả thư rác.</p>
+      <form aria-busy={!!busy} onSubmit={event => { event.preventDefault(); void confirmRegistration() }}>
+        {validProof ? <p role="status">Email đã được xác thực. Bạn có thể tiếp tục tạo tài khoản mà không nhập lại mã.</p> : <>
+          <label htmlFor="otp">Mã OTP gồm 6 chữ số</label>
+          <div className="otp-control">
+            <div className="otp-slots" aria-hidden="true">{Array.from({ length: 6 }, (_, index) => <span key={index}>{code[index] || ''}</span>)}</div>
+            <input ref={otpInput} id="otp" className="otp-input" aria-describedby="otp-expiry" inputMode="numeric" autoComplete="one-time-code" value={code} disabled={!!busy} maxLength={6} pattern="[0-9]{6}" onChange={event => setCode(event.target.value.replace(/[^0-9]/g, '').slice(0, 6))} />
+          </div>
+          <p id="otp-expiry" role="status">{expirySeconds > 0 ? `Mã còn hiệu lực ${expirySeconds} giây.` : 'Mã OTP đã hết hạn hoặc không còn khả dụng. Vui lòng gửi lại.'}</p>
+        </>}
+        <p className="hint" role="status">{resendSeconds > 0 ? `Có thể gửi lại mã sau ${resendSeconds} giây.` : 'Bạn có thể yêu cầu mã mới.'}</p>
+        <p role="alert" className="field-error">{message}</p>
+        <div className="registration-actions">
+          <button className="primary" type="submit" disabled={!!busy || (!validProof && (expirySeconds === 0 || !/^[0-9]{6}$/.test(code)))}>{busy === 'confirm' ? 'Đang xử lý…' : 'Xác nhận và đăng ký'}</button>
+          <button type="button" disabled={!!busy || resendSeconds > 0} onClick={() => void resend()}>Gửi lại mã</button>
+          <button type="button" disabled={!!busy} onClick={() => { setMessage(''); setStep('details') }}>Quay lại sửa thông tin</button>
         </div>
       </form>
-    </dialog>
+    </>}
   </main>
 }
