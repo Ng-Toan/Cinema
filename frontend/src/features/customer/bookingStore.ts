@@ -13,7 +13,22 @@ export interface DemoStorage { getItem(key: string): string | null; setItem(key:
 export const bookingStorageKey = 'cinema.demo.customer.v2'
 export function createBookingStore(storage?: DemoStorage, clock = Date.now, scenario = 'ready') {
   let memory: DemoState = { holds: {}, orders: [], profile: { name: 'Khách demo', phone: '', birthday: '' }, welcomeRead: false }
-  function load() { try { const raw = storage?.getItem(bookingStorageKey); if (raw) memory = JSON.parse(raw) } catch { /* session-only memory if storage unavailable */ } return memory }
+  function load() {
+    try {
+      const raw = storage?.getItem(bookingStorageKey)
+      if (raw) {
+        const saved = JSON.parse(raw) as DemoState
+        if (!saved.holds || !Array.isArray(saved.orders) || !saved.profile) throw new Error('Invalid demo state')
+        // Keep older in-session demo snapshots usable during frontend upgrades.
+        for (const hold of [...Object.values(saved.holds), ...saved.orders.map(order => order.hold)]) {
+          if (!hold.seatDetails) hold.seatDetails = hold.seats.flatMap(id => { const seat = seats.find(s => s.id === id); return seat ? [{ id, label: seat.label, price: seat.price, type: seat.type }] : [] })
+        }
+        for (const order of saved.orders) if (!order.foodDetails) order.foodDetails = products.filter(p => order.hold.quantities[p.id]).map(p => ({ id: p.id, name: p.name, price: p.price, quantity: order.hold.quantities[p.id] }))
+        memory = saved
+      }
+    } catch { /* Keep the last usable memory state; never delete an unreadable stored value here. */ }
+    return memory
+  }
   function save(state: DemoState) { memory = state; try { storage?.setItem(bookingStorageKey, JSON.stringify(state)) } catch { /* memory remains available */ } }
   function requireLive(hold: Hold | undefined) { if (!hold || hold.expiresAt <= clock() || hold.consumed) throw new Error('Giữ ghế đã hết hạn hoặc đã dùng. Vui lòng chọn lại ghế.'); return hold }
   function refresh() {

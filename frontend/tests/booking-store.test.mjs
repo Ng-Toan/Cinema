@@ -65,3 +65,16 @@ test('catalogue future day and booking IDs stay exact strings', async () => {
  assert.equal(store.hold(movie, show, ['1001']).show.id, show.id)
  assert.equal(typeof show.id, 'string')
 })
+
+test('older demo snapshots migrate at adapter boundary and malformed storage does not crash UI reads', () => {
+ const { store, show, storage, clock } = setup()
+ store.hold(movie, show, ['1001']); const order = store.pay(show.id, 'success')
+ const key = 'cinema.demo.customer.v2', saved = JSON.parse(storage.getItem(key))
+ delete saved.holds[show.id].seatDetails; delete saved.orders[0].hold.seatDetails; delete saved.orders[0].foodDetails
+ storage.setItem(key, JSON.stringify(saved))
+ const restored = createBookingStore(storage, clock)
+ assert.equal(restored.snapshot().orders[0].hold.seatDetails[0].label, 'A1')
+ assert.equal(restored.snapshot().orders[0].id, order.id)
+ storage.setItem(key, '{bad')
+ assert.equal(restored.snapshot().orders[0].id, order.id)
+})

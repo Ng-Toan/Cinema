@@ -1,4 +1,5 @@
 import { dataSource, mockSettings } from '../../shared/data/config'
+import type { Outcome } from './bookingStore'
 import { createBookingStore } from './bookingStore'
 import { articles, infoPages, products, seats } from './demoFixtures'
 let storage: Storage | undefined
@@ -9,6 +10,12 @@ export function assertCustomerCapability() { if (dataSource !== 'mock') throw ne
 const guardedStore = new Proxy(store, { get(target, key, receiver) { const value = Reflect.get(target, key, receiver); return typeof value === 'function' ? (...args: unknown[]) => { if (key !== 'clear') assertCustomerCapability(); return Reflect.apply(value, target, args) } : value } })
 export const customerService = {
   ...guardedStore,
+  async pay(showId: string) {
+    assertCustomerCapability()
+    const outcomes: Outcome[] = ['success', 'failure', 'cancel', 'pending', 'expired']
+    const configured = mockSettings.scenario.replace('payment-', '') as Outcome
+    return guardedStore.pay(showId, outcomes.includes(configured) ? configured : 'success')
+  },
   async load(signal?: AbortSignal) {
     assertCustomerCapability()
     await new Promise<void>((resolve, reject) => {
