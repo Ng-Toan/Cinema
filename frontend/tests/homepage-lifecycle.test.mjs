@@ -11,7 +11,8 @@ test('homepage scopes release resources and isolate scene APIs on route exit', a
   const win = Object.assign(new EventTarget(), { ResizeObserver: Observer, MutationObserver: Observer, IntersectionObserver: Observer })
   const doc = Object.assign(new EventTarget(), { hidden: false, documentElement: { dataset: {} }, body: { classList: { remove() {} } } })
   Object.assign(globalThis, { window: win, document: doc, requestAnimationFrame: callback => { frames.set(++sequence, callback); return sequence }, cancelAnimationFrame: id => frames.delete(id) })
-  const root = { querySelector() { return null }, querySelectorAll() { return [] }, getAnimations() { return [] } }
+  const animations = []
+  const root = { querySelector() { return null }, querySelectorAll() { return [] }, getAnimations() { return animations } }
   try {
     const scope = createEffectScope(root)
     scope.window.cinemaHero = { setVisible() {} }
@@ -38,6 +39,19 @@ test('homepage scopes release resources and isolate scene APIs on route exit', a
     doc.hidden = false
     doc.dispatchEvent(new Event('visibilitychange'))
     assert.equal(frames.size, 1, 'visibility restores the suspended clock exactly once')
+    let resumed = 0, manualResumed = 0
+    const running = { playState: 'running', pause() { this.playState = 'paused' }, play() { resumed++; this.playState = 'running' } }
+    const manual = { playState: 'paused', pause() {}, play() { manualResumed++ } }
+    animations.push(running, manual)
+    doc.hidden = true; doc.dispatchEvent(new Event('visibilitychange'))
+    assert.equal(running.playState, 'paused')
+    win.dispatchEvent(new CustomEvent('cinema:overlay', { detail: true }))
+    doc.hidden = false; doc.dispatchEvent(new Event('visibilitychange'))
+    assert.equal(resumed, 0, 'visible tab must stay suspended while overlay remains open')
+    win.dispatchEvent(new CustomEvent('cinema:overlay', { detail: false }))
+    assert.equal(resumed, 1)
+    assert.equal(manualResumed, 0, 'never resume an animation the visitor had paused')
+    animations.length = 0
     remount.dispose()
     assert.equal(frames.size, 0)
   } finally {

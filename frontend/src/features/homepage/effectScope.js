@@ -6,7 +6,7 @@ export function createEffectScope(root) {
   const controller = new AbortController()
   let disposed = false, blocked = false
   const local = Object.assign(Object.create(null), { Lenis })
-  const suspended = new Set()
+  const suspended = new Set(), pausedAnimations = new Set()
   const scope = {
     get disposed() { return disposed },
     get blocked() { return blocked },
@@ -45,7 +45,7 @@ export function createEffectScope(root) {
     dispose() {
       if (disposed) return
       disposed = true; controller.abort()
-      suspended.clear()
+      suspended.clear(); pausedAnimations.clear()
       frames.forEach(cancelAnimationFrame); timers.forEach(clearTimeout)
       observers.forEach(observer => observer.disconnect()); cleanups.forEach(cleanup => cleanup())
       engines.forEach(engine => engine.destroy())
@@ -59,27 +59,32 @@ export function createEffectScope(root) {
     if (disposed || blocked || document.hidden) return
     const callbacks = [...suspended]; suspended.clear(); callbacks.forEach(callback => scope.frame(callback))
   }
-  scope.listen(document, 'visibilitychange', resumeFrames)
+  scope.listen(document, 'visibilitychange', syncMotion)
   for (const name of ['ResizeObserver', 'MutationObserver', 'IntersectionObserver']) {
     scope[name] = (callback, options) => {
       const observer = new window[name]((...args) => { if (!disposed) callback(...args) }, options)
       observers.push(observer); return observer
     }
   }
-  function syncOverlay(open) {
-    blocked = open
-    if (blocked) {
+  function syncMotion() {
+    const paused = blocked || document.hidden
+    root.toggleAttribute?.('data-motion-suspended', paused)
+    if (paused) {
       local.cinemaHero?.setVisible(false)
       engines.forEach(engine => engine.stop())
-      root.getAnimations({ subtree: true }).forEach(animation => { if (animation.playState === 'running') { animation.pause(); animation.cinemaOverlayPaused = true } })
+      root.getAnimations({ subtree: true }).forEach(animation => {
+        if (animation.playState === 'running') { pausedAnimations.add(animation); animation.pause() }
+      })
     } else {
       const hero = root.querySelector('.hero')?.getBoundingClientRect()
       local.cinemaHero?.setVisible(!!hero && hero.bottom > 0 && hero.top < innerHeight)
       engines.forEach(engine => engine.start())
-      root.getAnimations({ subtree: true }).forEach(animation => { if (animation.cinemaOverlayPaused) { animation.cinemaOverlayPaused = false; animation.play() } })
+      pausedAnimations.forEach(animation => { if (animation.playState === 'paused') animation.play() })
+      pausedAnimations.clear()
       resumeFrames()
     }
   }
+  function syncOverlay(open) { blocked = open; syncMotion() }
   scope.listen(window, 'cinema:overlay', event => syncOverlay(event.detail))
   // A direct ?booking=1 can open a child dialog before this scene mounts.
   queueMicrotask(() => { if (!disposed) syncOverlay(!!document.querySelector?.('dialog[open]')) })

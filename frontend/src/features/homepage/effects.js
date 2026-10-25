@@ -129,8 +129,10 @@ try {
  const film=config.film,pass=film.ticket;
  for(const [key,video] of [['intro',first],['feature',second]]){
   const media=config.media[key];video.dataset.bannerKey=key;video.setAttribute('aria-label',media.label);
-  video.querySelector('source').src=media.src;if(media.poster)video.poster=media.poster;video.load();
+  if(key==='intro'){video.querySelector('source').src=media.src;video.load()}else{video.dataset.deferredSrc=media.src;video.preload='none'}if(media.poster)video.poster=media.poster;
  }
+ let featurePrepared=false;
+ function prepareFeature(){if(featurePrepared||scope.disposed)return;featurePrepared=true;second.preload='auto';second.querySelector('source').src=second.dataset.deferredSrc;second.load()}
  function introTicket(){
   const data=config.introTicket;
   ticket.classList.add('intro-ticket');
@@ -176,7 +178,7 @@ try {
  const delay=ms=>new Promise(r=>scope.timeout(r,ms));
  async function finish(skip=false){
   if(stage!=='intro'&&!skip)return;
-  skipButton.disabled=true;
+  skipButton.disabled=true;prepareFeature();
   stage='hold';const run=++generation;
   // Preserve the final frame before beginning the short fade.
   await delay(skip?0:timing.finalFrameHold*1000);if(scope.disposed||run!==generation)return;
@@ -194,8 +196,9 @@ try {
  }
  // Intro headings follow media time; the final frame holds before the fade.
  function syncFade(now){
-  window.cinemaVideoSync?.tick(active,{stage,visible,muted,now});
+  if(visible)window.cinemaVideoSync?.tick(active,{stage,visible,muted,now});
   if(stage==='intro'){
+   if(visible&&!userPaused&&first.duration-first.currentTime<8)prepareFeature();
    if(first.currentTime>=timing.introReveal)rotateTitle(titleIndexAt(first.currentTime,timing,introTitles.length));
 
   }
@@ -219,7 +222,7 @@ function revealTicket(){if(revealed)return;revealed=true;hero.classList.add('her
 v.addEventListener('timeupdate',()=>{if(v.currentTime>=window.CinemaBannerConfig.timing.introReveal)revealTicket()});v.addEventListener('error',revealTicket);v.querySelector('source').addEventListener('error',revealTicket);
 // If autoplay is blocked, still make the introduction available instead of hiding it forever.
 let introFallback=scope.timeout(()=>{if(v.paused||v.readyState<2)revealTicket()},(window.CinemaBannerConfig.timing.introReveal+1)*1000);
-$('#replayHero').onclick=()=>{scope.clearTimeout(introFallback);revealed=false;flipped=false;ticket.inert=true;ticket.classList.remove('visible','flipped');ticket.setAttribute('aria-pressed','false');ticket.setAttribute('aria-label','Lật xem mặt sau chiếc vé');ticketHover.style.transform='';hero.classList.remove('hero-revealed');window.cinemaHero.restart();if(reducedMotion){revealTicket();return}v.play().catch(()=>{});$('#pause').textContent='Ⅱ';introFallback=scope.timeout(()=>{if(v.paused||v.readyState<2)revealTicket()},(window.CinemaBannerConfig.timing.introReveal+1)*1000)};
+$('#replayHero').onclick=()=>{scope.clearTimeout(introFallback);revealed=false;flipped=false;ticket.inert=true;ticket.classList.remove('visible','flipped');ticket.setAttribute('aria-pressed','false');ticket.setAttribute('aria-label','Lật xem mặt sau chiếc vé');ticketHover.style.transform='';hero.classList.remove('hero-revealed');window.cinemaHero.restart();if(reducedMotion){revealTicket();return}$('#pause').textContent='Ⅱ';introFallback=scope.timeout(()=>{if(v.paused||v.readyState<2)revealTicket()},(window.CinemaBannerConfig.timing.introReveal+1)*1000)};
 ticket.onclick=()=>{flipped=!ticket.classList.contains('flipped');ticket.classList.toggle('flipped',flipped);ticket.setAttribute('aria-pressed',String(flipped));ticket.setAttribute('aria-label',flipped?'Lật về mặt trước chiếc vé':'Lật xem mặt sau chiếc vé')};ticket.onkeydown=e=>{if(e.key==='Enter'||e.key===' '){e.preventDefault();ticket.click()}};ticket.onpointermove=e=>{if(reducedMotion||e.pointerType==='touch')return;const r=ticket.getBoundingClientRect(),x=Math.max(-.5,Math.min(.5,(e.clientX-r.left)/r.width-.5)),y=Math.max(-.5,Math.min(.5,(e.clientY-r.top)/r.height-.5));ticketHover.style.transform=`rotateY(${x*24}deg) rotateX(${-y*18}deg) translateZ(18px)`;ticket.style.setProperty('--shine-x',`${(x+.5)*100}%`);ticket.style.setProperty('--shine-y',`${(y+.5)*100}%`)};ticket.onpointerleave=()=>{ticketHover.style.transform=''};
 function moveFilm(dir){window.cinemaMoveFilms?.(dir)}$('#prev').onclick=()=>moveFilm(-1);$('#next').onclick=()=>moveFilm(1);
 $('#seats').innerHTML=Array.from({length:28},()=>'<div class="seat"></div>').join('');const steps=[{label:'01 / KHÔNG GIAN',title:'BƯỚC VÀO.<br><em>QUÊN THẾ GIỚI.</em>',desc:'Một khoảng tối vừa đủ để mọi câu chuyện bừng sáng. Khám phá không gian rạp được hình dung cho trải nghiệm Cinema.',tag:'KHÔNG GIAN ĐIỆN ẢNH'},{label:'02 / ÂM THANH',title:'NGHE TỪNG NHỊP.<br><em>CẢM TỪNG CẢNH.</em>',desc:'Từ tiếng thì thầm đến khoảnh khắc cao trào. Hình dung âm thanh bao quanh, đưa bạn đến gần hơn với thế giới trong phim.',tag:'ĐẮM MÌNH TRONG ÂM THANH'},{label:'03 / GHẾ NGỒI',title:'NGẢ LƯNG.<br><em>THẢ CẢM XÚC.</em>',desc:'Tìm góc nhìn yêu thích, chọn chỗ ngồi của riêng mình. Một buổi hẹn điện ảnh bắt đầu từ cảm giác thoải mái.',tag:'CHỖ NGỒI DÀNH CHO BẠN'}];let active=-1;let setStep=(i)=>{if(i===active)return;active=i;const s=steps[i];$('#expLabel').textContent=s.label;$('#expTitle').innerHTML=s.title;$('#expDescription').textContent=s.desc;$('#sceneTag').textContent=s.tag;$('.experience').dataset.scene=i;$$('[data-step]').forEach(b=>b.classList.toggle('active',+b.dataset.step===i))};function onScroll(){const el=$('#experience'),r=el.getBoundingClientRect(),range=el.offsetHeight-innerHeight;let p=Math.max(0,Math.min(.999,-r.top/range));setStep(Math.floor(p*3));if(!dragging&&!window.cinemaMotionReady)$('.room').style.transform=`rotateX(${12-p*8}deg) rotateY(${-18+p*35}deg) scale(${1+p*.12})`}let dragging=false;let startX=0,angle=0;const theater=$('#theater');theater.onpointerdown=e=>{dragging=true;startX=e.clientX;theater.setPointerCapture(e.pointerId)};theater.onpointermove=e=>{if(dragging){angle=(e.clientX-startX)*.3;$('.room').style.transform=`rotateX(12deg) rotateY(${angle}deg)`}};theater.onpointerup=()=>dragging=false;theater.onpointercancel=()=>dragging=false;$$('[data-step]').forEach(b=>b.onclick=()=>{let i=+b.dataset.step;const el=$('#experience');if(window.cinemaScrollTo)window.cinemaScrollTo(el.offsetTop+(el.offsetHeight-innerHeight)*(i/steps.length+(i===0?.07:.145)));else window.scrollTo({top:el.offsetTop+(el.offsetHeight-innerHeight)*(i/steps.length+(i===0?.07:.145)),behavior:reducedMotion?'instant':'smooth'});setStep(i)});onScroll();if(matchMedia('(prefers-reduced-motion: reduce)').matches){v.pause();revealTicket()}
@@ -228,7 +231,7 @@ $('#seats').innerHTML=Array.from({length:28},()=>'<div class="seat"></div>').joi
 function closeMenu(){menu.setAttribute('aria-expanded','false');header.classList.remove('menu-open');dropdown.inert=true}
 menu.onclick=()=>{const open=menu.getAttribute('aria-expanded')!=='true';menu.setAttribute('aria-expanded',String(open));header.classList.toggle('menu-open',open);dropdown.inert=!open;header.classList.remove('is-hidden')};
 dropdown.addEventListener('click',e=>{if(e.target.closest('a'))closeMenu()});scope.listen(document,'click',e=>{if(!header.contains(e.target))closeMenu()});scope.listen(document,'keydown',e=>{if(e.key==='Escape'&&header.classList.contains('menu-open')){closeMenu();menu.focus()}});
-function updateHeader(){const y=Math.max(0,window.scrollY),delta=y-lastY;lastY=y;if(y>64)header.classList.add('is-scrolled');else if(y<=24){header.classList.remove('is-scrolled');if(innerWidth>760)closeMenu()}
+function updateHeader(){const y=Math.max(0,window.scrollY),delta=y-lastY;lastY=y;if(y>64)header.classList.add('is-scrolled');else if(y<=24){header.classList.remove('is-scrolled');if(innerWidth>1100)closeMenu()}
 if(y<=24){header.classList.remove('is-hidden');direction=0;distance=0;return}if(Math.abs(delta)<1)return;const nextDirection=delta>0?1:-1;if(nextDirection!==direction){direction=nextDirection;distance=0}distance+=Math.abs(delta);
 if(direction<0&&distance>=6)header.classList.remove('is-hidden');else if(direction>0&&distance>=18&&y>headerHeight&&!header.querySelector(':focus-visible')&&!header.classList.contains('menu-open'))header.classList.add('is-hidden')}
 window.cinemaHeaderTick=updateHeader;header.addEventListener('focusin',()=>header.classList.remove('is-hidden'));updateHeader()})();
@@ -304,8 +307,9 @@ window.cinemaHeaderTick=updateHeader;header.addEventListener('focusin',()=>heade
   run(shadow,[{transform:'scale(.65)',opacity:.08},{transform:'scale(1.1)',opacity:.55,offset:.43},{transform:'scale(.88)',opacity:.3,offset:.62},{transform:'scale(1)',opacity:.48}],{duration:1250});
   // A single parent owns the complete drop, impact and bounce.
   const targets=[[-.18,.46],[-.09,.42],[.10,.44],[.18,.49],[.13,.53],[0,.55],[-.14,.51],[-.11,.51],[-.08,.54],[-.04,.53],[0,.55],[.04,.52],[.08,.54],[.115,.50]];
+  const sceneWidth=scene.clientWidth,sceneHeight=scene.clientHeight;
   kernels.forEach((k,i)=>{
-   const x=scene.clientWidth*targets[i][0],y=scene.clientHeight*targets[i][1],apex=-scene.clientHeight*(.14+(i%3)*.025);
+   const x=sceneWidth*targets[i][0],y=sceneHeight*targets[i][1],apex=-sceneHeight*(.14+(i%3)*.025);
    k.style.zIndex=i<3?'3':'7';
    run(k,[
     {transform:'translate3d(0,0,0) rotate(0)',opacity:0,offset:0},
@@ -381,13 +385,13 @@ window.cinemaHeaderTick=updateHeader;header.addEventListener('focusin',()=>heade
  const equalizer=document.createElement('div');equalizer.className='iso-equalizer';equalizer.setAttribute('aria-hidden','true');equalizer.innerHTML=Array.from({length:13},(_,i)=>`<div class="iso-bar" style="--tone:${i%3}"><i class="bar-front"></i><i class="bar-side"></i><i class="bar-top"></i></div>`).join('');room.append(equalizer);
  const bars=[...equalizer.children],wallFaces=[...walls.children],screen=room.querySelector('.screen'),speakerBoxes=[...speakers.querySelectorAll('.speaker')];
  const defaultSpot=seats.querySelector('[data-seat="15"]');defaultSpot.classList.add('is-spotlit');
- const preview=document.createElement('div');preview.className='seat-preview';preview.setAttribute('aria-live','polite');preview.setAttribute('aria-hidden','true');preview.innerHTML='<small>KHÁM PHÁ GHẾ · MINH HỌA</small><strong>CHỌN GÓC NHÌN CỦA BẠN</strong><span>Rê hoặc bấm một ghế để khám phá.</span>';theater.append(preview);
+ const preview=document.createElement('div');preview.className='seat-preview';preview.setAttribute('aria-live','polite');preview.setAttribute('aria-hidden','true');preview.innerHTML='<small>Minh họa</small><strong>Chọn một ghế</strong><span>Rê chuột hoặc chạm ghế để xem thử.</span>';theater.append(preview);
  const note=theater.querySelector('.orbit-label');note.textContent='RÊ CHUỘT ĐỂ KHÁM PHÁ CHIỀU SÂU';
  const buttons=[...seats.querySelectorAll('button')],rows=[...seats.querySelectorAll('.seat-row')],waves=[...room.querySelectorAll('.speaker-waves b')],motes=[...dust.children];
  let seatEnabled=null,selected=null,phase=-1,p=0,visible=false,reduced=false,exit=0,px=0,py=0,tx=0,ty=0,bounds=null,last='',lastCamera='',lastAmbient=-1,lastFrame=null,motionTime=0,clickAge=99,bodyLift=0,seatAnimation=null;
  const barLevels=bars.map(()=>.45),driverLevels=[1,1];
- function describe(button,chosen=false){const vip=+button.dataset.row>1,name=button.querySelector('.seat-number').textContent;preview.querySelector('strong').textContent=`GHẾ ${name} · ${vip?'VIP':'THƯỜNG'}`;preview.querySelector('span').textContent=chosen?'Đã chọn để xem thử · Đây là ghế minh họa.':vip?'Hàng ghế VIP · Bấm để chọn xem thử.':'Ghế thường · Bấm để chọn xem thử.'}
- buttons.forEach(button=>{button.addEventListener('pointerenter',()=>{if(phase===2)describe(button)});button.addEventListener('focus',()=>{if(phase===2)describe(button)});button.addEventListener('click',()=>{if(phase!==2)return;seatAnimation?.cancel();buttons.forEach(b=>b.style.removeProperty('transform'));selected=button;buttons.forEach(b=>{b.classList.toggle('is-spotlit',b===button);b.classList.toggle('is-picked',b===button);b.setAttribute('aria-pressed',String(b===button))});describe(button,true);if(!reduced){seatAnimation=button.animate([{transform:'translate3d(0,-12px,38px) scale(1)'},{transform:'translate3d(0,-30px,85px) scale(1.75)',offset:.48},{transform:'translate3d(0,-18px,55px) scale(1.3)'}],{duration:680,easing:'cubic-bezier(.2,.75,.25,1)',fill:'both'});const animation=seatAnimation;animation.onfinish=()=>{if(selected===button&&phase===2){animation.commitStyles();animation.cancel()}}}else button.style.transform='translate3d(0,-18px,55px) scale(1.3)'})});
+ function describe(button,chosen=false){const vip=+button.dataset.row>1,name=button.querySelector('.seat-number').textContent;preview.querySelector('strong').textContent=`Ghế ${name} · ${vip?'VIP':'Thường'}`;preview.querySelector('span').textContent=chosen?'Chỉ xem thử, chưa đặt ghế.':'Bấm ghế để xem thử.'}
+ buttons.forEach(button=>{button.addEventListener('pointerenter',()=>{if(phase===2)describe(button,button===selected)});button.addEventListener('focus',()=>{if(phase===2)describe(button,button===selected)});button.addEventListener('click',()=>{if(phase!==2)return;seatAnimation?.cancel();buttons.forEach(b=>b.style.removeProperty('transform'));selected=button;buttons.forEach(b=>{b.classList.toggle('is-spotlit',b===button);b.classList.toggle('is-picked',b===button);b.setAttribute('aria-pressed',String(b===button))});describe(button,true);if(!reduced){seatAnimation=button.animate([{transform:'translate3d(0,-12px,38px) scale(1)'},{transform:'translate3d(0,-30px,85px) scale(1.75)',offset:.48},{transform:'translate3d(0,-18px,55px) scale(1.3)'}],{duration:680,easing:'cubic-bezier(.2,.75,.25,1)',fill:'both'});const animation=seatAnimation;animation.onfinish=()=>{if(selected===button&&phase===2){animation.commitStyles();animation.cancel()}}}else button.style.transform='translate3d(0,-18px,55px) scale(1.3)'})});
  seats.addEventListener('pointerleave',()=>{if(selected)describe(selected,true)});
  // Replace legacy drag handlers; hover never starts a separate render loop.
  theater.onpointerdown=null;theater.onpointerup=null;theater.onpointercancel=null;
@@ -474,7 +478,8 @@ window.cinemaHeaderTick=updateHeader;header.addEventListener('focusin',()=>heade
   const written=new WeakMap();
   function prop(el,key,value){value=String(value);let cache=written.get(el);if(!cache){cache={};written.set(el,cache)}if(cache[key]!==value){el.style.setProperty(key,value);cache[key]=value}}
   function transform(el,value){prop(el,'transform',value)}
-  let lenis=null,geometry={},dirty=true,lastY=-1,frameId=0,measurePending=true;
+  let lenis=null,geometry={},dirty=true,lastY=-1,frameId=0,measurePending=true,reducedStep=0;
+  tabs.forEach(tab=>{const scrollToStep=tab.onclick;tab.onclick=event=>{if(!reduce.matches){scrollToStep?.call(tab,event);return}reducedStep=+tab.dataset.step;dirty=true}});
   function initLenis(){if(!reduce.matches&&window.Lenis){lenis=scope.lenis({lerp:.095,smoothWheel:true,syncTouch:false,anchors:false,prevent:node=>!!node.closest?.('dialog')});root.dataset.scrollEngine='lenis'}else root.dataset.scrollEngine='native'}
   initLenis();window.cinemaMotionReady=true;
   window.cinemaScrollTo=(target,options={})=>{if(lenis)lenis.scrollTo(target,{duration:1.15,...options});else window.scrollTo({top:typeof target==='number'?target:target.getBoundingClientRect().top+scrollY,behavior:reduce.matches?'instant':'smooth'})};
@@ -494,7 +499,7 @@ window.cinemaHeaderTick=updateHeader;header.addEventListener('focusin',()=>heade
     const hp=reduceMotion?0:clamp(y/(vh*(mobile.matches ? .35 : .65)));prop(heroWrap,'--hero-progress',hp.toFixed(4));
     const fp=clamp((y-g.filmTop)/g.filmRange);prop(film,'--film-progress',fp.toFixed(4));
     window.cinemaGallery?.setScroll(fp);
-    const ep=clamp((y-g.expTop)/g.expRange),entry=smooth((y-(g.expTop-vh*.75))/(vh*.75)),exit=smooth((y-(g.bookingTop-vh*.9))/(vh*.9));
+    const ep=reduceMotion?(reducedStep+.5)/4:clamp((y-g.expTop)/g.expRange),entry=reduceMotion?1:smooth((y-(g.expTop-vh*.75))/(vh*.75)),exit=reduceMotion?0:smooth((y-(g.bookingTop-vh*.9))/(vh*.9));
     if(typeof setStep==='function')setStep(Math.floor(Math.min(.999,ep)*4));
     window.cinemaExperience?.update(ep,entry,reduceMotion,y>g.expTop-vh*.25&&y<g.bookingTop-vh*.6);
     const theaterVisible=y>g.expTop-vh&&y<g.bookingTop+vh*.15;
@@ -520,7 +525,7 @@ window.cinemaHeaderTick=updateHeader;header.addEventListener('focusin',()=>heade
   const dialogs=[...document.querySelectorAll('dialog')];function syncDialogs(){const open=dialogs.some(d=>d.open);document.body.classList.toggle('modal-open',open);if(open)lenis?.stop();else lenis?.start();dirty=true}const dialogObserver=scope.MutationObserver(syncDialogs);dialogs.forEach(d=>dialogObserver.observe(d,{attributes:true,attributeFilter:['open']}));
   // Stop the trailer off screen, without resuming a video the visitor paused.
   scope.IntersectionObserver(entries=>{for(const e of entries){hero.classList.toggle('motion-visible',e.isIntersecting);window.cinemaHero.setVisible(e.isIntersecting)}},{threshold:0}).observe(document.querySelector('.hero'));
-  scope.IntersectionObserver(entries=>entries.forEach(e=>e.target.classList.toggle('motion-visible',e.isIntersecting)),{rootMargin:'100px'}).observe(experience);
+  scope.IntersectionObserver(entries=>entries.forEach(e=>e.target.classList.toggle('motion-visible',e.isIntersecting)),{rootMargin:'100px'}).observe(experience.querySelector('.experience'));
   scope.listen(reduce,'change',()=>{lenis?.destroy();lenis=null;initLenis();queueMeasure();if(reduce.matches)window.cinemaHero.pause()});
   function tick(time){
     // Read geometry first, write styles afterwards, and share one clock with the banner.

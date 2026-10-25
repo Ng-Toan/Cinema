@@ -1,2 +1,2 @@
 package com.ngtoan.cinema.api.request;
-public record SendRegistrationOtp(String email) {}
+public class SendRegistrationOtp extends RegistrationDetails {}

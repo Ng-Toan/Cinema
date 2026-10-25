@@ -28,7 +28,7 @@ class RegistrationIntegrationTests extends SqlServerIntegrationSupport {
     @Autowired RegistrationService service;
     @Autowired JdbcTemplate jdbc;
     @Autowired RegistrationPolicy policy;
-    @Autowired PasswordEncoder encoder;
+    @MockitoSpyBean PasswordEncoder encoder;
     @Autowired PlatformTransactionManager manager;
     @Autowired Flyway flyway;
     @MockitoBean RegistrationEmail emailSender;
@@ -36,7 +36,7 @@ class RegistrationIntegrationTests extends SqlServerIntegrationSupport {
     @MockitoSpyBean SecureRandom random;
     final AtomicReference<Instant> time=new AtomicReference<>();
     String prefix, email, ip;
-    final String password="Điện ảnh tuyệt vời 2026 🌟🌟🌟🌟🌟🌟🌟🌟🌟🌟";
+    final String password="A1"+"🌟".repeat(18);
     @BeforeEach void setup() {
         prefix="reg-"+UUID.randomUUID().toString().substring(0,12);
         email=prefix+"@example.test";ip=UUID.randomUUID().toString();
@@ -50,10 +50,14 @@ class RegistrationIntegrationTests extends SqlServerIntegrationSupport {
         jdbc.update("DELETE dbo.Account WHERE NormalizedEmail LIKE ?",prefix.toUpperCase(Locale.ROOT)+"%");
         jdbc.update("DELETE dbo.RegistrationChallenge WHERE NormalizedEmail LIKE ?",prefix.toUpperCase(Locale.ROOT)+"%");
     }
-    RegistrationService.Sent send() { return service.send(email,ip); }
+    RegistrationService.Sent send() { return sendTo(email,ip); }
+    RegistrationService.Sent sendTo(String target,String address) { return service.send("Nguyễn An",target,"0912345678",LocalDate.of(2000,2,29),password,password,address); }
     RegistrationService.Verified proof() { return service.verify(send().challengeId(),"001234"); }
+    String detailsJson() {
+        return "{\"fullName\":\"Nguyễn An\",\"email\":\""+email+"\",\"phone\":\"0912345678\",\"dateOfBirth\":\"2000-02-29\",\"password\":\"Spaces password 123\",\"confirmPassword\":\"Spaces password 123\"}";
+    }
     RegistrationService.Registered register(String token,String target) {
-        return service.register("  Nguyễn   Ánh-Đào  ",target,"",LocalDate.of(2000,2,29),password,password,token);
+        return service.register("  Nguyễn   Ánh-Đào  ",target,"0912345678",LocalDate.of(2000,2,29),password,password,token);
     }
     void advance(long seconds) { time.updateAndGet(v->v.plusSeconds(seconds)); }
     void error(String code,org.assertj.core.api.ThrowableAssert.ThrowingCallable action) {
@@ -64,13 +68,37 @@ class RegistrationIntegrationTests extends SqlServerIntegrationSupport {
         var sent=send();
         assertThat(jdbc.queryForObject("SELECT COUNT(*) FROM dbo.Account WHERE NormalizedEmail=?",Integer.class,email.toUpperCase(Locale.ROOT))).isZero();
         var verified=service.verify(sent.challengeId(),"001234");
+        verify(encoder,never()).encode(any());
         var row=jdbc.queryForMap("SELECT * FROM dbo.RegistrationChallenge WHERE ChallengeID=?",sent.challengeId());
         assertThat((byte[])row.get("CodeHash")).hasSize(32).isNotEqualTo("001234".getBytes(StandardCharsets.UTF_8));
         assertThat((byte[])row.get("TokenHash")).hasSize(32).isNotEqualTo(verified.verificationToken.getBytes(StandardCharsets.UTF_8));
         assertThat(jdbc.queryForObject("SELECT COUNT(*) FROM dbo.Account WHERE NormalizedEmail=?",Integer.class,email.toUpperCase(Locale.ROOT))).isZero();
     }
+    @Test void invalidProfileCannotReserveOrSendOtpThroughHttp() throws Exception {
+        for(String invalid:List.of("{\"email\":\""+email+"\"}",detailsJson().replace("0912345678",""),detailsJson().replace("2000-02-29","2020-01-01"),detailsJson().replace("Spaces password 123","Short1"))) {
+            mvc.perform(org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post("/api/auth/registration/otp").contentType("application/json").content(invalid))
+                .andExpect(org.springframework.test.web.servlet.result.MockMvcResultMatchers.status().isBadRequest());
+        }
+        verifyNoInteractions(emailSender);verify(encoder,never()).encode(any());
+        assertThat(jdbc.queryForObject("SELECT COUNT(*) FROM dbo.RegistrationChallenge WHERE NormalizedEmail=?",Integer.class,email.toUpperCase(Locale.ROOT))).isZero();
+    }
+    @Test void invalidProofCannotTriggerHashingAndChangedProfileIsRevalidated() {
+        error("VERIFICATION_INVALID",()->register("x".repeat(43),email));
+        verify(encoder,never()).encode(any());
+        String token=proof().verificationToken;
+        error("VALIDATION",()->service.register("Nguyễn An",email,"",LocalDate.of(2000,2,29),password,password,token));
+        verify(encoder,never()).encode(any());
+        assertThat(register(token,email)).isNotNull();
+    }
+    @Test void proofExpiryDuringHashingIsRecheckedBeforeCreatingAccount() {
+        String token=proof().verificationToken;
+        doAnswer(invocation->{advance(600);return invocation.callRealMethod();}).when(encoder).encode(any());
+        error("VERIFICATION_INVALID",()->register(token,email));
+        assertThat(jdbc.queryForObject("SELECT COUNT(*) FROM dbo.Account WHERE NormalizedEmail=?",Integer.class,email.toUpperCase(Locale.ROOT))).isZero();
+        assertThat(jdbc.queryForObject("SELECT Status FROM dbo.RegistrationChallenge WHERE NormalizedEmail=?",String.class,email.toUpperCase(Locale.ROOT))).isEqualTo("VERIFIED");
+    }
     @Test void realHttpPipelineReturnsProofOnceAndCreatesOnlyCustomer() throws Exception {
-        var post=org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post("/api/auth/registration/otp").contentType("application/json").content("{\"email\":\""+email+"\"}");
+        var post=org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post("/api/auth/registration/otp").contentType("application/json").content(detailsJson());
         var sent=mvc.perform(post).andExpect(org.springframework.test.web.servlet.result.MockMvcResultMatchers.status().isOk()).andReturn();
         String id=com.jayway.jsonpath.JsonPath.read(sent.getResponse().getContentAsString(),"$.challengeId");
         var verified=mvc.perform(org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post("/api/auth/registration/otp/verify")
@@ -78,7 +106,7 @@ class RegistrationIntegrationTests extends SqlServerIntegrationSupport {
             .andExpect(org.springframework.test.web.servlet.result.MockMvcResultMatchers.status().isOk())
             .andExpect(org.springframework.test.web.servlet.result.MockMvcResultMatchers.header().string("Cache-Control","no-store")).andReturn();
         String token=com.jayway.jsonpath.JsonPath.read(verified.getResponse().getContentAsString(),"$.verificationToken");
-        String payload="{\"fullName\":\"Nguyễn An\",\"email\":\""+email+"\",\"dateOfBirth\":\"2000-02-29\",\"password\":\"Password with spaces 123\",\"confirmPassword\":\"Password with spaces 123\",\"verificationToken\":\""+token+"\",\"role\":\"ADMIN\"}";
+        String payload="{\"phone\":\"0912345678\",\"fullName\":\"Nguyễn An\",\"email\":\""+email+"\",\"dateOfBirth\":\"2000-02-29\",\"password\":\"Spaces password 123\",\"confirmPassword\":\"Spaces password 123\",\"verificationToken\":\""+token+"\",\"role\":\"ADMIN\"}";
         mvc.perform(org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post("/api/auth/register").contentType("application/json").content(payload))
             .andExpect(org.springframework.test.web.servlet.result.MockMvcResultMatchers.status().isCreated())
             .andExpect(org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath("$.passwordHash").doesNotExist());
@@ -88,7 +116,7 @@ class RegistrationIntegrationTests extends SqlServerIntegrationSupport {
         var result=register(proof().verificationToken,email);
         var row=jdbc.queryForMap("SELECT * FROM dbo.Account WHERE AccountID=?",result.accountId());
         assertThat(row.get("Role")).isEqualTo("CUSTOMER");assertThat(row.get("Status")).isEqualTo("ACTIVE");
-        assertThat(row.get("EmailVerified")).isEqualTo(true);assertThat(row.get("GoogleSubject")).isNull();assertThat(row.get("Phone")).isNull();
+        assertThat(row.get("EmailVerified")).isEqualTo(true);assertThat(row.get("GoogleSubject")).isNull();assertThat(row.get("Phone")).isEqualTo("0912345678");
         assertThat(row.get("FullName")).isEqualTo("Nguyễn Ánh-Đào");assertThat(row.get("DateOfBirth").toString()).isEqualTo("2000-02-29");
         assertThat(encoder.matches(password,(String)row.get("PasswordHash"))).isTrue();
         assertThat(encoder.matches(password.substring(0,password.length()-2),(String)row.get("PasswordHash"))).isFalse();
@@ -110,12 +138,12 @@ class RegistrationIntegrationTests extends SqlServerIntegrationSupport {
         assertThat(service.verify(next.challengeId(),"001234")).isNotNull();
     }
     @Test void emailHourlyLimitPersistsAcrossNewChallengesAndIpChanges() {
-        for(int i=0;i<5;i++) { service.send(email,UUID.randomUUID().toString());advance(60); }
+        for(int i=0;i<5;i++) { sendTo(email,UUID.randomUUID().toString());advance(60); }
         error("RATE_LIMIT",this::send);advance(3300);assertThat(send()).isNotNull();
     }
     @Test void ipHourlyLimitIsSharedAcrossEmails() {
-        for(int i=0;i<20;i++) service.send(prefix+i+"@example.test",ip);
-        error("RATE_LIMIT",()->service.send(prefix+"extra@example.test",ip));
+        for(int i=0;i<20;i++) sendTo(prefix+i+"@example.test",ip);
+        error("RATE_LIMIT",()->sendTo(prefix+"extra@example.test",ip));
     }
     @Test void simultaneousSendAcceptsOnlyOneReservation() throws Exception {
         var outcomes=race(()->send(),()->send());
@@ -177,7 +205,7 @@ class RegistrationIntegrationTests extends SqlServerIntegrationSupport {
     }
     @Test void existingEmailUsesConsistentNormalizationWithoutChangingAccount() {
         register(proof().verificationToken,email);advance(60);
-        error("EMAIL_EXISTS",()->service.send("  "+email.toUpperCase(Locale.ROOT)+"  ",ip));
+        error("EMAIL_EXISTS",()->sendTo("  "+email.toUpperCase(Locale.ROOT)+"  ",ip));
         assertThat(jdbc.queryForObject("SELECT COUNT(*) FROM dbo.Account WHERE NormalizedEmail=?",Integer.class,email.toUpperCase(Locale.ROOT))).isEqualTo(1);
     }
     @Test void failedAndAmbiguousDeliveryInvalidateOldCodeAndCountTowardCooldown() {

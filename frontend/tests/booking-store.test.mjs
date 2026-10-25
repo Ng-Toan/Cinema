@@ -78,3 +78,19 @@ test('older demo snapshots migrate at adapter boundary and malformed storage doe
  storage.setItem(key, '{bad')
  assert.equal(restored.snapshot().orders[0].id, order.id)
 })
+
+test('unreadable demo storage stays untouched and write denial keeps latest in-memory mutations', () => {
+ const { show } = setup()
+ const corrupt = JSON.stringify({ holds: {}, orders: [], profile: { name: {} } })
+ let raw = corrupt
+ const storage = { getItem: () => raw, setItem: (_key, value) => { raw = value }, removeItem: () => { raw = null } }
+ const store = createBookingStore(storage)
+ assert.equal(store.snapshot().profile.name, 'Khách demo')
+ assert.equal(raw, corrupt, 'an automatic refresh must not overwrite malformed saved data')
+ store.hold(movie, show, ['1001']); assert.equal(store.snapshot().holds[show.id].seats[0], '1001')
+ assert.equal(raw, corrupt)
+ const denied = createBookingStore({ getItem: () => { throw new Error('denied') }, setItem: () => { throw new Error('denied') }, removeItem: () => { throw new Error('denied') } })
+ denied.hold(movie, show, ['1002']); denied.food(show.id, { '101': 1 })
+ assert.equal(denied.snapshot().holds[show.id].quantities['101'], 1)
+ denied.clear(); assert.equal(denied.snapshot().orders.length, 0)
+})

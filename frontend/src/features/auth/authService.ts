@@ -2,11 +2,21 @@ import { dataSource, mockSettings } from '../../shared/data/config'
 import { setDemoSession } from './demoSession'
 type Recovery = { expiresAt: number; resendAt: number; verified: boolean; attempts: number }
 const key = 'cinema.demo.recovery.v1'
+let recoveryMemory: Recovery | null = null
+let recoveryMemoryOnly = false
 export function getDemoRecovery(): Recovery | null {
   if (dataSource !== 'mock') return null
-  try { return JSON.parse(sessionStorage.getItem(key) || 'null') } catch { return null }
+  if (recoveryMemoryOnly) return recoveryMemory
+  try {
+    const raw = sessionStorage.getItem(key)
+    const value = raw ? JSON.parse(raw) : null
+    if (value === null) recoveryMemory = null
+    else if (Number.isFinite(value.expiresAt) && Number.isFinite(value.resendAt) && typeof value.verified === 'boolean' && Number.isInteger(value.attempts) && value.attempts >= 0 && value.attempts <= 5) recoveryMemory = value
+    else recoveryMemory = null
+  } catch { recoveryMemoryOnly = true }
+  return recoveryMemory
 }
-function save(recovery: Recovery) { sessionStorage.setItem(key, JSON.stringify(recovery)) }
+function save(recovery: Recovery) { recoveryMemory = recovery; try { sessionStorage.setItem(key, JSON.stringify(recovery)) } catch { recoveryMemoryOnly = true } }
 async function simulate() {
   if (dataSource !== 'mock') throw new Error('Kết nối đăng nhập API chưa được cấu hình. Chế độ API không tự chuyển sang demo.')
   await new Promise(resolve => setTimeout(resolve, mockSettings.delay))
@@ -40,7 +50,8 @@ export const authService = {
     const recovery = getDemoRecovery()
     if (!recovery?.verified || recovery.expiresAt <= Date.now()) throw new Error('Xác minh demo đã hết hạn. Vui lòng yêu cầu mã mới.')
     if (password.length < 8 || password !== confirm) throw new Error('Mật khẩu cần ít nhất 8 ký tự và xác nhận phải trùng khớp.')
-    sessionStorage.removeItem(key)
+    recoveryMemory = null
+    try { sessionStorage.removeItem(key) } catch { recoveryMemoryOnly = true }
     setDemoSession(false)
     // The demonstration consumes only its metadata. No password is saved or changed.
   },

@@ -40,7 +40,9 @@ public class RegistrationService {
         Verified(String token,Instant expires,Instant now) { verificationToken=token;expiresAt=expires;serverTime=now; }
     }
     public record Registered(Long accountId,String fullName,String email) {}
-    public Sent send(String input,String ip) {
+    public Sent send(String fullName,String input,String phone,LocalDate dob,String password,String confirm,String ip) {
+        // Same validation as final registration; no profile/password is persisted or hashed here.
+        validation.profile(fullName,input,phone,dob,password,confirm,clock);
         String normalized=validation.email(input);
         // Fail closed before reserving; no committed default secret in any environment.
         if (policy.getHmacSecret().getBytes(StandardCharsets.UTF_8).length<32)
@@ -115,12 +117,14 @@ public class RegistrationService {
         var profile=validation.profile(fullName,inputEmail,phone,dob,password,confirm,clock);
         String normalized=validation.email(inputEmail);
         if (token==null || !token.matches("[A-Za-z0-9_-]{43}")) throw proofError();
-        String passwordHash=encoder.encode(password); // Costly hashing is outside the database lock.
+        // Reject invalid/expired proof before doing any password hashing. Recheck under the final lock
+        // after hashing, since resend, expiry or another registration may win in between.
+        tx.executeWithoutResult(s -> requireProof(store.lockToken(hash(token)),normalized,now()));
+        String passwordHash=encoder.encode(password); // Costly hashing stays outside the final database lock.
         try {
             return tx.execute(s -> {
                 var c=store.lockToken(hash(token));var time=now();
-                if (c==null || !c.getStatus().equals("VERIFIED") || !c.getNormalizedEmail().equals(normalized)
-                        || !c.getVerificationExpiresAt().isAfter(time)) throw proofError();
+                requireProof(c,normalized,time);
                 if (store.emailExists(normalized)) throw duplicate();
                 var account=Account.builder().fullName(profile.fullName()).email(profile.email()).normalizedEmail(normalized)
                     .phone(profile.phone()).passwordHash(passwordHash).role(AccountRole.CUSTOMER).status(AccountStatus.ACTIVE).emailVerified(true).build();
@@ -129,6 +133,10 @@ public class RegistrationService {
                 return new Registered(account.getAccountId(),account.getFullName(),account.getEmail());
             });
         } catch (DataIntegrityViolationException e) { throw duplicate(); }
+    }
+    private static void requireProof(RegistrationChallenge c,String email,LocalDateTime time) {
+        if (c==null || !c.getStatus().equals("VERIFIED") || !c.getNormalizedEmail().equals(email)
+                || !c.getVerificationExpiresAt().isAfter(time)) throw proofError();
     }
     private static RegistrationException proofError() {
         return new RegistrationException("VERIFICATION_INVALID","Quyền xác minh đã hết hạn, đã dùng hoặc không khớp email. Vui lòng xác minh lại.",400);

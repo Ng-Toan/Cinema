@@ -22,7 +22,7 @@ class RegistrationSecurityTests {
     @Autowired MockMvc mvc;
     @MockitoBean RegistrationService service;
     @Test void onlyRequiredPublicPostsBypassCsrfAndOtherApisStayProtected() throws Exception {
-        when(service.send(anyString(),anyString())).thenReturn(new RegistrationService.Sent(UUID.randomUUID(),Instant.now(),Instant.now(),Instant.now()));
+        when(service.send(any(),any(),any(),any(),any(),any(),anyString())).thenReturn(new RegistrationService.Sent(UUID.randomUUID(),Instant.now(),Instant.now(),Instant.now()));
         mvc.perform(post("/api/auth/registration/otp").contentType("application/json").content("{\"email\":\"a@example.test\"}"))
             .andExpect(status().isOk()).andExpect(header().string("Cache-Control","no-store"));
         mvc.perform(get("/api/private")).andExpect(status().isUnauthorized());
@@ -37,10 +37,10 @@ class RegistrationSecurityTests {
             .andExpect(status().isForbidden());
     }
     @Test void forwardingHeadersAreNotTrustedAndErrorsAreSafe() throws Exception {
-        when(service.send(anyString(),anyString())).thenThrow(new RegistrationException("RATE_LIMIT","Chờ",429,60,java.util.Map.of()));
+        when(service.send(any(),any(),any(),any(),any(),any(),anyString())).thenThrow(new RegistrationException("RATE_LIMIT","Chờ",429,60,java.util.Map.of()));
         mvc.perform(post("/api/auth/registration/otp").header("X-Forwarded-For","203.0.113.22").contentType("application/json").content("{\"email\":\"a@example.test\"}"))
             .andExpect(status().isTooManyRequests()).andExpect(header().string("Retry-After","60")).andExpect(jsonPath("$.code").value("RATE_LIMIT"));
-        verify(service).send("a@example.test","127.0.0.1");
+        verify(service).send(null,"a@example.test",null,null,null,null,"127.0.0.1");
         mvc.perform(post("/api/auth/register").contentType("application/json").content("{\"dateOfBirth\":\"2026-02-31\",\"password\":\"private\"}"))
             .andExpect(status().isBadRequest()).andExpect(content().string(org.hamcrest.Matchers.not(org.hamcrest.Matchers.containsString("private"))));
     }

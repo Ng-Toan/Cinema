@@ -2,7 +2,7 @@ import { useEffect, useRef, useState } from 'react'
 import { useQuery } from '@tanstack/react-query'
 import { dataSource } from '../../shared/data/config'
 import { customerService } from './customerService'
-export function useCustomer() { return useQuery({ queryKey: ['customer', dataSource], queryFn: ({ signal }) => customerService.load(signal), retry: false, staleTime: 0 }) }
+export function useCustomer(enabled = true) { return useQuery({ enabled, queryKey: ['customer', dataSource], queryFn: ({ signal }) => customerService.load(signal), retry: false, staleTime: 0, refetchOnWindowFocus: false }) }
 export function useAction() {
  const [busy, setBusy] = useState(false), [message, setMessage] = useState(''), inFlight = useRef(false), mounted = useRef(false)
  useEffect(() => { mounted.current = true; return () => { mounted.current = false } }, [])

@@ -42,7 +42,7 @@ export default function HomePage() {
     if (target?.hasAttribute('data-auth')) navigate(session ? '/account' : `/login?returnTo=${encodeURIComponent(location.pathname + location.search + location.hash)}`, { state: { backgroundLocation: location } })
     if (target?.hasAttribute('data-booking')) { const next = new URLSearchParams(params); next.set('booking', '1'); setParams(next, { replace: true }) }
   }}>
-    <HomepageMarkup signedIn={!!session} />
+    <HomepageMarkup />
     {quickBooking && <QuickBooking onClose={() => { const next = new URLSearchParams(params); next.delete('booking'); setParams(next, { replace: true }) }} />}
   </div>
 }

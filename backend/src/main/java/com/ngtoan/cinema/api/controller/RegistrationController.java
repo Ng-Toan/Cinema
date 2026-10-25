@@ -13,7 +13,7 @@ public class RegistrationController {
     public RegistrationController(RegistrationService service) { this.service=service; }
     @PostMapping("/registration/otp")
     public ResponseEntity<?> send(@RequestBody SendRegistrationOtp request,HttpServletRequest http) {
-        return ResponseEntity.ok().cacheControl(CacheControl.noStore()).body(service.send(request.email(),http.getRemoteAddr()));
+        return ResponseEntity.ok().cacheControl(CacheControl.noStore()).body(service.send(request.getFullName(),request.getEmail(),request.getPhone(),request.getDateOfBirth(),request.getPassword(),request.getConfirmPassword(),http.getRemoteAddr()));
     }
     @PostMapping("/registration/otp/verify")
     public ResponseEntity<?> verify(@RequestBody VerifyRegistrationOtp request) {

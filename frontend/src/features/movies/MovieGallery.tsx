@@ -7,7 +7,7 @@ export function MovieGallery() {
   const [status, setStatus] = useState<'now' | 'soon'>('now')
   const query = useQuery({ queryKey: movieQueryKey(status), queryFn: ({ signal }) => catalogueApi.list(status, signal), retry: false, staleTime: 60000 })
   const movies = query.data || []
-  return <section id="films" className={`films ${movies.length <= 2 ? 'gallery-compact' : ''}`}><div className="films-inner">
+  return <section id="films" className={`films ${!query.isPending && movies.length <= 2 ? 'gallery-compact' : ''}`}><div className="films-inner">
     <div className="section-head"><div><p className="eyebrow">HẸN NHAU Ở RẠP</p><h2>Hẹn bạn ở <em>rạp.</em></h2></div>
       <div className="film-filters" aria-label="Trạng thái phim">
         <button className={status === 'now' ? 'active' : ''} aria-pressed={status === 'now'} onClick={() => setStatus('now')}>Đang chiếu</button>
@@ -17,7 +17,7 @@ export function MovieGallery() {
       </div>
     </div>
     <div className="poster-window"><div className="poster-track" id="posterTrack">{movies.map(movie => <Link key={movie.id} className="poster" to={`/movies/${movie.id}`} aria-label={`Xem phim ${movie.title}`}>
-      <div className="poster-surface"><div className="poster-art"><img src={movie.posterUrl} alt={`Poster ${movie.title}`} loading="lazy" /><span className="age">{movie.ageRating}</span><strong>{movie.title}</strong></div><div className="poster-meta"><span>{movie.genres.join(' · ')}</span><span>{movie.status === 'soon' ? 'SẮP CHIẾU' : 'XEM LỊCH CHIẾU ↗'}</span></div></div>
+      <div className="poster-surface"><div className="poster-art"><img src={movie.posterUrl} alt={`Poster ${movie.title}`} width="360" height="500" decoding="async" loading="lazy" /><span className="age">{movie.ageRating}</span><strong>{movie.title}</strong></div><div className="poster-meta"><span>{movie.genres.join(' · ')}</span><span>{movie.status === 'soon' ? 'SẮP CHIẾU' : 'XEM LỊCH CHIẾU ↗'}</span></div></div>
     </Link>)}</div>
       {(!movies.length || query.isError) && <div className="catalogue-state" role="status" aria-live="polite">
         {query.isPending ? <p>Đang tải phim…</p> : query.isError ? <><h3>Chưa thể tải danh sách phim</h3><p>{query.error.message}</p><button onClick={() => void query.refetch()} disabled={query.isFetching}>{query.isFetching ? 'Đang thử lại…' : 'Thử lại'}</button></> : <p>Chưa có phim được công bố.</p>}

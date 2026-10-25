@@ -9,7 +9,7 @@
 .customer-app .utility-header nav { display:flex; flex-wrap:wrap; align-items:center; gap:22px; font-size:13px; }
 .customer-app .utility-header nav a { display:inline-flex; align-items:center; gap:6px; text-decoration:none; }
 .customer-app .utility-header button { border:1px solid #656158; background:transparent; color:#fff; }
-.customer-main { width:min(1200px,100%); max-width:none; margin:0 auto; padding:44px 28px 80px; }
+.customer-main { min-height:calc(100dvh - 86px); width:min(1200px,100%); max-width:none; margin:0 auto; padding:44px 28px 80px; }
 .page-heading { margin:0 0 32px; }
 .page-heading h1 { font-family:'Barlow Condensed',sans-serif; font-weight:600; font-size:clamp(38px,5vw,62px); margin:12px 0; line-height:1.03; }
 .demo-caption { color:#615c52; font-size:12px; }
@@ -17,9 +17,10 @@
 .surface h2 { font-size:24px; letter-spacing:-.035em; line-height:1.3; }
 .surface p { line-height:1.65; }
 .customer-app .eyebrow { color:#71675a; font-size:10px; font-weight:700; letter-spacing:.15em; }
-.customer-footer { border-top:1px solid #d6d1c6; padding:32px 5%; display:flex; align-items:center; justify-content:space-between; gap:24px; flex-wrap:wrap; }
+.customer-footer { background:#071019; color:#f1efe7; border-top:1px solid #d5e7f018; padding:32px 5%; display:flex; align-items:center; justify-content:space-between; gap:24px; flex-wrap:wrap; }
+.customer-footer a { color:inherit; }
 .customer-footer nav { display:flex; flex-wrap:wrap; gap:22px; font-size:13px; }
-.customer-footer p { width:100%; color:#71675a; font-size:11px; }
+.customer-footer p { width:100%; color:#a9b0b5; font-size:11px; }
 .skip-link { position:fixed; top:-80px; left:20px; z-index:100; padding:12px; background:#fff; }
 .skip-link:focus { top:10px; }
 .booking-progress { display:flex; list-style:none; gap:32px; padding:0; margin:0 0 28px; border-bottom:1px solid #cec8bc; }

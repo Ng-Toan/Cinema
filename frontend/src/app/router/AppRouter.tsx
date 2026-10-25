@@ -2,6 +2,7 @@ import { lazy, Suspense, useEffect } from 'react'
 import { BrowserRouter, Link, Route, Routes, useLocation } from 'react-router-dom'
 import type { Location } from 'react-router-dom'
 import { DemoNotice } from '../../shared/data/DemoNotice'
+import { SiteFooter } from '../../shared/navigation/SiteFooter'
 const BookingPage = lazy(() => import('../../features/customer/BookingPage'))
 const OrdersPage = lazy(() => import('../../features/customer/OrdersPage'))
 const AccountPage = lazy(() => import('../../features/customer/AccountContentPages').then(m => ({ default: m.AccountPage })))
@@ -11,15 +12,16 @@ const InfoPage = lazy(() => import('../../features/customer/AccountContentPages'
 const HomePage = lazy(() => import('../../features/homepage/HomePage'))
 const AuthPage = lazy(() => import('../../features/auth/AuthPage'))
 const MovieDetailPage = lazy(() => import('../../features/movies/MovieDetailPage'))
+const CinemaSchedulePage = lazy(() => import('../../features/movies/CinemaSchedulePage'))
 
 function NotFoundPage() {
   return (
-    <main>
+    <><main>
       <p className="eyebrow">404</p>
       <h1>Không tìm thấy trang</h1>
       <p>Đường dẫn này không tồn tại.</p>
       <Link to="/">Về trang chủ</Link>
-    </main>
+    </main><SiteFooter /></>
   )
 }
 
@@ -32,11 +34,26 @@ function RouterContent() {
     window.scrollTo(0, 0)
   }, [routeLocation.pathname])
   useEffect(() => {
+    // Wait for the lazy route, then move keyboard context once, not on query/timer updates.
+    const path = routeLocation.pathname
+    document.title = path === '/' ? 'Cinema' : 'Cinema · Đang mở trang'
+    let observer: MutationObserver | undefined
+    function focusPage() {
+      const heading = document.querySelector<HTMLElement>(isAuth ? '.auth-content h1' : 'main h1')
+      if (!heading || heading.closest('[role="status"],.movie-loading')) return false
+      document.title = path === '/' ? 'Cinema' : heading.textContent?.trim() + ' · Cinema'
+      if (path !== '/' && !isAuth) { heading.tabIndex = -1; heading.focus({ preventScroll: true }) }
+      observer?.disconnect(); return true
+    }
+    if (!focusPage()) { observer = new MutationObserver(focusPage); observer.observe(document.getElementById('root')!, { childList: true, subtree: true }) }
+    return () => observer?.disconnect()
+  }, [routeLocation.pathname, isAuth])
+  useEffect(() => {
     if (!routeLocation.hash) return
     const frame = requestAnimationFrame(() => document.getElementById(routeLocation.hash.slice(1))?.scrollIntoView())
     return () => cancelAnimationFrame(frame)
   }, [routeLocation.hash])
-  return <Suspense fallback={<main role="status">Đang mở Cinema…</main>}>
+  return <Suspense fallback={<main className="route-loading" role="status">Đang mở Cinema…</main>}>
       <Routes location={routeLocation}>
         <Route path="/" element={<HomePage />} />
         <Route path="/login" element={<AuthPage />} />
@@ -44,6 +61,7 @@ function RouterContent() {
         <Route path="/forgot-password" element={<AuthPage />} />
         <Route path="/reset-password" element={<AuthPage />} />
         <Route path="/movies/:movieId" element={<MovieDetailPage />} />
+        <Route path="/showtimes" element={<CinemaSchedulePage />} />
         <Route path="/booking" element={<BookingPage />} />
         <Route path="/payment/:orderId" element={<OrdersPage />} />
         <Route path="/orders" element={<OrdersPage />} />

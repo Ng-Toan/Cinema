@@ -1,7 +1,8 @@
 .demo-notice { position:fixed; z-index:40; bottom:12px; left:12px; max-width:calc(100vw - 48px); display:flex; align-items:center; gap:12px; padding:8px 12px; border:1px solid #c5bdb0; border-radius:6px; background:#f1efe7; color:#3e362d; font:11px/1.5 'Be Vietnam Pro',sans-serif; box-shadow:0 2px 12px #0001; }
 .demo-notice button { font:inherit; padding:4px 8px; white-space:nowrap; background:transparent; color:#a62f1b; border:1px solid #bb9382; border-radius:4px; }
-/* Keep the demo marker clear of the Homepage's bottom-left discovery link. */
-body:has(.cinema-home) .demo-notice { bottom:72px; }
+/* Homepage scenes remain unobstructed; a short header label identifies demo mode. */
+body:has(.cinema-home) .demo-notice { position:static; max-width:none; margin:0; padding:12px 7%; border:0; border-top:1px solid #ffffff18; border-radius:0; background:#0b0b0b; color:#bcb5aa; box-shadow:none; }
+@scope (.cinema-home) { .home-demo-label { font-size:10px; font-weight:400; letter-spacing:0; white-space:nowrap; opacity:.75; } }
 body:has(.customer-dialog[open]) { overflow:hidden; }
 body:has(.customer-dialog[open]) .cinema-home * { animation-play-state:paused!important; }
 @scope (.cinema-home) {
@@ -90,7 +91,7 @@ body:has(.customer-dialog[open]) .cinema-home * { animation-play-state:paused!im
  .review-list p { font-size:14px; line-height:1.8; }
  .review-list time { font-size:11px; color:#827462; }
  .pagination { display:flex; align-items:center; justify-content:flex-end; gap:18px; margin-top:24px; font-size:12px; }
- .utility-footer { background:#191816; color:#f1efe7; padding:40px 6% 88px; display:flex; justify-content:space-between; align-items:center; gap:24px; }
+ .utility-footer { background:#071019; color:#f1efe7; padding:40px 6% 88px; display:flex; justify-content:space-between; align-items:center; gap:24px; }
  .utility-footer a { color:inherit; }
  .utility-footer p { font-size:12px; color:#b9af9e; }
  .trailer-dialog { width:min(1080px,95vw); }
@@ -111,3 +112,15 @@ body:has(.customer-dialog[open]) .cinema-home * { animation-play-state:paused!im
    .movie-loading { gap:24px; flex-direction:column; align-items:flex-start; }.movie-loading h1 { font-size:28px; }.poster-skeleton { width:160px; height:220px; }
  }
 }
+
+@scope (:root) to (.cinema-home) {
+.movie-detail { min-height:calc(100dvh - 86px); }
+.movie-loading { min-height:calc(100dvh - 86px); width:100%; max-width:none; margin:0; padding:60px max(6%,calc((100vw - 1120px)/2)) 70px; }
+@media(max-width:600px) { .movie-loading { padding:28px 6% 40px; } }
+.route-loading { min-height:100dvh; display:grid; place-content:center; margin:0; padding:24px; }
+:where(h1,h2)[tabindex="-1"]:focus { outline:none; }
+@media(max-width:760px) { .customer-app .utility-header nav { row-gap:0; }.customer-app .utility-header nav a { min-height:44px; } }
+}
+/* Static notices on form/detail pages must not cover their primary actions. */
+body:has(.movie-page) .demo-notice, body:has(.auth-page) .demo-notice { position:static; max-width:none; margin:16px; box-shadow:none; }
+html:has(.booking-continue) { scroll-padding-bottom:110px; }

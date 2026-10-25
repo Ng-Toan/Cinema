@@ -49,7 +49,7 @@ test('gallery → movie → date/showtime → demo login returns exact string ID
     assert.ok(!JSON.stringify(saved).includes('viewer@example.test'))
     assert.deepEqual(JSON.parse(saved.session['cinema.demo.session.v1']), { kind: 'demo', displayName: 'Khách demo' })
     await page.reload(); await page.locator('.stage-notice').waitFor()
-    await page.getByRole('link', { name: 'Khám phá phim', exact: true }).click(); await page.locator('#posterTrack .poster').first().waitFor()
+    await page.getByRole('navigation', { name: 'Điều hướng chính', exact: true }).getByRole('link', { name: 'Phim', exact: true }).click(); await page.locator('#posterTrack .poster').first().waitFor()
     await page.goBack(); await page.locator('.stage-notice').waitFor()
     await page.goForward(); await page.locator('#posterTrack .poster').first().waitFor()
   } finally { await page.close() }
@@ -60,6 +60,7 @@ test('schedule sold-out/unreleased/no-shows, trailer, reviews, unknown movie and
     await page.getByRole('button', { name: 'Xem trailer', exact: true }).click()
     await page.getByRole('dialog', { name: /Trailer/ }).waitFor()
     await page.keyboard.press('Escape')
+    assert.equal(await page.getByRole('button', { name: 'Xem trailer', exact: true }).evaluate(button => button === document.activeElement), true, 'StrictMode modal cleanup returns focus to its opener')
     await page.locator('.date-strip button').nth(2).click()
     // The previous day already has one disabled slot. Wait for the new day's full render.
     await page.waitForFunction(() => document.querySelectorAll('.showtime-list button:disabled').length === 3)

@@ -38,14 +38,14 @@
 .theater .sound-rings{display:none}
 .theater[data-view="sound"] .screen{filter:brightness(.82)}
 .theater[data-view="seats"] .screen{filter:brightness(.58)}
-.seat-preview{position:absolute;left:11%;bottom:-12%;width:78%;padding:12px 16px;border:1px solid #d1a57344;border-radius:9px;background:#211813e8;opacity:0;pointer-events:none;transform:translateY(8px);transition:opacity .25s,transform .25s}
+.seat-preview{position:absolute;left:11%;bottom:-12%;width:78%;display:grid;grid-template-columns:minmax(0,1fr) auto;gap:5px 16px;padding:12px 0 0;border-top:1px solid #f1efe730;opacity:0;pointer-events:none;transform:translateY(8px);transition:opacity .25s,transform .25s}
 .theater[data-view="seats"] .seat-preview{opacity:1;transform:none}
-.seat-preview small{display:block;font-size:6px;letter-spacing:2px;color:#bf9b70}
-.seat-preview strong{display:block;font-size:12px;letter-spacing:1px;margin:6px 0;color:#f0d6b2}
-.seat-preview>span{font-size:9px;color:#ab9b87}
+.seat-preview small{grid-column:2;grid-row:1;align-self:center;font-size:10px;line-height:1.5;color:#b7aa9b}
+.seat-preview strong{grid-column:1;grid-row:1;min-width:0;font-size:14px;line-height:1.5;font-weight:600;color:#f1efe7}
+.seat-preview>span{grid-column:1/-1;font-size:11px;line-height:1.6;color:#c1b6a8}
 .theater[data-view="seats"] .orbit-label{display:none}
-@media(max-width:760px){.seat-row{gap:5px}.room .seats{gap:7px}.room .seat{height:23px}.seat-number{font-size:4px}.seat-back{border-radius:5px 5px 3px 3px}.seat-back:after{inset:2px}.seat-preview{bottom:-30%;padding:8px 12px}.seat-preview strong{font-size:10px}.seat-preview>span{font-size:8px}.speaker>span{display:none}.speaker-waves b{border-color:#ffd59a66}}
-@media(prefers-reduced-motion:reduce){.speaker-waves,.projector-dust{display:none}.seat-preview,.room .seat{transition:none}}
+@media(max-width:760px){.seat-row{gap:5px}.room .seats{gap:7px}.room .seat{height:23px}.seat-number{font-size:4px}.seat-back{border-radius:5px 5px 3px 3px}.seat-back:after{inset:2px}.seat-preview{bottom:-30%;padding-top:10px;column-gap:10px}.seat-preview strong{font-size:12px}.seat-preview>span{font-size:10px}.speaker>span{display:none}.speaker-waves b{border-color:#ffd59a66}}
+@media(prefers-reduced-motion:reduce){.speaker-waves,.projector-dust{display:none}.seat-preview,.room .seat{transition:none}.experience-scroll{height:auto}.experience{position:relative;min-height:100svh}}
 /* Keep keyboard focus and in-page controls from scrolling the pinned scene internally. */
 .experience{overflow:clip}
 /* The room unfolds; its contents change shape, rather than just camera angle. */

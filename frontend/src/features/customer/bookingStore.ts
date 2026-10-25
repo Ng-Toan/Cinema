@@ -13,12 +13,18 @@ export interface DemoStorage { getItem(key: string): string | null; setItem(key:
 export const bookingStorageKey = 'cinema.demo.customer.v2'
 export function createBookingStore(storage?: DemoStorage, clock = Date.now, scenario = 'ready') {
   let memory: DemoState = { holds: {}, orders: [], profile: { name: 'Khách demo', phone: '', birthday: '' }, welcomeRead: false }
+  let memoryOnly = false
+  const record = (value: unknown): value is Record<string, unknown> => !!value && typeof value === 'object' && !Array.isArray(value)
+  function validHold(value: unknown): value is Hold {
+    if (!record(value) || !record(value.movie) || !record(value.show) || !record(value.quantities)) return false
+    return typeof value.id === 'string' && typeof value.movie.id === 'string' && typeof value.movie.title === 'string' && typeof value.movie.posterUrl === 'string' && typeof value.show.id === 'string' && value.show.movieId === value.movie.id && typeof value.show.room === 'string' && typeof value.show.format === 'string' && Number.isFinite(Date.parse(String(value.show.startAt))) && Number.isFinite(Date.parse(String(value.show.salesCloseAt))) && Number.isFinite(value.expiresAt) && Number.isInteger(value.generation) && Array.isArray(value.seats) && value.seats.length >= 1 && value.seats.length <= 8 && value.seats.every(id => typeof id === 'string' && seats.some(seat => seat.id === id)) && new Set(value.seats).size === value.seats.length && Object.entries(value.quantities).every(([id, count]) => { const product = products.find(p => p.id === id); return !!product && Number.isInteger(count) && Number(count) >= 0 && Number(count) <= product.max })
+  }
   function load() {
     try {
-      const raw = storage?.getItem(bookingStorageKey)
+      const raw = memoryOnly ? null : storage?.getItem(bookingStorageKey)
       if (raw) {
         const saved = JSON.parse(raw) as DemoState
-        if (!saved.holds || !Array.isArray(saved.orders) || !saved.profile) throw new Error('Invalid demo state')
+        if (!record(saved.holds) || !Object.values(saved.holds).every(validHold) || !Array.isArray(saved.orders) || !saved.orders.every(order => record(order) && typeof order.id === 'string' && validHold(order.hold) && Number.isFinite(order.total) && order.total >= 0 && Number.isFinite(order.createdAt) && Number.isFinite(order.checkAt) && ['PENDING','CONFIRMED','FAILED','CANCELLED','EXPIRED','REFUND_PENDING','REFUNDED','REFUND_FAILED'].includes(order.status)) || !record(saved.profile) || !['name','phone','birthday'].every(key => typeof saved.profile[key as keyof Profile] === 'string')) throw new Error('Invalid demo state')
         // Keep older in-session demo snapshots usable during frontend upgrades.
         for (const hold of [...Object.values(saved.holds), ...saved.orders.map(order => order.hold)]) {
           if (!hold.seatDetails) hold.seatDetails = hold.seats.flatMap(id => { const seat = seats.find(s => s.id === id); return seat ? [{ id, label: seat.label, price: seat.price, type: seat.type }] : [] })
@@ -26,10 +32,10 @@ export function createBookingStore(storage?: DemoStorage, clock = Date.now, scen
         for (const order of saved.orders) if (!order.foodDetails) order.foodDetails = products.filter(p => order.hold.quantities[p.id]).map(p => ({ id: p.id, name: p.name, price: p.price, quantity: order.hold.quantities[p.id] }))
         memory = saved
       }
-    } catch { /* Keep the last usable memory state; never delete an unreadable stored value here. */ }
+    } catch { memoryOnly = true /* Preserve unreadable storage unchanged; use the last usable memory snapshot. */ }
     return memory
   }
-  function save(state: DemoState) { memory = state; try { storage?.setItem(bookingStorageKey, JSON.stringify(state)) } catch { /* memory remains available */ } }
+  function save(state: DemoState) { memory = state; try { if (!memoryOnly) storage?.setItem(bookingStorageKey, JSON.stringify(state)) } catch { memoryOnly = true } }
   function requireLive(hold: Hold | undefined) { if (!hold || hold.expiresAt <= clock() || hold.consumed) throw new Error('Giữ ghế đã hết hạn hoặc đã dùng. Vui lòng chọn lại ghế.'); return hold }
   function refresh() {
     const state = load()
