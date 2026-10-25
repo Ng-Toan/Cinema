@@ -1,0 +1,17 @@
+
+@scope (.cinema-home) {
+/* A readable top navigation, scoped away from the accepted floating header. */
+header:not(.is-scrolled){padding:26px 4%;border-bottom-color:#ffffff1c;background:linear-gradient(180deg,#050c165c,transparent);color:#fffaf0}
+header:not(.is-scrolled)>.logo{font-size:clamp(30px,2.05vw,38px);text-shadow:0 2px 15px #0008;letter-spacing:-1.8px}
+header:not(.is-scrolled)>nav:not(.header-dropdown){gap:8px;padding:5px 7px;border:1px solid #ffffff30;border-radius:999px;background:rgba(5,13,24,.36);backdrop-filter:blur(9px);-webkit-backdrop-filter:blur(9px);box-shadow:0 4px 24px #0001}
+header:not(.is-scrolled)>nav:not(.header-dropdown) a{position:relative;padding:12px 19px;font-size:clamp(14px,.9vw,17px);font-weight:600;line-height:1.25;letter-spacing:.1px;text-shadow:0 1px 5px #0009;border-radius:99px;transition:background .2s,color .2s}
+header:not(.is-scrolled)>nav:not(.header-dropdown) a:hover,header:not(.is-scrolled)>nav:not(.header-dropdown) a:focus-visible{background:#ffffff14;color:#fff}
+header:not(.is-scrolled)>nav:not(.header-dropdown) a:after{content:'';position:absolute;left:19px;right:19px;bottom:7px;height:2px;border-radius:3px;background:var(--red);transform:scaleX(0);transform-origin:left;transition:transform .2s}
+header:not(.is-scrolled)>nav:not(.header-dropdown) a:hover:after,header:not(.is-scrolled)>nav:not(.header-dropdown) a:focus-visible:after{transform:scaleX(1)}
+header:not(.is-scrolled) .small{background:var(--red);border:1px solid #ff775f;color:#fff;font-size:14px;font-weight:600;padding:14px 23px;box-shadow:0 5px 22px #a4231933;text-shadow:none}
+header:not(.is-scrolled) .small:hover{background:#ff6048;box-shadow:0 5px 28px #ff4c3240}
+@media(min-width:761px) and (max-width:1100px){header:not(.is-scrolled){padding:23px 3%}header:not(.is-scrolled)>nav:not(.header-dropdown){gap:0}header:not(.is-scrolled)>nav:not(.header-dropdown) a{padding:11px 12px;font-size:13px}header:not(.is-scrolled) .small{font-size:12px;padding:12px 17px}header:not(.is-scrolled)>.logo{font-size:28px}}
+@media(max-width:760px){header:not(.is-scrolled){padding:20px 5%}header:not(.is-scrolled)>.logo{font-size:25px}header:not(.is-scrolled) .small{font-size:11px;padding:11px 15px}header:not(.is-scrolled) .header-menu{color:#fff;text-shadow:0 1px 6px #000}}
+@media(prefers-reduced-motion:reduce){header:not(.is-scrolled)>nav a,header:not(.is-scrolled)>nav a:after{transition:none}}
+
+}

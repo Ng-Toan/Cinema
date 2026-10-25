@@ -1,0 +1,43 @@
+@scope (:root) to (.cinema-home) {
+:scope { --cinema-paper:#f1efe7; --cinema-ink:#191816; --cinema-accent:#ed5235; font-family:'Be Vietnam Pro',system-ui,sans-serif; color:var(--cinema-ink); background:var(--cinema-paper); }
+a { color:#a62f1b; }
+.primary { background:#c63c24; border-color:#c63c24; color:#fff; }
+button:focus-visible,input:focus-visible,a:focus-visible { outline-color:#c63c24; }
+.brand { font-weight:800; letter-spacing:-.06em; font-size:30px; text-decoration:none; }
+.auth-page { max-width:1100px; margin:32px auto; padding:20px; }
+.auth-dialog { border:0; border-radius:12px; padding:24px; background:var(--cinema-paper); color:var(--cinema-ink); width:min(1060px,calc(100vw - 96px)); max-height:calc(100dvh - 96px); overflow:auto; }
+.auth-dialog::backdrop { background:#000b; }
+.auth-top { display:flex; justify-content:space-between; align-items:center; margin-bottom:20px; }
+.auth-top button { font-size:26px; padding:4px 12px; }
+.auth-layout { display:grid; grid-template-columns:minmax(240px,.75fr) minmax(0,1.25fr); gap:32px; }
+.auth-art { align-self:stretch; background:#141311; color:#f1efe7; border-radius:8px; overflow:hidden; }
+.auth-art img { width:100%; aspect-ratio:1/1; object-fit:cover; display:block; }
+.auth-art p { padding:12px 28px; font-size:28px; font-weight:600; line-height:1.25; }
+.auth-content { min-width:0; }
+.auth-tabs { display:flex; gap:24px; border-bottom:1px solid #bdb9ae; padding:0 0 12px; }
+.auth-tabs a { text-decoration:none; color:#514d46; padding:8px 0; }
+.auth-tabs a[aria-current=page] { color:#a62f1b; box-shadow:0 3px #c63c24; }
+.auth-content .registration { max-width:none; margin:0; padding:24px 0; }
+.auth-content .registration > a:first-child { display:none; }
+.auth-content h1 { font-size:clamp(28px,3vw,38px); letter-spacing:-.035em; }
+.auth-form { padding-top:32px; }
+.auth-form fieldset { display:grid; gap:12px; margin:24px 0; }
+.auth-form fieldset:disabled { opacity:.65; }
+.movie-detail { padding:0; margin:0; max-width:none; }
+.utility-header { display:flex; justify-content:space-between; align-items:center; padding:24px 6%; background:#141311; color:#f1efe7; }
+.utility-header a { color:inherit; }
+.movie-intro { background:#191816; color:#f1efe7; padding:80px max(6%,calc((100vw - 1120px)/2)); min-height:260px; }
+.movie-intro h1 { font-size:clamp(32px,5vw,58px); max-width:800px; }
+.movie-intro a { color:#ffa58b; }
+.movie-intro .eyebrow { color:#c7c0b4; }
+.movie-schedule,.movie-reviews { max-width:1120px; padding:48px 6%; margin:auto; }
+.movie-reviews { border-top:1px solid #d3cfc3; }
+@media(max-width:760px) {
+ .auth-dialog { margin:0; width:100vw; max-width:none; height:100dvh; max-height:100dvh; box-sizing:border-box; border-radius:0; padding:20px; }
+ .auth-page { margin:0; padding:20px; }
+ .auth-layout { display:block; }
+ .auth-art { display:none; }
+ .auth-content .registration-fields { grid-template-columns:minmax(0,1fr); }
+ .auth-top { position:sticky; top:-20px; background:var(--cinema-paper); padding:8px 0; z-index:2; }
+}
+}

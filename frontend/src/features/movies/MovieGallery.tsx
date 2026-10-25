@@ -1,0 +1,28 @@
+import { useState } from 'react'
+import { useQuery } from '@tanstack/react-query'
+import { Link } from 'react-router-dom'
+import { catalogueApi, movieQueryKey } from './catalogueApi'
+
+export function MovieGallery() {
+  const [status, setStatus] = useState<'now' | 'soon'>('now')
+  const query = useQuery({ queryKey: movieQueryKey(status), queryFn: ({ signal }) => catalogueApi.list(status, signal), retry: false, staleTime: 60000 })
+  const movies = query.data || []
+  return <section id="films" className={`films ${!query.isPending && movies.length <= 2 ? 'gallery-compact' : ''}`}><div className="films-inner">
+    <div className="section-head"><div><p className="eyebrow">HẸN NHAU Ở RẠP</p><h2>Hẹn bạn ở <em>rạp.</em></h2></div>
+      <div className="film-filters" aria-label="Trạng thái phim">
+        <button className={status === 'now' ? 'active' : ''} aria-pressed={status === 'now'} onClick={() => setStatus('now')}>Đang chiếu</button>
+        <button className={status === 'soon' ? 'active' : ''} aria-pressed={status === 'soon'} onClick={() => setStatus('soon')}>Sắp chiếu</button>
+        <button id="galleryMotion" type="button" aria-label="Tạm dừng chuyển động dải phim" aria-pressed="false">Ⅱ</button>
+        <button id="prev" aria-label="Phim trước" disabled={movies.length <= 2}>←</button><button id="next" aria-label="Phim tiếp" disabled={movies.length <= 2}>→</button>
+      </div>
+    </div>
+    <div className="poster-window"><div className="poster-track" id="posterTrack">{movies.map(movie => <Link key={movie.id} className="poster" to={`/movies/${movie.id}`} aria-label={`Xem phim ${movie.title}`}>
+      <div className="poster-surface"><div className="poster-art"><img src={movie.posterUrl} alt={`Poster ${movie.title}`} width="360" height="500" decoding="async" loading="lazy" /><span className="age">{movie.ageRating}</span><strong>{movie.title}</strong></div><div className="poster-meta"><span>{movie.genres.join(' · ')}</span><span>{movie.status === 'soon' ? 'SẮP CHIẾU' : 'XEM LỊCH CHIẾU ↗'}</span></div></div>
+    </Link>)}</div>
+      {(!movies.length || query.isError) && <div className="catalogue-state" role="status" aria-live="polite">
+        {query.isPending ? <p>Đang tải phim…</p> : query.isError ? <><h3>Chưa thể tải danh sách phim</h3><p>{query.error.message}</p><button onClick={() => void query.refetch()} disabled={query.isFetching}>{query.isFetching ? 'Đang thử lại…' : 'Thử lại'}</button></> : <p>Chưa có phim được công bố.</p>}
+      </div>}
+    </div>
+    <div className="film-foot"><span>CHỌN MỘT BỘ PHIM. BẮT ĐẦU MỘT CHUYẾN ĐI.</span><a href="#booking">Tìm suất chiếu của bạn ↗</a></div>
+  </div></section>
+}

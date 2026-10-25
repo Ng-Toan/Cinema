@@ -37,6 +37,12 @@ final class EntityFixture {
                 .email(suffix + "@example.test").normalizedEmail(suffix + "@example.test")
                 .phone("0900000000").role(AccountRole.CUSTOMER).status(AccountStatus.ACTIVE)
                 .passwordHash("fixture-hash-not-a-real-credential").googleSubject(suffix).emailVerified(true).build());
+        account.setDateOfBirth(java.time.LocalDate.of(2000,2,29));
+        var registration=new RegistrationChallenge();
+        registration.setChallengeId(UUID.randomUUID());registration.setNormalizedEmail(suffix+"@example.test");
+        registration.setClientIp("127.0.0.1");registration.setCodeHash(hash);registration.setStatus("ACTIVE");
+        registration.setExpiresAt(now.plusMinutes(5));registration.setResendAt(now.plusMinutes(1));
+        registration.setCreatedAt(now);registration.setUpdatedAt(now);save(registration);em.refresh(account);
         var room = save(Room.builder().name("Phòng " + suffix).status(RoomStatus.ACTIVE).build());
         var type = save(SeatType.builder().name("Ghế " + suffix).build());
         var seat = save(Seat.builder().roomId(room.getRoomId()).seatTypeId(type.getSeatTypeId())

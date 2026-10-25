@@ -4,7 +4,9 @@ import argparse
 import xml.etree.ElementTree as ET
 
 REQUIRED = {'com.ngtoan.cinema.CinemaApplicationTests',
-            'com.ngtoan.cinema.PersistenceMappingTests', 'com.ngtoan.cinema.SchemaContractTests'}
+            'com.ngtoan.cinema.PersistenceMappingTests', 'com.ngtoan.cinema.SchemaContractTests',
+            'com.ngtoan.cinema.RegistrationIntegrationTests', 'com.ngtoan.cinema.RegistrationSecurityTests',
+            'com.ngtoan.cinema.RegistrationValidationTests', 'com.ngtoan.cinema.BrevoRegistrationEmailTests'}
 
 def check_reports(directory):
     suites = [ET.parse(path).getroot() for path in Path(directory).glob('TEST-*.xml')]

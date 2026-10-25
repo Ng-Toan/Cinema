@@ -1,0 +1,79 @@
+
+@scope (.cinema-home) {
+/* The same room reveals architecture, sound and seating in turn. */
+.theater{isolation:isolate}
+.theater:before{content:'';position:absolute;inset:-12%;background:radial-gradient(ellipse at 52% 42%,#eaa16a21,transparent 65%);pointer-events:none}
+.room{transform-origin:50% 58%}
+.room .screen{border:4px solid #413832;border-top-color:#8b735b;box-shadow:0 0 55px #f9bd7433,inset 0 0 25px #fff3d12b;transform:translateZ(-65px);background:radial-gradient(ellipse at 45% 35%,#fff4d0,#c7956f 65%,#704b38)}
+.screen:after{content:'';position:absolute;inset:7%;border:1px solid #fff3d720;pointer-events:none}
+.room .floor{background:repeating-linear-gradient(90deg,#b58c5c12 0 1px,transparent 1px 44px),linear-gradient(#241b17,#3b2820);border-bottom-color:#a16d4266}
+.room .seats{display:flex;flex-direction:column;justify-content:space-between;gap:14px;top:49%;bottom:0;transform:rotateX(14deg);transform-style:preserve-3d}
+.seat-row{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:9px;transform-style:preserve-3d}
+.room .seat{position:relative;height:42px;min-width:0;padding:0;background:none!important;border:0!important;border-radius:0;box-shadow:none!important;transform:none;transition:transform .22s;transform-style:preserve-3d;appearance:none;color:#e9c7a4;cursor:pointer}
+.room .seat:nth-child(n+15){transform:none}.seat-aisle{pointer-events:none}
+.seat-back{position:absolute;inset:0 8% 21%;border:1px solid #c079574a;border-radius:9px 9px 5px 5px;background:linear-gradient(115deg,#a4513d,#6b3029 52%,#3c1a18);box-shadow:inset 2px 2px 3px #f5b68c33,inset -3px -2px 4px #230b0b80,0 6px 0 #311512;transform:translateZ(5px)}
+.seat-back:after{content:'';position:absolute;inset:4px 5px;border:1px solid #c37c5a25;border-radius:5px}
+.seat-cushion{position:absolute;left:9%;right:9%;bottom:0;height:30%;border-radius:4px;background:linear-gradient(#9d503b,#4b201c);box-shadow:0 5px 0 #291411;transform:translateZ(12px)}
+.seat-arm{position:absolute;width:9%;top:35%;bottom:0;border-radius:4px;background:linear-gradient(90deg,#4f3026,#1e1412);box-shadow:1px 3px 2px #0007;transform:translateZ(10px)}
+.arm-left{left:0}.arm-right{right:0}
+.seat-number{position:absolute;inset:28% 0 auto;font-size:6px;letter-spacing:1px;opacity:var(--seat-focus,0);transform:translateZ(8px);text-align:center;pointer-events:none}
+.seat-row:nth-child(n+3) .seat-back{background:linear-gradient(110deg,#a66b43,#71452d 55%,#41261c);border-color:#eac18b55}
+.room .seat:disabled{cursor:default;pointer-events:none}
+.room .seat:not(:disabled):hover,.room .seat:focus-visible,.theater[data-view="seats"] .seat.is-picked{transform:translate3d(0,-4px,10px);outline:none}
+.room .seat:not(:disabled):hover .seat-back,.room .seat:focus-visible .seat-back,.theater[data-view="seats"] .seat.is-picked .seat-back{background:linear-gradient(120deg,#f4bf79,#b67b42);border-color:#ffe5ae;box-shadow:inset 2px 2px 4px #fff4ce66,0 0 17px #ffd19366}
+.theater[data-view="seats"] .seat.is-picked .seat-number{color:#2d190d;font-weight:800}
+.speaker-system{position:absolute;inset:0;transform-style:preserve-3d;pointer-events:none}
+.speaker{position:absolute;top:14%;width:10%;height:37%;border:1px solid #bb96705c;border-radius:5px;background:linear-gradient(100deg,#332c26,#131211 55%,#3a3027);box-shadow:5px 8px 12px #0007;transform:translateZ(-25px);opacity:calc(.28 + var(--sound-focus,0)*.72)}
+.speaker-left{left:-9%}.speaker-right{right:-9%}
+.speaker-driver{position:absolute;left:15%;top:27%;width:70%;aspect-ratio:1;border-radius:50%;background:radial-gradient(circle,#211711 0 16%,#a17a4b 18% 22%,#34291d 25% 48%,#171513 51% 64%,#93734e 66% 70%,#191613 72%);box-shadow:0 0 14px #ffc47922}
+.speaker-driver.lower{top:auto;bottom:8%}.speaker-tweeter{position:absolute;left:34%;top:8%;width:32%;aspect-ratio:1;border-radius:50%;background:radial-gradient(circle,#ba8957,#1b1714 50%,#705b40 55%,#191715 70%)}
+.speaker>span{position:absolute;bottom:1%;width:100%;font-size:3px;text-align:center;letter-spacing:1px;color:#cfaf81}
+.speaker-waves{position:absolute;inset:0;transform-style:preserve-3d;opacity:var(--sound-focus,0)}
+.speaker-waves b{position:absolute;inset:13% -65%;border:1px solid #ffd59a99;border-radius:50%;opacity:0;box-shadow:0 0 9px #f7ad5f22;will-change:transform,opacity}
+.room-rails{position:absolute;inset:30% -5% -4%;pointer-events:none;transform:translateZ(-12px)}
+.room-rails i{position:absolute;top:0;bottom:0;width:2px;background:linear-gradient(transparent,#f4ac69,#e39954);opacity:calc(.15 + var(--sound-focus,0)*.65);box-shadow:0 0 10px #ffab5b66;transform:rotate(-9deg)}
+.room-rails i:first-child{left:0}.room-rails i:last-child{right:0;transform:rotate(9deg)}
+.projector-dust{position:absolute;inset:0;pointer-events:none;transform:translateZ(10px);opacity:calc(1 - var(--sound-focus,0) - var(--seat-focus,0))}
+.projector-dust i{position:absolute;width:2px;height:2px;background:#ffefd0;border-radius:50%;box-shadow:0 0 4px #ffe0a8}
+.theater .sound-rings{display:none}
+.theater[data-view="sound"] .screen{filter:brightness(.82)}
+.theater[data-view="seats"] .screen{filter:brightness(.58)}
+.seat-preview{position:absolute;left:11%;bottom:-12%;width:78%;display:grid;grid-template-columns:minmax(0,1fr) auto;gap:5px 16px;padding:12px 0 0;border-top:1px solid #f1efe730;opacity:0;pointer-events:none;transform:translateY(8px);transition:opacity .25s,transform .25s}
+.theater[data-view="seats"] .seat-preview{opacity:1;transform:none}
+.seat-preview small{grid-column:2;grid-row:1;align-self:center;font-size:10px;line-height:1.5;color:#b7aa9b}
+.seat-preview strong{grid-column:1;grid-row:1;min-width:0;font-size:14px;line-height:1.5;font-weight:600;color:#f1efe7}
+.seat-preview>span{grid-column:1/-1;font-size:11px;line-height:1.6;color:#c1b6a8}
+.theater[data-view="seats"] .orbit-label{display:none}
+@media(max-width:760px){.seat-row{gap:5px}.room .seats{gap:7px}.room .seat{height:23px}.seat-number{font-size:4px}.seat-back{border-radius:5px 5px 3px 3px}.seat-back:after{inset:2px}.seat-preview{bottom:-30%;padding-top:10px;column-gap:10px}.seat-preview strong{font-size:12px}.seat-preview>span{font-size:10px}.speaker>span{display:none}.speaker-waves b{border-color:#ffd59a66}}
+@media(prefers-reduced-motion:reduce){.speaker-waves,.projector-dust{display:none}.seat-preview,.room .seat{transition:none}.experience-scroll{height:auto}.experience{position:relative;min-height:100svh}}
+/* Keep keyboard focus and in-page controls from scrolling the pinned scene internally. */
+.experience{overflow:clip}
+/* The room unfolds; its contents change shape, rather than just camera angle. */
+.room-walls{position:absolute;inset:7% 0 1%;transform-style:preserve-3d;pointer-events:none}
+.room-wall{position:absolute;top:0;bottom:0;width:19%;border:1px solid #96745566;background:repeating-linear-gradient(0deg,#141413 0 23px,#413027 24px 25px);box-shadow:inset 0 0 25px #0008;transform-style:preserve-3d}
+.wall-left{left:-1%;transform-origin:left center}.wall-right{right:-1%;transform-origin:right center}
+.room-wall:before{content:'';position:absolute;inset:0;border-top:3px solid #d5a06477;border-bottom:3px solid #8f644344}
+.room-wall i{position:absolute;left:25%;right:25%;height:16%;top:15%;background:linear-gradient(90deg,#3d2d24,#191514);border:1px solid #79604755;box-shadow:2px 3px 2px #0008}
+.room-wall i:nth-child(2){top:42%}.room-wall i:nth-child(3){top:69%}
+.iso-equalizer{position:absolute;left:15%;right:15%;top:35%;height:35%;display:flex;gap:8px;align-items:flex-end;justify-content:center;transform-style:preserve-3d;opacity:0;visibility:hidden;pointer-events:none}
+.iso-bar{position:relative;flex:1;max-width:28px;height:100%;transform:scaleY(.2);transform-origin:center bottom;transform-style:preserve-3d;will-change:transform}
+.bar-front{position:absolute;inset:0;background:linear-gradient(0deg,#9f3b28,#e68d4c 65%,#ffda94);border:1px solid #f9c58877;transform:translateZ(6px);box-shadow:inset 3px 0 4px #ffd99233}
+.bar-side{position:absolute;top:0;bottom:0;right:-12px;width:12px;background:linear-gradient(#b76b39,#502319);transform:rotateY(90deg);transform-origin:left center}
+.bar-top{position:absolute;left:0;right:0;top:0;height:12px;background:#ffe0a4;border:1px solid #fff0c477;transform:rotateX(-90deg);transform-origin:center top}
+.iso-bar:nth-child(3n) .bar-front{background:linear-gradient(0deg,#742b23,#b95131 55%,#ffc477)}
+.speaker-driver{transform:scale(var(--driver-beat,1));transform-origin:center}
+.seat-row{position:relative}
+.seat-row:before{content:'';position:absolute;left:-3%;right:-3%;bottom:-8px;height:10px;background:linear-gradient(#b5845144,#251913);border-bottom:1px solid #e6bd7a55;opacity:var(--seat-focus,0);transform:translateZ(-3px);pointer-events:none}
+.theater[data-view="seats"] .seat.is-spotlit{transform:translate3d(0,calc(var(--seat-focus,0)*-12px),calc(var(--seat-focus,0)*38px))}
+.theater[data-view="seats"] .seat.is-spotlit .seat-back{transform:translateZ(5px) rotateX(calc(var(--seat-focus,0)*-17deg));transform-origin:center bottom;background:linear-gradient(110deg,#e8b76e,#a57140 60%,#67412a);border-color:#f7d69e;box-shadow:inset 2px 2px 4px #ffe4ad55,0 0 22px #ffc77844}
+.theater[data-view="seats"] .seat.is-spotlit .seat-cushion{background:linear-gradient(#dfaa65,#9a6438)}
+.theater[data-view="sound"] .room .floor{box-shadow:0 15px 35px #0008,inset 0 0 40px #ec9c4b22}
+.theater[data-view="seats"] .speaker-system{opacity:.25}
+@media(max-width:760px){.iso-equalizer{gap:4px;left:13%;right:13%;height:32%}.bar-side{right:-7px;width:7px}.bar-top{height:7px}.room-wall{width:16%}.theater[data-view="seats"] .seat.is-spotlit{transform:translate3d(0,calc(var(--seat-focus,0)*-6px),calc(var(--seat-focus,0)*22px))}}
+@media(prefers-reduced-motion:reduce){.iso-bar{will-change:auto}}
+.theater[data-view="space"]{cursor:pointer}
+.room-click-ripple{position:absolute;z-index:15;width:140px;height:140px;border:1px solid #ffe0acbb;border-radius:50%;background:radial-gradient(circle,transparent 58%,#ffd19713 65%,transparent 72%);box-shadow:0 0 18px #ffcb7b22,inset 0 0 15px #ffcb7b15;pointer-events:none}
+.theater:focus-visible{outline:1px solid #e4bb7d88;outline-offset:12px;border-radius:20px}
+.theater[data-view="seats"] .seat.is-picked{z-index:20}
+
+}

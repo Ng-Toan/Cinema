@@ -1,0 +1,54 @@
+.cinema-schedule-page{min-height:100dvh;background:#f1efe7;color:#242320;font-family:'Be Vietnam Pro',sans-serif}
+.cinema-schedule-page *{box-sizing:border-box}
+.cinema-schedule-main{width:min(1200px,100%);margin:0 auto;padding:48px 28px 80px;min-height:calc(100dvh - 180px)}
+.cinema-schedule-heading{display:flex;align-items:center;justify-content:space-between;gap:24px;margin-bottom:20px}
+.cinema-schedule-heading>.eyebrow,.cinema-schedule-heading .eyebrow{font-size:10px;letter-spacing:.16em;color:#746c60;font-weight:600}
+.cinema-schedule-heading h1{font-family:'Barlow Condensed',sans-serif;font-size:clamp(38px,5vw,62px);font-weight:600;line-height:1.06;letter-spacing:-.03em;margin:12px 0}
+.cinema-schedule-heading p:last-child{font-size:14px;line-height:1.7;color:#71675b}
+.cinema-schedule-heading>svg{color:#c63c24;flex-shrink:0}
+.cinema-schedule-note{font-size:12px;line-height:1.7;color:#71675b;margin:16px 0 28px}
+.cinema-calendar{border-block:1px solid #cfc6b6;padding:22px 0 26px;margin:28px 0 36px}
+.cinema-week-heading{display:flex;justify-content:space-between;align-items:center;gap:12px;margin-bottom:20px}
+.cinema-week-heading h2{font-size:18px;font-weight:600;margin:0;text-transform:capitalize;letter-spacing:0}
+.cinema-week-heading>div{display:flex;gap:8px}
+.cinema-week-heading button,.cinema-schedule-state button{min-height:40px;display:inline-flex;align-items:center;justify-content:center;gap:6px;border:1px solid #bdb4a4;background:transparent;border-radius:6px;padding:8px 12px;color:inherit;font:inherit;font-size:12px;cursor:pointer}
+.cinema-week{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:10px}
+.cinema-week button{display:grid;justify-items:center;gap:7px;border:1px solid transparent;border-radius:8px;background:transparent;color:inherit;padding:14px 4px;font:inherit;cursor:pointer}
+.cinema-week button>span{font-size:12px;white-space:nowrap}
+.cinema-week button>strong{font-family:'Barlow Condensed',sans-serif;font-size:32px;font-weight:600;line-height:1}
+.cinema-week button>small{font-size:10px;color:#71675b}
+.cinema-week button[aria-pressed=true]{background:#242320;border-color:#242320;color:#fffaf0}
+.cinema-week button[aria-pressed=true]>small{color:#d8cfc0}
+.cinema-week button[aria-current=date]:not([aria-pressed=true]){border-color:#c63c24}
+.cinema-week button:hover:not([aria-pressed=true]){background:#e7e2d8}
+.cinema-day-heading{display:flex;align-items:baseline;justify-content:space-between;gap:16px;margin-bottom:20px}
+.cinema-day-heading h2{font-family:'Barlow Condensed',sans-serif;font-size:30px;margin:0;line-height:1.2;letter-spacing:0}
+.cinema-day-heading p{font-size:12px;color:#71675b;margin:0}
+.cinema-film-list{border-top:1px solid #d4cbbc}
+.cinema-film{display:grid;grid-template-columns:128px minmax(0,1fr);gap:28px;padding:30px 0;border-bottom:1px solid #d4cbbc}
+.cinema-film-poster{align-self:start}
+.cinema-film-poster img{display:block;width:100%;height:auto;aspect-ratio:3/4.2;object-fit:cover;border-radius:4px}
+.cinema-film-content{min-width:0}
+.cinema-film-title{display:flex;align-items:baseline;gap:10px}
+.cinema-film-title h3{font-size:19px;line-height:1.4;margin:0;font-weight:700;letter-spacing:-.02em}
+.cinema-film-title a{color:inherit;text-decoration:none}
+.cinema-film-title a:hover{text-decoration:underline;text-underline-offset:4px}
+.cinema-film-age{font-size:10px;line-height:1.4;border:1px solid #b74128;border-radius:3px;padding:3px 6px;color:#a4311e;font-weight:700;flex-shrink:0}
+.cinema-film-facts{display:flex;flex-wrap:wrap;gap:8px 20px;color:#71675b;font-size:12px;margin:12px 0 18px;line-height:1.6}
+.cinema-film-facts>span{display:inline-flex;gap:6px;align-items:center}
+.cinema-showtimes{display:flex;flex-wrap:wrap;gap:10px}
+.cinema-showtime{display:grid;justify-items:start;gap:5px;min-width:130px;padding:12px 16px;border:1px solid #c9bfaf;border-radius:5px;background:#faf8f2;color:#242320;text-decoration:none;font:inherit;text-align:left}
+.cinema-showtime small{font-size:10px;color:#71675b}
+.cinema-showtime strong{font-size:20px;line-height:1.2;font-weight:600;letter-spacing:-.02em}
+.cinema-showtime span{font-size:10px}
+.cinema-showtime em{font-size:10px;font-style:normal;color:#876049}
+a.cinema-showtime:hover{border-color:#c63c24;background:#fffaf2}
+.cinema-showtime:disabled{opacity:.5;cursor:not-allowed;background:transparent}
+.cinema-unreleased{font-size:13px;line-height:1.8;color:#71675b}
+.cinema-schedule-state{display:grid;justify-items:center;text-align:center;gap:12px;padding:48px 20px;min-height:260px;color:#71675b}
+.cinema-schedule-state h3{font-size:20px;color:#242320;margin:0}
+.cinema-schedule-state p{font-size:13px;max-width:480px;line-height:1.8;margin:0}
+.cinema-schedule-footer{display:flex;justify-content:center;flex-wrap:wrap;gap:26px;padding:28px;border-top:1px solid #d5e7f018;background:#071019;color:#f1efe7;font-size:12px}
+.cinema-schedule-footer a{color:inherit;text-decoration:none}
+.cinema-schedule-page a:focus-visible,.cinema-schedule-page button:focus-visible{outline:2px solid #c63c24;outline-offset:4px}
+@media(max-width:760px){.cinema-schedule-main{padding:28px 18px 48px}.cinema-schedule-heading>svg{display:none}.cinema-week{gap:3px}.cinema-week button{padding:12px 1px;gap:6px}.cinema-week button>span{font-size:9px}.cinema-week button>strong{font-size:26px}.cinema-week button>small{font-size:8px}.cinema-film{grid-template-columns:78px minmax(0,1fr);gap:16px;padding:24px 0}.cinema-film-title{align-items:start;flex-wrap:wrap;gap:7px}.cinema-film-title h3{font-size:16px;width:100%}.cinema-film-facts{font-size:11px;gap:6px}.cinema-showtimes{gap:8px}.cinema-showtime{min-width:0;width:calc(50% - 4px);padding:10px}.cinema-showtime strong{font-size:18px}.cinema-showtime span{font-size:9px}.cinema-day-heading{align-items:start;flex-direction:column;gap:8px}.cinema-week-heading h2{font-size:15px}.cinema-week-heading button{padding:8px}.cinema-week button>span{white-space:normal}.cinema-showtime small,.cinema-showtime span{overflow-wrap:anywhere}}

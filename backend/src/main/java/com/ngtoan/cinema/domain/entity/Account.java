@@ -12,6 +12,7 @@ import org.hibernate.annotations.DynamicInsert;
 import org.hibernate.annotations.JdbcTypeCode;
 import org.hibernate.type.SqlTypes;
 import java.time.LocalDateTime;
+import java.time.LocalDate;
 
 /** Persistence model. FK scalars own writes; database owns timestamps/computed values.
  * Refresh after flush to observe database defaults and AFTER UPDATE triggers. */
@@ -45,6 +46,10 @@ public class Account {
     @JdbcTypeCode(SqlTypes.VARCHAR)
     @Column(name = "Phone", nullable = true, columnDefinition = "varchar(20)", length = 20)
     private String phone;
+
+    @Setter
+    @Column(name = "DateOfBirth", columnDefinition = "date")
+    private LocalDate dateOfBirth;
 
     @Setter
     @Enumerated(EnumType.STRING)

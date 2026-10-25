@@ -1,0 +1,68 @@
+
+@scope (.cinema-home) {
+/* One shared atmosphere. Motion is mapped to actual scroll distance. */
+:scope{--journey-bg:16,16,15;--journey-ink:241,239,231;--glow-a:.1;--glow-b:.05;--journey-progress:0;--hero-progress:0}
+:scope{scroll-behavior:auto!important}:scope{background:rgb(var(--journey-bg));isolation:isolate}
+.cinema-atmosphere{position:fixed;inset:0;z-index:-1;overflow:hidden;pointer-events:none;background:rgb(var(--journey-bg))}
+.atmosphere-light{position:absolute;inset:-30%;will-change:transform;pointer-events:none}
+.light-a{background:radial-gradient(ellipse at 70% 45%,rgba(239,108,49,var(--glow-a)),transparent 52%)}
+.light-b{background:radial-gradient(ellipse at 25% 65%,rgba(174,69,40,var(--glow-b)),transparent 50%)}
+.journey-progress{position:fixed;top:0;left:0;width:100%;height:2px;background:var(--red);z-index:20;transform:scaleX(var(--journey-progress));transform-origin:left;pointer-events:none}
+.hero-media{transform:translate3d(0,calc(var(--hero-progress)*150px),0) scale(calc(1 - var(--hero-progress)*.08));border-radius:calc(var(--hero-progress)*32px);transform-origin:50% 100%;will-change:transform}
+.hero-revealed .hero-copy{transform:translate3d(0,calc(var(--hero-progress)*-90px),0);opacity:calc(1 - var(--hero-progress)*1.2)}
+.hero-ticket-scroll{position:absolute;inset:0;z-index:5;pointer-events:none;transform:translate3d(0,calc(var(--hero-progress)*-160px),0) rotate(calc(var(--hero-progress)*-6deg));transform-origin:75% 70%;will-change:transform}
+.hero-ticket-scroll .hero-ticket{pointer-events:auto}
+.hero{background:transparent}.hero-bottom{opacity:calc(1 - var(--hero-progress)*1.5)}
+.films{height:210svh;padding:0;overflow:visible;background:transparent;color:rgb(var(--journey-ink))}
+.films-inner{position:sticky;top:0;height:100svh;min-height:610px;padding:90px 0 65px;overflow:hidden}
+.films .section-head{align-items:center}.films .section-head h2{font-size:clamp(45px,4.5vw,72px);margin:12px 0 6px}.film-filters{margin-bottom:0}
+.poster-window{padding:30px 0 25px;perspective:1400px;overflow:visible}
+.poster-track{animation:none!important;padding:0 7vw;gap:30px;will-change:transform}
+.poster{width:clamp(210px,23vw,340px);transform:perspective(900px) rotateY(var(--poster-angle,-9deg)) rotateZ(var(--poster-roll,-2deg)) translateY(var(--poster-lift,0px));color:inherit;transition:transform .35s}
+.poster:nth-child(even){transform:perspective(900px) rotateY(calc(var(--poster-angle,-9deg)*-1)) rotateZ(calc(var(--poster-roll,-2deg)*-1)) translateY(calc(var(--poster-lift,0px)*-1))}
+.poster:hover,.poster:focus-visible{transform:translateY(-12px) rotateY(0) rotateZ(0)}
+.poster-art{height:clamp(200px,34svh,340px)}.poster-meta{color:inherit;opacity:.7;font-size:10px}
+.film-filters button,.film-filters .active,.film-filters #prev,.film-filters #next{color:inherit}.film-filters button{opacity:.6}.film-filters .active{opacity:1}
+.film-foot{margin-top:0;border-color:currentColor}.film-foot a{border-color:currentColor}
+.film-rail{position:absolute;left:7%;right:7%;bottom:25px;display:flex;align-items:center;gap:22px;font-size:7px;letter-spacing:2px;opacity:.7}
+.film-rail>div{height:1px;flex:1;background:#8885}.film-rail i{display:block;height:2px;transform-origin:left;transform:scaleX(var(--film-progress,0));background:var(--red)}
+.experience-scroll{height:260svh}.experience{background:transparent;color:var(--cream)}
+.experience-grid{background-image:linear-gradient(#ffffff09 1px,transparent 1px),linear-gradient(90deg,#ffffff09 1px,transparent 1px);background-size:90px 90px;opacity:.3;mask-image:radial-gradient(ellipse at 70% 50%,#000,transparent 70%)}
+.theater{will-change:transform;transform:translate3d(0,var(--theater-y,0px),0) scale(var(--theater-scale,1));transform-origin:65% 50%}
+.room{transition:none!important;will-change:transform}
+.experience-copy{transform:translateY(var(--experience-copy-y,0px));opacity:var(--experience-copy-opacity,1);will-change:transform}
+.experience-tabs button{position:relative}.experience-tabs button:after{content:'';position:absolute;bottom:-1px;left:0;right:0;height:2px;background:var(--red);transform:scaleX(var(--tab-progress,0));transform-origin:left}
+.booking{background:transparent;border:0;min-height:95svh;display:flex;flex-direction:column;align-items:center;justify-content:center;perspective:1200px}
+.booking h2{transform:translateY(var(--booking-title-y,0px)) rotateX(var(--booking-title-rotate,0deg));transform-origin:50% 100%;opacity:var(--booking-opacity,1);will-change:transform}
+.booking-cta{transform:translateY(var(--booking-button-y,0px));box-shadow:0 0 calc(var(--booking-light,0)*90px) #ff4c3225}.booking-cta:hover{transform:translateY(var(--booking-button-y,0px)) rotate(-3deg) scale(1.05)}
+.booking-glow{opacity:var(--booking-light,1);transform:translateY(calc(var(--booking-light,1)*-80px));transition:none}
+:scope.modal-open{overflow:hidden}dialog{overscroll-behavior:contain}
+@media(max-height:760px) and (min-width:761px){.films-inner{min-height:540px;padding-top:65px}.films .section-head h2{font-size:45px}.poster-window{padding:20px 0}.poster-art{height:29svh;min-height:165px}.film-foot{padding-top:17px}.film-rail{bottom:18px}}
+@media(max-width:760px){.films{height:auto;padding:90px 0 35px}.films-inner{position:relative;height:auto;min-height:0;padding:0}.poster-window{overflow-x:auto;padding:30px 0;scrollbar-width:thin;overscroll-behavior-x:contain;touch-action:pan-x pan-y;scroll-snap-type:x proximity}.poster-track{width:max-content;gap:22px;padding:0 7vw;transform:none!important}.poster{width:190px;scroll-snap-align:center}.poster-art{height:270px}.film-foot{gap:15px}.film-rail{position:relative;left:auto;right:auto;bottom:auto;margin:30px 7% 0}.experience-scroll{height:250svh}.experience{min-height:0;height:100svh}.experience-copy{padding-top:80px}.theater{top:43%;height:34%}.booking{min-height:85svh}.hero-media{transform:translate3d(0,calc(var(--hero-progress)*70px),0) scale(calc(1 - var(--hero-progress)*.035))}.hero-ticket-scroll{transform:translate3d(0,calc(var(--hero-progress)*-80px),0)}}
+@media(prefers-reduced-motion:reduce){.hero-media,.hero-ticket-scroll,.hero-revealed .hero-copy,.theater,.experience-copy,.booking h2,.booking-cta{transform:none!important;opacity:1!important}.poster-track{transform:none!important;flex-wrap:wrap;width:auto;justify-content:center}.poster,.poster:nth-child(even){transform:none}.films{height:auto;padding:90px 0 40px}.films-inner{position:relative;height:auto;min-height:0;padding:0}.film-rail{display:none}.experience-scroll{height:100svh}.atmosphere-light{display:none}}
+:scope{overflow-x:clip}
+.hero-media{transform:translate3d(0,calc(var(--hero-progress)*-70px),0) scale(calc(1 - var(--hero-progress)*.08))}
+@media(max-width:760px){.hero-media{transform:translate3d(0,calc(var(--hero-progress)*-35px),0) scale(calc(1 - var(--hero-progress)*.035))}}
+/* Two navigation sizes, interpolated when returning to the top. */
+header{left:50%;right:auto;top:0;width:100%;max-width:none;transform:translate(-50%,0);padding:26px 4%;border-radius:0;background:transparent;color:var(--cream);box-shadow:none;backdrop-filter:none;-webkit-backdrop-filter:none;transition:width .6s cubic-bezier(.22,1,.36,1),padding .6s cubic-bezier(.22,1,.36,1),top .6s cubic-bezier(.22,1,.36,1),border-radius .6s cubic-bezier(.22,1,.36,1),background .4s,color .3s,box-shadow .4s,transform .35s ease;will-change:transform}
+header>.logo{flex-shrink:0;font-size:28px;transition:font-size .5s}
+header>nav:not(.header-dropdown){position:absolute;left:50%;transform:translate(-50%,0);opacity:1;visibility:visible;white-space:nowrap;transition:opacity .24s,transform .4s,visibility .24s;gap:35px}
+.header-actions{display:flex;align-items:center;gap:25px;margin-left:auto}
+.header-menu{border:0;padding:8px 0;background:none;display:none;align-items:center;gap:14px;font-size:12px;font-weight:600}
+.header-menu i{width:23px;height:16px;position:relative;display:block;border-top:2px solid currentColor;border-bottom:2px solid currentColor;transition:transform .3s}
+.header-menu i:after{content:'';position:absolute;height:2px;background:currentColor;top:5px;left:5px;right:0}
+header.is-scrolled{top:18px;width:min(1120px,calc(100% - 56px));padding:12px 26px;border-radius:999px;background:rgba(245,242,235,.91);color:#242320;box-shadow:0 10px 35px #0002;border:1px solid #ffffff70;backdrop-filter:blur(22px);-webkit-backdrop-filter:blur(22px)}
+header.is-scrolled>.logo{font-size:24px}header.is-scrolled>nav:not(.header-dropdown){opacity:0;visibility:hidden;transform:translate(-50%,-12px);pointer-events:none}
+header.is-scrolled .header-menu{display:flex}header.is-scrolled .small{background:var(--red);border-color:var(--red);color:white;padding:11px 18px;box-shadow:0 4px 14px #ff4c321c}
+header.is-hidden,header.is-hidden:focus-within{transform:translate(-50%,-170%);pointer-events:none}
+header:not(.is-hidden):focus-within{transform:translate(-50%,0);pointer-events:auto}
+.header-dropdown{position:absolute;display:flex;flex-direction:column;gap:0;right:0;left:auto;top:calc(100% + 12px);width:290px;padding:12px;background:rgba(245,242,235,.97);color:#242320;border:1px solid #fff8;border-radius:20px;box-shadow:0 15px 40px #0003;backdrop-filter:blur(20px);opacity:0;visibility:hidden;transform:translateY(-8px);transition:opacity .22s,transform .22s,visibility .22s;pointer-events:none}
+.header-dropdown a{display:flex;align-items:center;justify-content:space-between;padding:16px;border-radius:10px;font-size:12px}.header-dropdown a:hover{background:#1714100a}.header-dropdown a span{color:var(--red)}
+header.menu-open .header-dropdown{opacity:1;visibility:visible;transform:translateY(0);pointer-events:auto}
+header .small{transition:background .4s,border-color .4s,padding .5s,color .3s}
+/* Keep the complete ticket inside the bottom-right corner, including its tilt. */
+.hero-ticket{right:clamp(34px,3.6vw,64px);bottom:34px}
+@media(max-width:760px){header{padding:20px 5%}header>.logo{font-size:24px}header>nav:not(.header-dropdown){display:none}.header-actions{gap:15px}.header-menu{display:flex;font-size:10px;gap:8px}.header-menu i{width:18px;height:14px}.header-menu i:after{top:4px}.header-menu>span{display:none}header.is-scrolled{top:12px;width:calc(100% - 24px);padding:10px 16px}header.is-scrolled>.logo{font-size:21px}header.is-scrolled .small{padding:9px 12px;font-size:10px}.header-dropdown{right:0;width:min(290px,calc(100vw - 24px))}.hero-ticket{right:28px;bottom:35px}}
+@media(prefers-reduced-motion:reduce){header,header *{transition:none!important}}
+
+}

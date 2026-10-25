@@ -1,4 +1,6 @@
-:root {
+/* Keep existing form rules outside the cinematic Homepage. */
+@scope (:root) to (.cinema-home) {
+:scope {
   font-family: system-ui, sans-serif;
   color: #202437;
   background: #f7f7fb;
@@ -14,3 +16,37 @@ p { line-height: 1.6; }
 .eyebrow { color: #555c73; }
 a { color: #3e45bb; text-underline-offset: 0.2em; }
 a:focus-visible { outline: 2px solid currentColor; outline-offset: 4px; }
+
+.registration { max-width: 42rem; margin: 4vh auto; }
+.registration h1 { font-size: clamp(2rem, 6vw, 3rem); }
+fieldset { border: 0; padding: 0; margin: 0; min-width: 0; }
+.form-field { margin: 1.25rem 0; }
+label { display: block; font-weight: 600; margin-bottom: .4rem; }
+input:not([type=checkbox]) { box-sizing: border-box; width: 100%; padding: .8rem; border: 1px solid #73798b; border-radius: .5rem; font: inherit; background: white; color: #202437; }
+input[aria-invalid=true] { border-color: #aa2434; }
+.field-error { display: block; color: #aa2434; font-size: .9rem; }
+.hint { color: #555c73; font-size: .85rem; }
+button { font: inherit; border: 1px solid #555c73; background: white; color: #202437; padding: .65rem 1rem; border-radius: .5rem; cursor: pointer; }
+button:disabled { opacity: .55; cursor: default; }
+button:focus-visible, input:focus-visible { outline: 3px solid #3e45bb; outline-offset: 3px; }
+.primary { background: #3e45bb; color: white; border-color: #3e45bb; }
+.registration-fields { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 0 1.2rem; }
+.registration-fields .form-field { min-width: 0; }
+.registration-actions { display: flex; flex-wrap: wrap; gap: .7rem; margin-top: 1.4rem; }
+.password-input { position: relative; }
+.password-input input { padding-right: 4rem; }
+.password-toggle { position: absolute; right: .25rem; top: .25rem; border: 0; padding: .5rem; background: transparent; }
+.password-conditions { padding-left: 1rem; font-size: .82rem; color: #555c73; line-height: 1.65; }
+.condition-met { color: #17663b; }
+.recipient-email { overflow-wrap: anywhere; }
+.otp-control { position: relative; width: min(100%, 24rem); }
+.otp-slots { display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); gap: .55rem; }
+.otp-slots span { height: 3.4rem; border: 1px solid #73798b; border-radius: .5rem; background: white; display: grid; place-items: center; font: 1.5rem ui-monospace, monospace; }
+.otp-control input.otp-input { position: absolute; inset: 0; height: 100%; opacity: .015; font-size: 1.5rem; }
+.otp-control:focus-within .otp-slots span { border-color: #3e45bb; box-shadow: 0 0 0 1px #3e45bb; }
+@media (max-width: 580px) {
+  .registration { padding: 1.25rem; }
+  .registration-fields { grid-template-columns: minmax(0, 1fr); }
+  .registration-actions { flex-direction: column; }
+}
+}

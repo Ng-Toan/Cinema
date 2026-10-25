@@ -44,8 +44,9 @@ class PersistenceMappingTests extends SqlServerIntegrationSupport {
         em.clear();
         for (var entry : snapshots.entrySet()) {
             Field idField = entry.getValue().keySet().stream().filter(f -> f.isAnnotationPresent(Id.class)).findFirst().orElseThrow();
-            Long id = (Long) entry.getValue().get(idField);
-            assertThat(id).as(entry.getKey().getSimpleName() + " identity").isPositive();
+            Object id = entry.getValue().get(idField);
+            if (id instanceof Long number) assertThat(number).as(entry.getKey().getSimpleName() + " identity").isPositive();
+            else assertThat(id).isInstanceOf(UUID.class);
             Object loaded = em.find(entry.getKey(), id);
             assertThat(loaded).isNotNull();
             for (var value : entry.getValue().entrySet()) {
@@ -58,6 +59,12 @@ class PersistenceMappingTests extends SqlServerIntegrationSupport {
             var beforeCreated = (LocalDateTime) created.get(loaded);
             var beforeUpdated = (LocalDateTime) updated.get(loaded);
             assertThat(beforeCreated).isNotNull(); assertThat(beforeUpdated).isNotNull();
+            if (loaded instanceof RegistrationChallenge registration) {
+                registration.transition("INVALIDATED",beforeUpdated.plusSeconds(1));em.flush();em.refresh(registration);
+                assertThat(registration.getCreatedAt()).isEqualTo(beforeCreated);
+                assertThat(registration.getUpdatedAt()).isEqualTo(beforeUpdated.plusSeconds(1));
+                continue;
+            }
             String table = entry.getKey().getAnnotation(Table.class).name();
             String idColumn = idField.getAnnotation(Column.class).name();
             // A SQL update forces the real trigger on each table, without changing fixture state.

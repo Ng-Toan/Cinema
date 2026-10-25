@@ -1,0 +1,29 @@
+
+@scope (.cinema-home) {
+/* Fill the viewport with a curved ribbon, rather than a short row above a gap. */
+.films{height:180svh}
+.films-inner{height:100svh;min-height:620px;padding:calc(clamp(50px,7svh,85px) + 32px) 0 32px;display:grid;grid-template-rows:auto minmax(0,1fr) auto;gap:8px}
+.films .section-head{margin-bottom:0;align-items:center}
+.films .section-head h2{font-size:clamp(42px,4vw,68px)}
+.poster-window{position:relative;perspective:1800px;min-height:0;padding:0;overflow:visible;mask-image:linear-gradient(90deg,transparent,#000 4%,#000 96%,transparent)}
+.poster-track{position:relative;height:100%;width:100%;padding:0;display:block;transform:none!important;animation:none!important;transform-style:preserve-3d;will-change:auto}
+.poster{position:absolute;top:0;left:0;width:clamp(290px,30vw,540px);padding:0;transition:none;transform-style:preserve-3d;will-change:transform}
+.poster-surface{position:relative;transform-style:preserve-3d;transition:transform .5s cubic-bezier(.2,.8,.2,1)}
+.poster-art{height:clamp(250px,44svh,520px);border-radius:16px;box-shadow:0 22px 35px #1e19192b;transition:transform .45s cubic-bezier(.2,.8,.2,1);transform-origin:50% 50%}
+.poster-art img{transition:transform .7s cubic-bezier(.2,.8,.2,1);backface-visibility:hidden}
+.poster-art strong{font-size:clamp(29px,2.6vw,46px);bottom:26px;left:24px;right:18px;line-height:1.02}
+.poster-art:before{content:'';position:absolute;inset:0;z-index:2;pointer-events:none;background:radial-gradient(ellipse at var(--sheen-x,50%) -20%,#ffffff36,transparent 65%),linear-gradient(90deg,#0003,transparent 18%,transparent 82%,#0003);opacity:.35;transition:opacity .4s;border-radius:inherit}
+.poster-meta{font-size:10px;padding:18px 7px 0;gap:12px;line-height:1.5}
+.poster:hover,.poster:nth-child(even):hover,.poster:focus-visible{z-index:200!important}
+.poster:hover .poster-surface,.poster:focus-visible .poster-surface{transform:translate3d(0,-12px,35px) scale(1.045)}
+.poster:hover .poster-art,.poster:focus-visible .poster-art{transform:perspective(1000px) rotateY(calc(var(--hover-x,0)*-7deg)) rotateX(calc(var(--hover-y,0)*4deg));border-radius:28px 14px 28px 14px / 16px 24px 16px 24px;box-shadow:0 30px 48px #17131045}
+.poster:hover .poster-art:before,.poster:focus-visible .poster-art:before{opacity:1}
+.poster:hover img,.poster:focus-visible img{transform:scale(1.045)}
+.film-foot{position:relative;margin:0 7%;padding-top:18px;padding-bottom:8px;align-items:center}
+.film-rail{display:none}
+.film-filters #galleryMotion{border:1px solid #7775;border-radius:50%;width:36px;height:36px;padding:0;background:transparent;color:inherit;opacity:.8}
+@media(max-height:760px) and (min-width:761px){.films-inner{min-height:510px;padding-top:78px;padding-bottom:23px}.films .section-head h2{font-size:43px}.poster-art{height:clamp(220px,42svh,330px)}.poster{width:clamp(280px,30vw,430px)}.poster-art strong{font-size:30px}.poster-meta{padding-top:13px;font-size:9px}.film-foot{padding-top:14px;font-size:8px}}
+@media(max-width:760px){.films{height:auto;padding:65px 0 24px}.films-inner{height:auto;min-height:0;padding:0;display:block}.films .section-head{margin-bottom:12px}.film-filters{gap:12px;flex-wrap:wrap}.poster-window{overflow-x:auto;overflow-y:hidden;padding:35px 0 42px;mask-image:none;scroll-snap-type:x proximity}.poster-track{height:auto;width:max-content;display:flex;gap:22px;padding:0 7vw;transform-style:flat}.poster{position:relative;width:76vw;max-width:350px;flex-shrink:0;transform:none!important;will-change:auto}.poster-art{height:390px;max-height:52svh;border-radius:14px}.poster-art strong{font-size:34px}.poster-meta{font-size:9px}.film-foot{margin-top:0;align-items:start}.film-filters #galleryMotion{display:none}.poster:hover .poster-surface{transform:none}}
+@media(prefers-reduced-motion:reduce){.films{height:auto;padding:70px 0 30px}.films-inner{height:auto;min-height:0;display:block;padding:0}.poster-window{overflow-x:auto;padding:30px 0;mask-image:none}.poster-track{display:flex;flex-wrap:nowrap;width:max-content;padding:0 7vw;gap:24px}.poster{position:relative;transform:none!important;will-change:auto;flex-shrink:0}.poster-surface,.poster-art,.poster-art img{transition:none;transform:none!important}.film-filters #galleryMotion{display:none}.film-foot{margin-top:15px}}
+
+}

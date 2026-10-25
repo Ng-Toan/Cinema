@@ -122,7 +122,9 @@ class SchemaContractTests extends SqlServerIntegrationSupport {
                 // Round-trip and trigger tests check the generated timestamp values.
                 assertThat(metadata.queryForObject("SELECT default_object_id FROM sys.columns WHERE object_id=OBJECT_ID(?) AND name=?", Integer.class, qualified, timestamp)).isPositive();
             }
-            assertThat(metadata.queryForObject("SELECT COUNT(*) FROM sys.triggers WHERE parent_id=OBJECT_ID(?) AND name=? AND is_disabled=0", Integer.class, qualified, "TR_" + table.name() + "_UpdatedAt")).isEqualTo(1);
+            if (model != RegistrationChallenge.class) {
+                assertThat(metadata.queryForObject("SELECT COUNT(*) FROM sys.triggers WHERE parent_id=OBJECT_ID(?) AND name=? AND is_disabled=0", Integer.class, qualified, "TR_" + table.name() + "_UpdatedAt")).isEqualTo(1);
+            }
         }
         assertThat(metadata.queryForObject("SELECT COUNT(*) FROM sys.foreign_keys WHERE is_disabled=1 OR is_not_trusted=1", Integer.class)).isZero();
         assertThat(metadata.queryForObject("SELECT COUNT(*) FROM sys.check_constraints WHERE is_disabled=1 OR is_not_trusted=1", Integer.class)).isZero();

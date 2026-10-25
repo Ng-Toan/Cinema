@@ -1,0 +1,28 @@
+{
+  "version": 1,
+  "review": "All 29 one-second review frames show the same eye close-up; no invented explosions or repeated climax cues.",
+  "scenes": [
+    {
+      "start": 0,
+      "end": 28.91,
+      "label": "Cận mắt xanh – phản chiếu ánh lửa"
+    }
+  ],
+  "events": [
+    {
+      "id": "eye-reflection",
+      "start": 0,
+      "end": 28.91,
+      "attack": 0.65,
+      "release": 0.65,
+      "type": "wash",
+      "strength": 0.08,
+      "color": [
+        255,
+        139,
+        39
+      ],
+      "side": "right"
+    }
+  ]
+}
