@@ -1,4 +1,4 @@
-@scope (:root) to (.cinema-home) {
+@scope (:root) to (.cinema-home, .cinema-admin) {
 .customer-app { min-height:100dvh; background:#f1efe7; color:#191816; font-family:'Be Vietnam Pro',system-ui,sans-serif; }
 .customer-app * { box-sizing:border-box; }
 .customer-app button,.customer-app input,.customer-app select { font:inherit; }

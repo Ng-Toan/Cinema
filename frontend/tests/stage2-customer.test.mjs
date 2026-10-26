@@ -3,14 +3,14 @@ import assert from 'node:assert/strict'
 import { spawn } from 'node:child_process'
 import { chromium } from 'playwright'
 import { setTimeout as delay } from 'node:timers/promises'
-const base = 'http://127.0.0.1:4190', movieId = '9007199254740993'
+const base = 'http://127.0.0.1:4200', movieId = '9007199254740993'
 let server, apiServer, browser
 async function capture(page, name) { if (process.env.CINEMA_QA_DIR) await page.screenshot({ path: process.env.CINEMA_QA_DIR + '/' + name + '.png', fullPage: true }) }
 before(async () => {
- server = spawn(process.execPath, ['--preserve-symlinks', 'scripts/vite.mjs', 'dev', '--host', '127.0.0.1', '--port', '4190', '--strictPort'], { stdio: 'ignore', env: { ...process.env, VITE_CINEMA_DATA_SOURCE: 'mock', CINEMA_VITE_CACHE_DIR: 'node_modules/.tmp/vite-stage2-4190' } })
+ server = spawn(process.execPath, ['--preserve-symlinks', 'scripts/vite.mjs', 'dev', '--host', '127.0.0.1', '--port', '4200', '--strictPort'], { stdio: 'ignore', env: { ...process.env, VITE_CINEMA_DATA_SOURCE: 'mock', CINEMA_VITE_CACHE_DIR: 'node_modules/.tmp/vite-stage2-4200' } })
  for (let i = 0; i < 100; i++) { try { if ((await fetch(base)).ok) break } catch { /* starting */ } if (server.exitCode !== null) throw new Error('test Vite exited'); await delay(100) }
- apiServer = spawn(process.execPath, ['--preserve-symlinks', 'scripts/vite.mjs', 'dev', '--host', '127.0.0.1', '--port', '4191', '--strictPort'], { stdio: 'ignore', env: { ...process.env, VITE_CINEMA_DATA_SOURCE: 'api', CINEMA_VITE_CACHE_DIR: 'node_modules/.tmp/vite-stage2-4191' } })
- for (let i = 0; i < 100; i++) { try { if ((await fetch('http://127.0.0.1:4191')).ok) break } catch { /* starting */ } if (apiServer.exitCode !== null) throw new Error('API test Vite exited'); await delay(100) }
+ apiServer = spawn(process.execPath, ['--preserve-symlinks', 'scripts/vite.mjs', 'dev', '--host', '127.0.0.1', '--port', '4201', '--strictPort'], { stdio: 'ignore', env: { ...process.env, VITE_CINEMA_DATA_SOURCE: 'api', CINEMA_VITE_CACHE_DIR: 'node_modules/.tmp/vite-stage2-4201' } })
+ for (let i = 0; i < 100; i++) { try { if ((await fetch('http://127.0.0.1:4201')).ok) break } catch { /* starting */ } if (apiServer.exitCode !== null) throw new Error('API test Vite exited'); await delay(100) }
  browser = await chromium.launch({ headless: true })
 })
 after(async () => { await browser?.close(); server?.kill(); apiServer?.kill() })
@@ -103,8 +103,8 @@ test('new API capabilities never guess financial endpoints; content empty/error/
  const { page } = await pageFor()
  try {
   let requests = 0
-  await page.route('http://127.0.0.1:4191/api/**', route => { requests++; return route.abort() })
-  await page.goto('http://127.0.0.1:4191/booking?movieId=x&showtimeId=y&date=z'); await page.getByRole('heading', { name: 'Chức năng chưa được nối API', exact: true }).waitFor(); assert.equal(requests, 0)
+  await page.route('http://127.0.0.1:4201/api/**', route => { requests++; return route.abort() })
+  await page.goto('http://127.0.0.1:4201/booking?movieId=x&showtimeId=y&date=z'); await page.getByRole('heading', { name: 'Chức năng chưa được nối API', exact: true }).waitFor(); assert.equal(requests, 0)
   await page.goto(base + '/news?mockState=empty'); await page.getByText('Chưa có bài viết nào.', { exact: true }).waitFor()
   await page.goto(base + '/news?mockState=error'); await page.getByRole('heading', { name: 'Chưa thể tải dữ liệu', exact: true }).waitFor(); await page.getByRole('button', { name: 'Thử lại', exact: true }).click(); await page.getByRole('heading', { name: 'Chưa thể tải dữ liệu', exact: true }).waitFor()
   await page.goto(base + '/news?mockDelay=5000'); await page.getByText('Đang tải trải nghiệm của bạn…', { exact: true }).waitFor()

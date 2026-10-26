@@ -1,5 +1,5 @@
 /* Keep existing form rules outside the cinematic Homepage. */
-@scope (:root) to (.cinema-home) {
+@scope (:root) to (.cinema-home, .cinema-admin) {
 :scope {
   font-family: system-ui, sans-serif;
   color: #202437;

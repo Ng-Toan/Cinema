@@ -23,6 +23,8 @@ Bản `Cinema_Tong_Hop_Du_An.md` là bản trích toàn văn để agent đọc;
 
 ## Cách ghi quyết định tiếp theo
 
+
+
 Chỉ thêm khi chủ dự án đã chốt một thay đổi và task cho phép ghi file. Mỗi mục ghi ngày, người quyết định/căn cứ, nội dung trước và sau, mục tài liệu bị thay thế, lý do, tác động source/migration/API/UI/test và phần đã/chưa kiểm chứng. Không điền giả lý do hoặc kết quả; không tự nâng một đề xuất thành quyết định.
 
 ## 2026-10-25 — UI/demo chặng 2 và gom PR sau khi UI hoàn tất
@@ -32,3 +34,11 @@ Chỉ thêm khi chủ dự án đã chốt một thay đổi và task cho phép 
 - **Phạm vi thay thế:** trình tự frontend và PR nhỏ ở mục 5, 8–12, 14–16; không thay invariant giữ 1–8 ghế, deadline min(5 phút, suất−15 phút), hủy toàn đơn trước ít nhất 60 phút hoặc bảo mật backend.
 - **Lý do/tác động:** UI khách hàng đầy đủ bằng adapter demo (ghế/món/thanh toán/đơn/vé/tài khoản/thông báo/nội dung), cùng cấu hình mock/api đã có; API chưa triển khai báo capability, không gọi tài chính phỏng đoán. Contract mới chỉ frontend đề xuất. Đăng ký/OTP thật giữ nguyên, không test gửi mail/DB.
 - **Triển khai/kiểm chứng:** không sửa backend/schema. Theo dõi kiểm tra và QA cụ thể ở checkpoint ngoài repo; demo không chứng minh khóa ghế, thanh toán hay quyền thật. Commit local chỉ khi snapshot nhất quán và kiểm tra đạt.
+
+## 2026-10-26 — Tích hợp UI Admin demo vào frontend Cinema
+
+- **Người quyết định:** chủ dự án yêu cầu đưa bản Admin đã điều chỉnh vào repo, tạo nhánh feature mới, không commit/push.
+- **Trước → sau:** bản thử Admin độc lập được tích hợp tại `/admin/*`, theo cấu trúc feature/router chung; giữ dữ liệu demo độc lập và chọn nguồn bằng `VITE_CINEMA_ADMIN_DATA_SOURCE`. Chọn API chưa triển khai thì báo capability, không fallback mock.
+- **Phạm vi:** bổ sung trình tự hoàn thiện UI quản trị trước backend ở mục 5, 12, 14–16; không thay nghiệp vụ, schema, kiến trúc backend hoặc quyền truy cập thật. Bỏ màn quản lý sự kiện/hàng đợi theo yêu cầu chủ dự án, không bỏ cơ chế backend.
+- **Tác động:** mock contract chỉ là đề xuất frontend; phiên khách không cấp quyền Admin, không gọi API bảo vệ, không xử lý tiền thật. CSS và theme tách biệt, dùng lại asset hiện có; báo cáo kiểm chứng duy nhất lưu ngoài repo.
+- **Kiểm chứng:** kiểm tra dữ liệu/ID/cache và Playwright trên bản tích hợp; kết quả đầy đủ và giới hạn môi trường được ghi trong báo cáo ngoài repo. Không dùng UI demo làm bằng chứng nghiệp vụ server.

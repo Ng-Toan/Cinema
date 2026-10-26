@@ -10,6 +10,7 @@ const NotificationsPage = lazy(() => import('../../features/customer/AccountCont
 const NewsPage = lazy(() => import('../../features/customer/AccountContentPages').then(m => ({ default: m.NewsPage })))
 const InfoPage = lazy(() => import('../../features/customer/AccountContentPages').then(m => ({ default: m.InfoPage })))
 const HomePage = lazy(() => import('../../features/homepage/HomePage'))
+const AdminPage = lazy(() => import('../../features/admin/AdminPage'))
 const AuthPage = lazy(() => import('../../features/auth/AuthPage'))
 const MovieDetailPage = lazy(() => import('../../features/movies/MovieDetailPage'))
 const CinemaSchedulePage = lazy(() => import('../../features/movies/CinemaSchedulePage'))
@@ -56,6 +57,7 @@ function RouterContent() {
   return <Suspense fallback={<main className="route-loading" role="status">Đang mở Cinema…</main>}>
       <Routes location={routeLocation}>
         <Route path="/" element={<HomePage />} />
+        <Route path="/admin/*" element={<AdminPage />} />
         <Route path="/login" element={<AuthPage />} />
         <Route path="/register" element={<AuthPage />} />
         <Route path="/forgot-password" element={<AuthPage />} />

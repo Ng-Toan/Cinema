@@ -13,6 +13,11 @@ export default defineConfig([
     languageOptions: { globals: { ...globals.node, ...globals.browser } },
   },
   {
+    files: ['src/features/admin/**/*.{js,jsx}'],
+    extends: [js.configs.recommended, reactHooks.configs.flat.recommended, reactRefresh.configs.vite],
+    languageOptions: { parser: tseslint.parser, ecmaVersion: 2023, globals: globals.browser, parserOptions: { ecmaFeatures: { jsx: true } } },
+  },
+  {
     files: ['**/*.{ts,tsx}'],
     extends: [
       js.configs.recommended,
