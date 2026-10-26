@@ -1,4 +1,4 @@
-@scope (:root) to (.cinema-home) {
+@scope (:root) to (.cinema-home, .cinema-admin) {
 :scope { --cinema-paper:#f1efe7; --cinema-ink:#191816; --cinema-accent:#ed5235; font-family:'Be Vietnam Pro',system-ui,sans-serif; color:var(--cinema-ink); background:var(--cinema-paper); }
 a { color:#a62f1b; }
 .primary { background:#c63c24; border-color:#c63c24; color:#fff; }

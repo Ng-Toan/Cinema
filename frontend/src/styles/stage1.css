@@ -13,7 +13,7 @@ body:has(.customer-dialog[open]) .cinema-home * { animation-play-state:paused!im
  @media(min-width:761px) { .gallery-compact { height:125svh; } }
  @media(max-width:760px) { .gallery-compact .poster-track { justify-content:flex-start; gap:22px; } }
 }
-@scope (:root) to (.cinema-home) {
+@scope (:root) to (.cinema-home, .cinema-admin) {
  .auth-page { padding-bottom:96px; }
  .muted { color:#70685d; line-height:1.7; }
  h2 { font-size:clamp(26px,3vw,36px); letter-spacing:-.04em; line-height:1.2; }
@@ -113,7 +113,7 @@ body:has(.customer-dialog[open]) .cinema-home * { animation-play-state:paused!im
  }
 }
 
-@scope (:root) to (.cinema-home) {
+@scope (:root) to (.cinema-home, .cinema-admin) {
 .movie-detail { min-height:calc(100dvh - 86px); }
 .movie-loading { min-height:calc(100dvh - 86px); width:100%; max-width:none; margin:0; padding:60px max(6%,calc((100vw - 1120px)/2)) 70px; }
 @media(max-width:600px) { .movie-loading { padding:28px 6% 40px; } }
