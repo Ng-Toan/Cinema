@@ -7,7 +7,7 @@ import { setTimeout as delay } from 'node:timers/promises'
 let server, browser
 const base = 'http://127.0.0.1:4178'
 before(async () => {
-  server = spawn(process.execPath, ['--preserve-symlinks', 'scripts/vite.mjs', 'dev', '--host', '127.0.0.1', '--port', '4178', '--strictPort'], { cwd: process.cwd(), stdio: 'ignore', env: { ...process.env, VITE_API_BASE_URL: base, CINEMA_VITE_CACHE_DIR: 'node_modules/.tmp/vite-registration-4178' } })
+  server = spawn(process.execPath, ['--preserve-symlinks', 'scripts/vite.mjs', 'dev', '--host', '127.0.0.1', '--port', '4178', '--strictPort'], { cwd: process.cwd(), stdio: 'ignore', env: { ...process.env, VITE_CINEMA_AUTH_SOURCE: 'demo', VITE_API_BASE_URL: base, CINEMA_VITE_CACHE_DIR: 'node_modules/.tmp/vite-registration-4178' } })
   for (let i = 0; i < 100; i++) {
     try { if ((await fetch(base)).ok) break } catch { /* wait for local fixture server */ }
     if (server.exitCode !== null) throw new Error('Frontend test server exited')

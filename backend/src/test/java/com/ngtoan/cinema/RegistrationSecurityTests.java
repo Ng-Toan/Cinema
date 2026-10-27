@@ -32,7 +32,7 @@ class RegistrationSecurityTests {
     @Test void corsAllowsConfiguredOriginOnlyAndExposesRetryAfter() throws Exception {
         mvc.perform(options("/api/auth/registration/otp").header("Origin","http://localhost:5173").header("Access-Control-Request-Method","POST").header("Access-Control-Request-Headers","Content-Type"))
             .andExpect(status().isOk()).andExpect(header().string("Access-Control-Allow-Origin","http://localhost:5173"))
-            .andExpect(header().doesNotExist("Access-Control-Allow-Credentials"));
+            .andExpect(header().string("Access-Control-Allow-Credentials","true"));
         mvc.perform(options("/api/auth/registration/otp").header("Origin","https://hostile.example").header("Access-Control-Request-Method","POST"))
             .andExpect(status().isForbidden());
     }

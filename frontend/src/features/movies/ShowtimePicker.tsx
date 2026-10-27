@@ -1,9 +1,10 @@
+import { realAuth } from '../auth/realSession'
 import { useQuery } from '@tanstack/react-query'
 import { useEffect, useState } from 'react'
 import { Link, useLocation, useSearchParams } from 'react-router-dom'
 import { catalogueApi } from './catalogueApi'
 import { dataSource } from '../../shared/data/config'
-import { useDemoSession } from '../auth/demoSession'
+import { useCinemaSession as useDemoSession } from '../auth/demoSession'
 
 export function ShowtimePicker({ movieId, compact = false, onAuth }: { movieId: string; compact?: boolean; onAuth?: () => void }) {
   const [params, setParams] = useSearchParams()
@@ -44,8 +45,8 @@ export function ShowtimePicker({ movieId, compact = false, onAuth }: { movieId: 
       {selected && <div className="selection-summary" aria-live="polite">
         <p><strong>Lựa chọn của bạn</strong><br />{selectedDate} · {new Date(selected.startAt).toLocaleTimeString('vi-VN', { timeZone: 'Asia/Ho_Chi_Minh', hour: '2-digit', minute: '2-digit' })} · {selected.room}</p>
         {params.get('stage') === 'seats' ? <Link className="button-primary stage-notice" onClick={onAuth} to={`/booking?movieId=${encodeURIComponent(movieId)}&showtimeId=${encodeURIComponent(selected.id)}&date=${selectedDate}`}>Chọn ghế cho suất này</Link> : <button className="primary" onClick={() => { setNow(Date.now()); if (Date.parse(selected.salesCloseAt) <= Date.now()) return; const next = new URLSearchParams(params); next.set('stage', 'seats'); setParams(next, { replace: true }) }}>Tiếp tục với suất này</button>}
-        {!session && dataSource === 'mock' && <Link className="text-action" onClick={onAuth} to={`/login?returnTo=${encodeURIComponent(returnTo)}`} state={{ backgroundLocation }}>Đăng nhập demo và trở lại suất này</Link>}
-        {session && <p className="hint">Bạn đang dùng phiên demo. Không có quyền đặt vé thật.</p>}
+        {!session && dataSource === 'mock' && <Link className="text-action" onClick={onAuth} to={`/login?returnTo=${encodeURIComponent(returnTo)}`} state={{ backgroundLocation }}>{realAuth ? 'Đăng nhập và trở lại suất này' : 'Đăng nhập demo và trở lại suất này'}</Link>}
+        {session && <p className="hint">{realAuth ? 'Bạn đã đăng nhập. Suất và đặt vé trên giao diện này vẫn là dữ liệu demo.' : 'Bạn đang dùng phiên demo. Không có quyền đặt vé thật.'}</p>}
       </div>}
     </>}
   </div>

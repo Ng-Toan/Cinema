@@ -10,7 +10,7 @@ import { money, showTime, useAction, useCustomer } from './customerHooks'
 import { seatStateLabels } from './demoFixtures'
 import type { Hold } from './bookingStore'
 import type { Movie, Showtime } from '../movies/catalogueTypes'
-import { useDemoSession } from '../auth/demoSession'
+import { useCinemaSession as useDemoSession } from '../auth/demoSession'
 
 export default function BookingPage() {
  const [params] = useSearchParams(), session = useDemoSession(), query = useCustomer()

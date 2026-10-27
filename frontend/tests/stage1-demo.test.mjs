@@ -7,7 +7,7 @@ const base = 'http://127.0.0.1:4184', apiBase = 'http://127.0.0.1:4185'
 let browser
 const servers = []
 async function start(url, source) {
-  const server = spawn(process.execPath, ['--preserve-symlinks', 'scripts/vite.mjs', 'dev', '--host', '127.0.0.1', '--port', new URL(url).port, '--strictPort'], { stdio: 'ignore', env: { ...process.env, VITE_API_BASE_URL: url, VITE_CINEMA_DATA_SOURCE: source, CINEMA_VITE_CACHE_DIR: `node_modules/.tmp/vite-stage1-${new URL(url).port}` } })
+  const server = spawn(process.execPath, ['--preserve-symlinks', 'scripts/vite.mjs', 'dev', '--host', '127.0.0.1', '--port', new URL(url).port, '--strictPort'], { stdio: 'ignore', env: { ...process.env, VITE_CINEMA_AUTH_SOURCE: 'demo', VITE_API_BASE_URL: url, VITE_CINEMA_DATA_SOURCE: source, CINEMA_VITE_CACHE_DIR: `node_modules/.tmp/vite-stage1-${new URL(url).port}` } })
   servers.push(server)
   for (let i = 0; i < 100; i++) { try { if ((await fetch(url)).ok) return } catch { /* starting */ } if (server.exitCode !== null) throw new Error('UI test server exited'); await delay(100) }
   throw new Error('UI test server did not start')

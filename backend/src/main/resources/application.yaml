@@ -13,3 +13,15 @@ cinema:
     api-key: ${BREVO_API_KEY:}
     sender-email: ${BREVO_SENDER_EMAIL:}
     sender-name: ${BREVO_SENDER_NAME:Cinema}
+  auth:
+    private-key: ${CINEMA_AUTH_PRIVATE_KEY:}
+    public-key: ${CINEMA_AUTH_PUBLIC_KEY:}
+    issuer: ${CINEMA_AUTH_ISSUER:cinema}
+    audience: ${CINEMA_AUTH_AUDIENCE:cinema-web}
+    cookie-secure: ${CINEMA_AUTH_COOKIE_SECURE:true}
+    local-http: ${CINEMA_AUTH_LOCAL_HTTP:false}
+    cookie-same-site: ${CINEMA_AUTH_COOKIE_SAME_SITE:Strict}
+    email-limit: ${CINEMA_AUTH_EMAIL_LIMIT:10}
+    ip-limit: ${CINEMA_AUTH_IP_LIMIT:50}
+    window-seconds: ${CINEMA_AUTH_WINDOW_SECONDS:900}
+    limiter-capacity: ${CINEMA_AUTH_LIMITER_CAPACITY:20000}

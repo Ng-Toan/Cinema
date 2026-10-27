@@ -1,3 +1,4 @@
+import { realAuth, useAuth } from './realSession'
 import { useSyncExternalStore } from 'react'
 import { dataSource } from '../../shared/data/config'
 export type DemoSession = { kind: 'demo'; displayName: string }
@@ -13,4 +14,7 @@ export function setDemoSession(active: boolean) {
   try { if (session) sessionStorage.setItem(key, JSON.stringify(session)); else sessionStorage.removeItem(key) } catch { /* memory-only session is sufficient */ }
   listeners.forEach(listener => listener())
 }
-export function useDemoSession() { const snapshot = useSyncExternalStore(subscribe, () => session, () => null); return dataSource === 'mock' ? snapshot : null }
+export function useDemoSession() { const snapshot = useSyncExternalStore(subscribe, () => session, () => null); return !realAuth && dataSource === 'mock' ? snapshot : null }
+
+
+export function useCinemaSession() { const auth = useAuth(), demo = useDemoSession(); return realAuth ? (auth.user ? { kind: 'real' as const, displayName: auth.user.fullName } : null) : demo }
