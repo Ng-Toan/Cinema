@@ -7,9 +7,9 @@ const base = 'http://127.0.0.1:4200', movieId = '9007199254740993'
 let server, apiServer, browser
 async function capture(page, name) { if (process.env.CINEMA_QA_DIR) await page.screenshot({ path: process.env.CINEMA_QA_DIR + '/' + name + '.png', fullPage: true }) }
 before(async () => {
- server = spawn(process.execPath, ['--preserve-symlinks', 'scripts/vite.mjs', 'dev', '--host', '127.0.0.1', '--port', '4200', '--strictPort'], { stdio: 'ignore', env: { ...process.env, VITE_CINEMA_DATA_SOURCE: 'mock', CINEMA_VITE_CACHE_DIR: 'node_modules/.tmp/vite-stage2-4200' } })
+ server = spawn(process.execPath, ['--preserve-symlinks', 'scripts/vite.mjs', 'dev', '--host', '127.0.0.1', '--port', '4200', '--strictPort'], { stdio: 'ignore', env: { ...process.env, VITE_CINEMA_AUTH_SOURCE: 'demo', VITE_CINEMA_DATA_SOURCE: 'mock', CINEMA_VITE_CACHE_DIR: 'node_modules/.tmp/vite-stage2-4200' } })
  for (let i = 0; i < 100; i++) { try { if ((await fetch(base)).ok) break } catch { /* starting */ } if (server.exitCode !== null) throw new Error('test Vite exited'); await delay(100) }
- apiServer = spawn(process.execPath, ['--preserve-symlinks', 'scripts/vite.mjs', 'dev', '--host', '127.0.0.1', '--port', '4201', '--strictPort'], { stdio: 'ignore', env: { ...process.env, VITE_CINEMA_DATA_SOURCE: 'api', CINEMA_VITE_CACHE_DIR: 'node_modules/.tmp/vite-stage2-4201' } })
+ apiServer = spawn(process.execPath, ['--preserve-symlinks', 'scripts/vite.mjs', 'dev', '--host', '127.0.0.1', '--port', '4201', '--strictPort'], { stdio: 'ignore', env: { ...process.env, VITE_CINEMA_AUTH_SOURCE: 'demo', VITE_CINEMA_DATA_SOURCE: 'api', CINEMA_VITE_CACHE_DIR: 'node_modules/.tmp/vite-stage2-4201' } })
  for (let i = 0; i < 100; i++) { try { if ((await fetch('http://127.0.0.1:4201')).ok) break } catch { /* starting */ } if (apiServer.exitCode !== null) throw new Error('API test Vite exited'); await delay(100) }
  browser = await chromium.launch({ headless: true })
 })

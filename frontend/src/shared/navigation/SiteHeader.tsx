@@ -1,3 +1,4 @@
+import { realAuth, useAuth, logoutSession } from '../../features/auth/realSession'
 import { useEffect, useRef, useState } from 'react'
 import { Link, useLocation, useNavigate } from 'react-router-dom'
 import { Bell, LogOut, UserRound } from 'lucide-react'
@@ -10,11 +11,13 @@ import { customerService } from '../../features/customer/customerService'
 import './site-header.css'
 
 export function SiteHeader({ homepage = false }: { homepage?: boolean }) {
-  const session = useDemoSession(), customer = useCustomer(!!session), cache = useQueryClient()
+  const auth = useAuth(), demo = useDemoSession()
+  const session = realAuth ? (auth.user ? { displayName: auth.user.fullName } : null) : demo
+  const customer = useCustomer(!!session), cache = useQueryClient()
   const location = useLocation(), navigate = useNavigate()
   const [open, setOpen] = useState(false)
   const root = useRef<HTMLElement>(null), menu = useRef<HTMLButtonElement>(null)
-  const name = customer.data?.profile.name || session?.displayName || 'Khách demo'
+  const name = (realAuth ? auth.user?.fullName : customer.data?.profile.name) || session?.displayName || 'Khách demo'
   const unread = customer.data ? customer.data.orders.filter(order => !order.read).length + Number(!customer.data.welcomeRead) : 0
   useEffect(() => {
     if (homepage || !open) return
@@ -24,6 +27,7 @@ export function SiteHeader({ homepage = false }: { homepage?: boolean }) {
     return () => { document.removeEventListener('pointerdown', outside); document.removeEventListener('keydown', escape) }
   }, [homepage, open])
   function logout() {
+    if (realAuth) void logoutSession().catch(() => { /* AuthStatus displays retry */ })
     customerService.clear(); setDemoSession(false)
     cache.removeQueries({ queryKey: ['customer', dataSource] })
     setOpen(false); navigate('/')
@@ -32,11 +36,11 @@ export function SiteHeader({ homepage = false }: { homepage?: boolean }) {
     {homepage ? <a className="logo" href="#" aria-label="CINEMA.">C<span>◉</span>NEMA<span className="dot">.</span></a> : <Link className="logo" to="/" aria-label="CINEMA.">C<span>◉</span>NEMA<span className="dot">.</span></Link>}
     <nav aria-label="Điều hướng chính">{customerNavigation.map(item => <Link key={item.to} to={item.to}>{item.label}</Link>)}</nav>
     <div className="header-actions">
-      {dataSource === 'mock' && <span className="home-demo-label" title="Phim và tài khoản mô phỏng. Đăng ký dùng API thật.">Bản demo</span>}
+      {dataSource === 'mock' && <span className="home-demo-label" title={realAuth ? "Dữ liệu phim/đặt vé demo. Tài khoản dùng API thật." : "Phim và tài khoản mô phỏng. Đăng ký dùng API thật."}>Bản demo</span>}
       {session ? <>
         <Link className="header-icon" to="/notifications" aria-label={`Thông báo, ${unread} chưa đọc`}><Bell size={18} aria-hidden="true" />{unread > 0 && <span className="header-unread" aria-hidden="true">{unread > 99 ? '99+' : unread}</span>}</Link>
         <Link className="header-account" to="/account" aria-label={`Tài khoản của ${name}`} title={name}><span className="header-avatar" aria-hidden="true"><UserRound size={18} /></span><span className="header-name">{name}</span></Link>
-        <button className="header-icon header-logout" type="button" aria-label="Đăng xuất demo" title="Đăng xuất" onClick={logout}><LogOut size={18} aria-hidden="true" /></button>
+        <button className="header-icon header-logout" type="button" aria-label={realAuth ? "Đăng xuất" : "Đăng xuất demo"} title="Đăng xuất" onClick={logout}><LogOut size={18} aria-hidden="true" /></button>
       </> : homepage ? <button className="small" data-auth="true">Đăng nhập ↗</button> : <Link className="small" to={`/login?returnTo=${encodeURIComponent(location.pathname + location.search + location.hash)}`} state={{ backgroundLocation: location }}>Đăng nhập ↗</Link>}
       <button ref={menu} className="header-menu" type="button" aria-label="Mở menu điều hướng" aria-expanded={open} aria-controls="headerDropdown" onClick={homepage ? undefined : () => setOpen(value => !value)}><span>Menu</span><i aria-hidden="true" /></button>
     </div>

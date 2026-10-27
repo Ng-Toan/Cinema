@@ -10,6 +10,7 @@ import org.springframework.test.context.DynamicPropertySource;
 abstract class SqlServerIntegrationSupport {
     @DynamicPropertySource
     static void isolatedDatabase(DynamicPropertyRegistry registry) {
+        AuthTestKeys.configure(registry);
         String url = System.getenv("CINEMA_TEST_JDBC_URL");
         if (url == null || !url.matches("(?i)^jdbc:sqlserver://[^;\\r\\n]+;databaseName=QuanLiCinemaMappingTest;[^\\r\\n]*$")
                 || url.toLowerCase(java.util.Locale.ROOT).indexOf("databasename=") != url.toLowerCase(java.util.Locale.ROOT).lastIndexOf("databasename=")) {

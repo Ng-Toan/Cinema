@@ -1,3 +1,4 @@
+import { AuthGuard } from '../../features/auth/AuthGuard'
 import { lazy, Suspense, useEffect } from 'react'
 import { BrowserRouter, Link, Route, Routes, useLocation } from 'react-router-dom'
 import type { Location } from 'react-router-dom'
@@ -57,19 +58,19 @@ function RouterContent() {
   return <Suspense fallback={<main className="route-loading" role="status">Đang mở Cinema…</main>}>
       <Routes location={routeLocation}>
         <Route path="/" element={<HomePage />} />
-        <Route path="/admin/*" element={<AdminPage />} />
+        <Route path="/admin/*" element={<AuthGuard admin><AdminPage /></AuthGuard>} />
         <Route path="/login" element={<AuthPage />} />
         <Route path="/register" element={<AuthPage />} />
         <Route path="/forgot-password" element={<AuthPage />} />
         <Route path="/reset-password" element={<AuthPage />} />
         <Route path="/movies/:movieId" element={<MovieDetailPage />} />
         <Route path="/showtimes" element={<CinemaSchedulePage />} />
-        <Route path="/booking" element={<BookingPage />} />
-        <Route path="/payment/:orderId" element={<OrdersPage />} />
-        <Route path="/orders" element={<OrdersPage />} />
-        <Route path="/orders/:orderId" element={<OrdersPage />} />
-        <Route path="/account" element={<AccountPage />} />
-        <Route path="/notifications" element={<NotificationsPage />} />
+        <Route path="/booking" element={<AuthGuard><BookingPage /></AuthGuard>} />
+        <Route path="/payment/:orderId" element={<AuthGuard><OrdersPage /></AuthGuard>} />
+        <Route path="/orders" element={<AuthGuard><OrdersPage /></AuthGuard>} />
+        <Route path="/orders/:orderId" element={<AuthGuard><OrdersPage /></AuthGuard>} />
+        <Route path="/account" element={<AuthGuard><AccountPage /></AuthGuard>} />
+        <Route path="/notifications" element={<AuthGuard><NotificationsPage /></AuthGuard>} />
         <Route path="/news" element={<NewsPage />} />
         <Route path="/news/:articleId" element={<NewsPage />} />
         <Route path="/info/:slug" element={<InfoPage />} />

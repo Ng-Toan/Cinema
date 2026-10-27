@@ -1,35 +1,41 @@
 package com.ngtoan.cinema.infrastructure.security;
 
-import org.springframework.context.annotation.Bean;
-import org.springframework.context.annotation.Configuration;
+import org.springframework.context.annotation.*;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnWebApplication;
 import com.ngtoan.cinema.application.registration.RegistrationPolicy;
 import org.springframework.web.cors.*;
 import java.util.List;
 import org.springframework.security.config.annotation.web.builders.HttpSecurity;
 import org.springframework.security.web.SecurityFilterChain;
+import org.springframework.security.web.csrf.CookieCsrfTokenRepository;
+import org.springframework.security.web.csrf.CsrfTokenRequestAttributeHandler;
+import org.springframework.core.convert.converter.Converter;
+import org.springframework.security.oauth2.jwt.*;
+import org.springframework.security.authentication.AbstractAuthenticationToken;
 
-/** Registration uses explicit one-time proof; other application APIs remain protected. */
 @Configuration
 @ConditionalOnWebApplication(type = ConditionalOnWebApplication.Type.SERVLET)
 public class SecurityConfiguration {
-    @Bean
-    SecurityFilterChain applicationSecurity(HttpSecurity http,RegistrationPolicy policy) throws Exception {
-        var cors=new CorsConfiguration();
-        cors.setAllowedOrigins(List.of(policy.getFrontendOrigin()));
-        cors.setAllowedMethods(List.of("POST","OPTIONS"));
-        cors.setAllowedHeaders(List.of("Content-Type"));
-        cors.setExposedHeaders(List.of("Retry-After"));
-        var source=new UrlBasedCorsConfigurationSource();source.registerCorsConfiguration("/api/auth/**",cors);
+    @Bean SecurityFilterChain applicationSecurity(HttpSecurity http,RegistrationPolicy policy,JwtDecoder decoder,Converter<Jwt,AbstractAuthenticationToken> authConverter,
+            @org.springframework.beans.factory.annotation.Value("${cinema.auth.cookie-secure:true}") boolean secure,
+            @org.springframework.beans.factory.annotation.Value("${cinema.auth.cookie-same-site:Strict}") String sameSite) throws Exception {
+        var origin=java.net.URI.create(policy.getFrontendOrigin());
+        if(origin.getHost()==null||!List.of("http","https").contains(origin.getScheme())||origin.getUserInfo()!=null||origin.getQuery()!=null||origin.getFragment()!=null||!(origin.getPath().isEmpty()))throw new IllegalArgumentException("Configure a specific frontend origin without a path");
+        var cors=new CorsConfiguration();cors.setAllowedOrigins(List.of(policy.getFrontendOrigin()));
+        cors.setAllowCredentials(true);cors.setAllowedMethods(List.of("GET","POST","PUT","PATCH","DELETE","OPTIONS"));
+        cors.setAllowedHeaders(List.of("Content-Type","Authorization","X-XSRF-TOKEN"));cors.setExposedHeaders(List.of("Retry-After"));
+        var source=new UrlBasedCorsConfigurationSource();source.registerCorsConfiguration("/api/**",cors);
+        var csrf=new CookieCsrfTokenRepository();
+        csrf.setCookieCustomizer(c->c.httpOnly(true).secure(secure).sameSite(sameSite).path("/api/auth"));
         return http.authorizeHttpRequests(auth -> auth
-                .requestMatchers("/actuator/health").permitAll()
-                .requestMatchers(org.springframework.http.HttpMethod.POST,"/api/auth/registration/otp","/api/auth/registration/otp/verify","/api/auth/register").permitAll()
-                .anyRequest().authenticated())
-                .cors(c -> c.configurationSource(source))
-                // These endpoints accept no cookie/session authority; all other CSRF protection remains.
-                .csrf(c -> c.ignoringRequestMatchers("/api/auth/registration/otp","/api/auth/registration/otp/verify","/api/auth/register"))
-                .sessionManagement(s -> s.sessionCreationPolicy(org.springframework.security.config.http.SessionCreationPolicy.STATELESS))
-                .exceptionHandling(e -> e.authenticationEntryPoint((req,res,ex)->res.sendError(401)))
-                .build();
+                .requestMatchers("/actuator/health","/api/auth/csrf").permitAll()
+                .requestMatchers(org.springframework.http.HttpMethod.POST,"/api/auth/login","/api/auth/refresh","/api/auth/logout","/api/auth/registration/otp","/api/auth/registration/otp/verify","/api/auth/register").permitAll()
+                .requestMatchers("/api/admin/**").hasRole("ADMIN").anyRequest().authenticated())
+                .oauth2ResourceServer(o->o.jwt(j->j.decoder(decoder).jwtAuthenticationConverter(authConverter)))
+                .cors(c->c.configurationSource(source))
+                .csrf(c->c.csrfTokenRepository(csrf).csrfTokenRequestHandler(new CsrfTokenRequestAttributeHandler())
+                    .ignoringRequestMatchers("/api/auth/registration/otp","/api/auth/registration/otp/verify","/api/auth/register"))
+                .sessionManagement(s->s.sessionCreationPolicy(org.springframework.security.config.http.SessionCreationPolicy.STATELESS))
+                .exceptionHandling(e->e.authenticationEntryPoint((req,res,ex)->res.setStatus(401)).accessDeniedHandler((req,res,ex)->res.setStatus(403))).build();
     }
 }

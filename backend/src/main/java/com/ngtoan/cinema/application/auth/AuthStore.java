@@ -1,0 +1,15 @@
+package com.ngtoan.cinema.application.auth;
+
+import com.ngtoan.cinema.domain.entity.*;
+import java.util.UUID;
+
+public interface AuthStore {
+    Account email(String email);
+    Account account(long id, boolean lock);
+    AuthSession token(byte[] hash);
+    void lockFamily(UUID family);
+    AuthSession active(UUID family, long account);
+    void insert(AuthSession session);
+    void flush();
+    void revoke(UUID family, java.time.LocalDateTime now);
+}

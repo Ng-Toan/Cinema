@@ -1,6 +1,6 @@
 import { useEffect, useRef } from 'react'
 import { useLocation, useNavigate, useSearchParams } from 'react-router-dom'
-import { useDemoSession } from '../auth/demoSession'
+import { useCinemaSession as useDemoSession } from '../auth/demoSession'
 import { QuickBooking } from '../movies/QuickBooking'
 import { HomepageMarkup } from './HomepageMarkup'
 import { mountHomepage } from './effects'
