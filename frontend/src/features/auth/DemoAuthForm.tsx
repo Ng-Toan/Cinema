@@ -1,13 +1,16 @@
-import { realAuth, loginSession } from './realSession'
+import { realAuth, loginSession, googleCapability, startGoogle, useAuth } from './realSession'
 import { useEffect, useRef, useState } from 'react'
 import { Link, useLocation, useNavigate } from 'react-router-dom'
 import { authService, getDemoRecovery } from './authService'
 import { dataSource } from '../../shared/data/config'
 import { setDemoSession } from './demoSession'
+import { rememberedEmail, rememberEmail } from './rememberedEmail'
 
 export function DemoAuthForm({ mode, returnTo, suffix }: { mode: string; returnTo: string; suffix: string }) {
-  const location = useLocation(), navigate = useNavigate()
-  const [email, setEmail] = useState(''), [password, setPassword] = useState(''), [confirm, setConfirm] = useState(''), [code, setCode] = useState('')
+  const location = useLocation(), navigate = useNavigate(), auth = useAuth()
+  const [googleEnabled, setGoogleEnabled] = useState(false)
+  useEffect(() => { let active = true; void googleCapability().then(enabled => { if (active) setGoogleEnabled(enabled) }); return () => { active = false } }, [])
+  const [email, setEmail] = useState(() => mode === 'login' ? rememberedEmail(realAuth ? 'api' : 'demo') : ''), [password, setPassword] = useState(''), [confirm, setConfirm] = useState(''), [code, setCode] = useState('')
   const [step, setStep] = useState(new URLSearchParams(location.search).get('step') === 'otp' ? 'otp' : 'email')
   const [busy, setBusy] = useState(false), [message, setMessage] = useState(''), [complete, setComplete] = useState(false), [visible, setVisible] = useState(false)
   const [now, setNow] = useState(Date.now)
@@ -33,7 +36,7 @@ export function DemoAuthForm({ mode, returnTo, suffix }: { mode: string; returnT
     {complete ? <><p role="status">Mô phỏng đặt lại mật khẩu đã hoàn tất. Không có mật khẩu nào được lưu hoặc thay đổi.</p><Link replace state={location.state} to={'/login' + suffix}>Trở lại đăng nhập</Link></> : realAuth && !login ? <p role="status">Khôi phục mật khẩu chưa được hỗ trợ bởi API.</p> : reset && !recoveryValid ? <><p role="status">Bạn cần xác minh mã demo trước khi đặt lại mật khẩu. Liên kết đã hết hạn hoặc chưa có bước xác minh.</p><Link replace state={location.state} to={'/forgot-password' + suffix}>Yêu cầu mã mới</Link></> : <form onSubmit={event => {
       event.preventDefault()
       void run(async () => {
-        if (login) { const user = realAuth ? await loginSession(email, password) : (await authService.login({ email, password }), null); if (mounted.current) { if (!realAuth) setDemoSession(true); setPassword(''); navigate(/^\/admin([/?#]|$)/.test(returnTo) && user?.role !== 'ADMIN' ? '/' : returnTo, { replace: true }) } }
+        if (login) { const user = realAuth ? await loginSession(email, password) : (await authService.login({ email, password }), null); if (mounted.current) { if (!realAuth) { rememberEmail(email, 'demo'); setDemoSession(true) } setPassword(''); navigate(/^\/admin([/?#]|$)/.test(returnTo) && user?.role !== 'ADMIN' ? '/' : returnTo, { replace: true }) } }
         else if (realAuth) { throw new Error('Khôi phục mật khẩu chưa được hỗ trợ bởi API.') }
         else if (reset) { await authService.resetPassword(password, confirm); if (mounted.current) { setPassword(''); setConfirm(''); setComplete(true) } }
         else if (step === 'otp') { await authService.verifyReset(code); if (mounted.current) { setCode(''); toReset() } }
@@ -51,7 +54,7 @@ export function DemoAuthForm({ mode, returnTo, suffix }: { mode: string; returnT
         {!login && !reset && step === 'otp' && <><button type="button" disabled={resendSeconds > 0} onClick={() => void run(async () => { await authService.requestReset(email || 'demo@example.test'); if (mounted.current) { setCode(''); setMessage('Đã tạo mã demo mới. Không gửi email thật.') } })}>{resendSeconds ? `Gửi lại sau ${resendSeconds}s` : 'Gửi lại mã demo'}</button><button type="button" onClick={() => { setStep('email'); setCode(''); setMessage('') }}>Sửa email</button></>}
       </fieldset>
     </form>}
-    {login && <><Link to={'/forgot-password' + suffix} replace state={location.state}>Quên mật khẩu?</Link><div className="google-option"><button type="button" disabled>Tiếp tục với Google</button><p className="hint">Google chưa được cấu hình. Bản demo không xác thực tài khoản Google.</p></div></>}
+    {login && <><Link to={'/forgot-password' + suffix} replace state={location.state}>Quên mật khẩu?</Link><div className="google-option"><button type="button" disabled={!googleEnabled || busy || auth.status !== 'anonymous'} onClick={() => void run(() => startGoogle(returnTo))}>Tiếp tục với Google</button><p className="hint">{googleEnabled ? 'Đăng nhập Google được xác minh bởi hệ thống Cinema. Nếu đang đăng nhập, hãy đăng xuất trước.' : 'Google chưa được bật hoặc chưa khả dụng. Bản demo không xác thực Google.'}</p></div></>}
     <Link to={returnTo}>Quay lại nội dung đang xem</Link>
   </div>
 }

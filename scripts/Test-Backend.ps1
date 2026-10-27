@@ -1,4 +1,29 @@
 param([string]$ReportDirectory = (Join-Path $env:TEMP 'Cinema-test-results'))
+$ErrorActionPreference = 'Stop'
+# Path/link APIs below require modern .NET. Delegate before loading configuration.
+if ($PSVersionTable.PSVersion -lt [version]'7.2') {
+    $command = Get-Command pwsh.exe -CommandType Application -ErrorAction SilentlyContinue
+    $candidates = @(
+        $(if ($command) { $command.Source })
+        (Join-Path $env:ProgramFiles 'PowerShell\7\pwsh.exe')
+        (Join-Path $env:USERPROFILE '.cache\codex-runtimes\codex-primary-runtime\dependencies\native\powershell\pwsh.exe')
+    )
+    $runtime = $null
+    foreach ($candidate in ($candidates | Select-Object -Unique)) {
+        if (-not $candidate -or -not (Test-Path -LiteralPath $candidate -PathType Leaf)) { continue }
+        try {
+            $version = & $candidate -NoProfile -Command '$PSVersionTable.PSVersion.ToString()' 2>$null
+            if ($LASTEXITCODE -eq 0 -and [version]($version | Select-Object -Last 1) -ge [version]'7.2') {
+                $runtime = $candidate
+                break
+            }
+        } catch { continue }
+    }
+    if (-not $runtime) { throw 'PowerShell 7.2+ is required. Install it, then run this script using pwsh -NoProfile -File.' }
+    & $runtime -NoProfile -File $PSCommandPath -ReportDirectory $ReportDirectory
+    if ($LASTEXITCODE -ne 0) { throw 'Backend verification failed. See the test output above.' }
+    return
+}
 . "$PSScriptRoot/LocalEnvironment.ps1"
 
 # Resolve existing ancestors too: an outside-repo junction may point into the repo.

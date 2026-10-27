@@ -5,6 +5,9 @@ import java.util.UUID;
 
 public interface AuthStore {
     Account email(String email);
+    Account google(String subject);
+    void lockGoogle(String subject,String email);
+    Account createAccount(Account account);
     Account account(long id, boolean lock);
     AuthSession token(byte[] hash);
     void lockFamily(UUID family);

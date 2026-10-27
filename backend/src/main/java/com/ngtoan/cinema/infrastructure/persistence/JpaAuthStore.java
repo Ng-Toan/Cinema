@@ -10,6 +10,18 @@ import java.util.UUID;
 @Repository
 public class JpaAuthStore implements AuthStore {
     @PersistenceContext private EntityManager em;
+    public Account google(String subject) {
+        return em.createQuery("select a from Account a where a.googleSubject=:s",Account.class).setParameter("s",subject).getResultStream().filter(a->subject.equals(a.getGoogleSubject())).findFirst().orElse(null);
+    }
+    public void lockGoogle(String subject,String email) {
+        em.createNativeQuery("SELECT TOP (1) AccountID FROM dbo.Account").getResultList();
+        for(String key:java.util.List.of("subject:"+subject,"email:"+email)) {
+            String resource="cinema-google-"+java.util.HexFormat.of().formatHex(com.ngtoan.cinema.application.auth.AuthService.hash(key));
+            em.createNativeQuery("DECLARE @r int; EXEC @r=sys.sp_getapplock @Resource=:r,@LockMode='Exclusive',@LockOwner='Transaction',@LockTimeout=5000; IF @r<0 THROW 51000,'Identity busy',1;").setParameter("r",resource).executeUpdate();
+        }
+        em.clear();
+    }
+    public Account createAccount(Account account){em.persist(account);em.flush();return account;}
     public Account email(String email) {
         return em.createQuery("select a from Account a where a.normalizedEmail=:e",Account.class).setParameter("e",email).getResultStream().findFirst().orElse(null);
     }

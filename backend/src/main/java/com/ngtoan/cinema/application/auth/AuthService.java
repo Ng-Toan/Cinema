@@ -47,7 +47,40 @@ public class AuthService {
             return create(a,UUID.randomUUID(),null,clock.instant().plus(Duration.ofDays(7)).truncatedTo(java.time.temporal.ChronoUnit.MILLIS));
         });
     }
-    private Session create(Account a,UUID family,Long parent,Instant expires) {
+    public UUID sessionFamily(String raw) {
+        if(raw==null||raw.length()!=43)return null;
+        return tx.execute(s->{var token=store.token(hash(raw));if(token==null||(token.getStatus()!=AuthSessionStatus.ACTIVE&&token.getStatus()!=AuthSessionStatus.USED)||store.active(token.getTokenFamilyId(),token.getAccountId())==null||!token.getExpiresAt().isAfter(now())||!eligible(store.account(token.getAccountId(),false)))return null;return token.getTokenFamilyId();});
+    }
+    public void requireAnonymous(String raw){if(sessionFamily(raw)!=null)throw new GoogleFailure("already_signed_in");}
+    public void revokeFamily(UUID family){tx.executeWithoutResult(s->{store.lockFamily(family);store.revoke(family,now());});}
+    public static boolean validGoogleName(String name){return name!=null&&!name.isBlank()&&name.length()<=100&&name.codePoints().noneMatch(c->Character.isISOControl(c)||Character.getType(c)==Character.FORMAT);}
+    public Session googleLogin(GoogleIdentity identity) {
+        if(identity==null||!identity.emailVerified()||identity.subject()==null||!identity.subject().matches("[A-Za-z0-9_-]{1,255}"))throw new GoogleFailure("invalid_identity");
+        String normalized;
+        try{normalized=validation.email(identity.email());}catch(com.ngtoan.cinema.application.registration.RegistrationException e){throw new GoogleFailure("invalid_identity");}
+        try {
+            return tx.execute(s->{
+                store.lockGoogle(identity.subject(),normalized);
+                Account a=store.google(identity.subject());
+                if(a==null){
+                    if(store.email(normalized)!=null)throw new GoogleFailure("existing_account");
+                    String name=identity.fullName()==null?"":java.text.Normalizer.normalize(identity.fullName(),java.text.Normalizer.Form.NFC).strip();
+                    if(!validGoogleName(name))throw new GoogleFailure("profile_required");
+                    a=store.createAccount(Account.builder().fullName(name).email(identity.email().strip()).normalizedEmail(normalized).role(AccountRole.CUSTOMER).status(AccountStatus.ACTIVE).emailVerified(true).googleSubject(identity.subject()).build());
+                }else{a=store.account(a.getAccountId(),true);}
+                if(!eligible(a))throw new GoogleFailure("account_unavailable");
+                return create(a,UUID.randomUUID(),null,clock.instant().plus(Duration.ofDays(7)).truncatedTo(java.time.temporal.ChronoUnit.MILLIS));
+            });
+        } catch(org.springframework.dao.DataIntegrityViolationException e) {
+            boolean duplicate=false;
+            for(Throwable cause=e;cause!=null;cause=cause.getCause())if(cause instanceof java.sql.SQLException sql && (sql.getErrorCode()==2601||sql.getErrorCode()==2627) && (sql.getMessage().contains("UQ_Account_1")||sql.getMessage().contains("IX_Account_14")))duplicate=true;
+            if(!duplicate)throw e;
+            // The failed transaction has rolled back, including a possible Account insert.
+            Account linked=tx.execute(s->store.google(identity.subject()));
+            if(linked==null)throw new GoogleFailure("existing_account");
+            return tx.execute(s->{var a=store.account(linked.getAccountId(),true);if(!eligible(a))throw new GoogleFailure("account_unavailable");return create(a,UUID.randomUUID(),null,clock.instant().plus(Duration.ofDays(7)).truncatedTo(java.time.temporal.ChronoUnit.MILLIS));});
+        }
+    }    private Session create(Account a,UUID family,Long parent,Instant expires) {
         String raw=randomToken();
         store.insert(AuthSession.builder().accountId(a.getAccountId()).tokenFamilyId(family).parentAuthSessionId(parent)
             .refreshTokenHash(hash(raw)).status(AuthSessionStatus.ACTIVE).expiresAt(LocalDateTime.ofInstant(expires,ZoneOffset.UTC)).build());

@@ -14,5 +14,5 @@ final class AuthTestKeys {
         }catch(Exception e){throw new ExceptionInInitializerError(e);}
     }
     private static String pem(String type,byte[] bytes){return "-----BEGIN "+type+"-----\n"+Base64.getMimeEncoder(64,new byte[]{10}).encodeToString(bytes)+"\n-----END "+type+"-----\n";}
-    static void configure(DynamicPropertyRegistry registry){registry.add("cinema.auth.cookie-secure",()->"true");registry.add("cinema.auth.local-http",()->"false");registry.add("cinema.auth.cookie-same-site",()->"Strict");registry.add("cinema.auth.issuer",()->"cinema");registry.add("cinema.auth.audience",()->"cinema-web");registry.add("cinema.auth.private-key",()->PRIVATE.toString());registry.add("cinema.auth.public-key",()->PUBLIC.toString());}
+    static void configure(DynamicPropertyRegistry registry){registry.add("cinema.google.enabled",()->"false");registry.add("cinema.auth.cookie-secure",()->"true");registry.add("cinema.auth.local-http",()->"false");registry.add("cinema.auth.cookie-same-site",()->"Strict");registry.add("cinema.auth.issuer",()->"cinema");registry.add("cinema.auth.audience",()->"cinema-web");registry.add("cinema.auth.private-key",()->PRIVATE.toString());registry.add("cinema.auth.public-key",()->PUBLIC.toString());}
 }

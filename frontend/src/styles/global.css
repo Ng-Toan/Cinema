@@ -3,11 +3,13 @@
 :scope {
   font-family: system-ui, sans-serif;
   color: #202437;
-  background: #f7f7fb;
   font-synthesis: none;
   text-rendering: optimizeLegibility;
   -webkit-font-smoothing: antialiased;
 }
+
+/* Let the browser paint its default canvas while the app has no content yet. */
+:scope:has(#root > *) { background: #f7f7fb; }
 
 body { margin: 0; min-width: 320px; }
 main { max-width: 48rem; margin: 12vh auto; padding: 2rem; }

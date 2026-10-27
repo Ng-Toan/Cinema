@@ -55,7 +55,7 @@ function RouterContent() {
     const frame = requestAnimationFrame(() => document.getElementById(routeLocation.hash.slice(1))?.scrollIntoView())
     return () => cancelAnimationFrame(frame)
   }, [routeLocation.hash])
-  return <Suspense fallback={<main className="route-loading" role="status">Đang mở Cinema…</main>}>
+  return <Suspense fallback={null}>
       <Routes location={routeLocation}>
         <Route path="/" element={<HomePage />} />
         <Route path="/admin/*" element={<AuthGuard admin><AdminPage /></AuthGuard>} />
