@@ -46,7 +46,11 @@ test('gallery → movie → date/showtime → demo login returns exact string ID
     assert.equal(calls(), 0)
     const saved = await page.evaluate(() => ({ local: { ...localStorage }, session: { ...sessionStorage } }))
     assert.ok(!JSON.stringify(saved).includes('DemoOnly2026'))
-    assert.ok(!JSON.stringify(saved).includes('viewer@example.test'))
+    assert.equal(saved.local['cinema.auth.last-email.demo.v1'], 'viewer@example.test')
+    assert.equal(saved.local['cinema.auth.last-email.api.v1'], undefined, 'demo must not overwrite the real login email')
+    const otherLocal = { ...saved.local }
+    delete otherLocal['cinema.auth.last-email.demo.v1']
+    assert.ok(!JSON.stringify({ local: otherLocal, session: saved.session }).includes('viewer@example.test'), 'email belongs only in the dedicated remembered-email key')
     assert.deepEqual(JSON.parse(saved.session['cinema.demo.session.v1']), { kind: 'demo', displayName: 'Khách demo' })
     await page.reload(); await page.locator('.stage-notice').waitFor()
     await page.getByRole('navigation', { name: 'Điều hướng chính', exact: true }).getByRole('link', { name: 'Phim', exact: true }).click(); await page.locator('#posterTrack .poster').first().waitFor()
