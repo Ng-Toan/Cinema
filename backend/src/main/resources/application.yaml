@@ -25,3 +25,8 @@ cinema:
     ip-limit: ${CINEMA_AUTH_IP_LIMIT:50}
     window-seconds: ${CINEMA_AUTH_WINDOW_SECONDS:900}
     limiter-capacity: ${CINEMA_AUTH_LIMITER_CAPACITY:20000}
+  google:
+    enabled: ${CINEMA_GOOGLE_ENABLED:false}
+    client-id: ${CINEMA_GOOGLE_CLIENT_ID:}
+    client-secret: ${CINEMA_GOOGLE_CLIENT_SECRET:}
+    backend-origin: ${CINEMA_GOOGLE_BACKEND_ORIGIN:http://localhost:8080}

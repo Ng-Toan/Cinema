@@ -76,8 +76,8 @@ export function RegisterPage() {
       if (version !== generation.current) return
       const detail = showError(error)
       setChallenge(null)
-      // No automatic email retry, including ambiguous delivery. Preserve the form.
-      setRetryAt(Date.now() + offset + Math.max(detail.retryAfter, 60) * 1000)
+      // Manual retry stays available on validation/network errors; honor a server Retry-After.
+      setRetryAt(detail.retryAfter > 0 ? Date.now() + offset + detail.retryAfter * 1000 : 0)
     } finally { end() }
   }
   async function continueDetails(data: RegistrationForm) {

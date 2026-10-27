@@ -151,7 +151,7 @@ test('retryable registration error reuses proof without verifying consumed OTP a
     assert.deepEqual(calls, { send: 1, verify: 1, register: 2 })
   } finally { await page.close() }
 })
-test('failed or ambiguous send keeps the information form and never retries automatically', async () => {
+test('failed or ambiguous send preserves form, never retries automatically and allows immediate manual retry', async () => {
   for (const network of [false, true]) {
     const { page, calls } = await fixture({ send: route => network ? route.abort('failed') : route.fulfill({ status: 503, json: { message: 'Chưa gửi được email.' } }) })
     try {
@@ -161,6 +161,9 @@ test('failed or ambiguous send keeps the information form and never retries auto
       assert.equal(await page.getByLabel('Mật khẩu', { exact: true }).inputValue(), 'Mật khẩu mới 2026')
       assert.equal(calls.send, 1)
       assert.equal(await page.getByRole('heading', { name: 'Tạo tài khoản' }).count(), 1)
+      await page.getByRole('button', { name: 'Tiếp tục' }).click()
+      await page.getByRole('alert').filter({ hasText: network ? 'Không kết nối' : 'Chưa gửi' }).waitFor()
+      assert.equal(calls.send, 2)
     } finally { await page.close() }
   }
 })

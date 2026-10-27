@@ -28,8 +28,8 @@ public class SecurityConfiguration {
         var csrf=new CookieCsrfTokenRepository();
         csrf.setCookieCustomizer(c->c.httpOnly(true).secure(secure).sameSite(sameSite).path("/api/auth"));
         return http.authorizeHttpRequests(auth -> auth
-                .requestMatchers("/actuator/health","/api/auth/csrf").permitAll()
-                .requestMatchers(org.springframework.http.HttpMethod.POST,"/api/auth/login","/api/auth/refresh","/api/auth/logout","/api/auth/registration/otp","/api/auth/registration/otp/verify","/api/auth/register").permitAll()
+                .requestMatchers("/actuator/health","/api/auth/csrf","/api/auth/google/capability").permitAll()
+                .requestMatchers(org.springframework.http.HttpMethod.POST,"/api/auth/login","/api/auth/refresh","/api/auth/logout","/api/auth/google/start","/api/auth/google/complete","/api/auth/google/cancel","/api/auth/google/finish","/api/auth/registration/otp","/api/auth/registration/otp/verify","/api/auth/register").permitAll()
                 .requestMatchers("/api/admin/**").hasRole("ADMIN").anyRequest().authenticated())
                 .oauth2ResourceServer(o->o.jwt(j->j.decoder(decoder).jwtAuthenticationConverter(authConverter)))
                 .cors(c->c.configurationSource(source))

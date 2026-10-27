@@ -30,6 +30,26 @@ async function setup(role = 'CUSTOMER') {
   return { context, page, calls, expire() { token++ }, setOutage(value) { outage = value } }
 }
 async function login(page) { await page.evaluate(async path => (await import(path)).loginSession('an@example.test', 'Password12345'), path) }
+test('successful login remembers only the server email after logout and reload; failed login cannot replace it', async () => {
+  const { context, page } = await setup()
+  try {
+    await login(page)
+    await page.evaluate(async path => (await import(path)).logoutSession(), path)
+    await page.reload()
+    await page.locator('#auth-email').waitFor()
+    assert.equal(await page.locator('#auth-email').inputValue(), 'an@example.test')
+    assert.equal(await page.locator('#auth-password').inputValue(), '')
+    await page.locator('#auth-email').fill('wrong@example.test')
+    await page.locator('#auth-password').fill('wrongpass')
+    await page.getByRole('button', { name: 'Đăng nhập', exact: true }).click()
+    await page.getByRole('alert').filter({ hasText: 'Không thể xác thực' }).waitFor()
+    await page.reload()
+    await page.locator('#auth-email').waitFor()
+    assert.equal(await page.locator('#auth-email').inputValue(), 'an@example.test')
+    assert.equal(await page.locator('#auth-password').inputValue(), '')
+    assert.equal(await page.evaluate(() => localStorage.getItem('cinema.auth.last-email.api.v1')), 'an@example.test')
+  } finally { await context.close() }
+})
 test('real form errors, reload, memory-only credentials and cross-tab logout', async () => {
   const { context, page, calls } = await setup()
   try {
@@ -112,9 +132,34 @@ test('two tabs serialize refresh and customer returnTo cannot open admin or exte
     assert.ok(calls.refresh - before <= 2)
     await page.goto(base + '/login?returnTo=%2Fadmin')
     await page.locator('#auth-email').fill('an@example.test'); await page.locator('#auth-password').fill('Password12345'); await page.getByRole('button', { name: 'Đăng nhập', exact: true }).click()
-    await page.getByRole('link', { name: 'Tài khoản của Nguyễn An' }).waitFor(); assert.equal(new URL(page.url()).pathname, '/')
+    await page.waitForURL(base + '/'); await page.getByRole('link', { name: 'Tài khoản của Nguyễn An' }).waitFor(); assert.equal(new URL(page.url()).pathname, '/')
     await page.goto(base + '/login?returnTo=https%3A%2F%2Fexample.com')
     await page.locator('#auth-email').fill('an@example.test'); await page.locator('#auth-password').fill('Password12345'); await page.getByRole('button', { name: 'Đăng nhập', exact: true }).click()
-    await page.getByRole('link', { name: 'Tài khoản của Nguyễn An' }).waitFor(); assert.equal(new URL(page.url()).origin, base)
+    await page.waitForURL(base + '/'); await page.getByRole('link', { name: 'Tài khoản của Nguyễn An' }).waitFor(); assert.equal(new URL(page.url()).origin, base)
+  } finally { await context.close() }
+})
+
+test('reload restores private routes without a custom waiting page or private content flash', async () => {
+  const { context, page } = await setup()
+  try {
+    await login(page)
+    let release
+    const waiting = new Promise(resolve => { release = resolve })
+    await page.route('**/api/auth/refresh', async route => { await waiting; await route.fallback() })
+    await page.goto(base + '/account')
+    await delay(300)
+    const text = await page.locator('body').innerText()
+    assert.equal(text.includes('Đang khôi phục phiên'), false)
+    assert.equal(text.includes('Đang mở Cinema'), false)
+    assert.equal(text.includes('Nguyễn An'), false)
+    const background = await page.evaluate(() => ({
+      html: getComputedStyle(document.documentElement).backgroundColor,
+      body: getComputedStyle(document.body).backgroundColor,
+    }))
+    assert.equal(background.html, 'rgba(0, 0, 0, 0)')
+    assert.equal(background.body, 'rgba(0, 0, 0, 0)')
+    release()
+    await page.getByRole('heading', { name: 'Nguyễn An', exact: true }).waitFor()
+    assert.equal(await page.evaluate(() => getComputedStyle(document.documentElement).backgroundColor), 'rgb(241, 239, 231)')
   } finally { await context.close() }
 })
