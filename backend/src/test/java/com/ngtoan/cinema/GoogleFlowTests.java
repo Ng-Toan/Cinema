@@ -14,7 +14,7 @@ class GoogleFlowTests {
         assertThatThrownBy(()->flows.begin(null,null,"/")).isInstanceOf(GoogleFailure.class);
         flows.authorize(f);flows.validating(f);flows.cancel(id);
         assertThatThrownBy(()->flows.verified(f,new GoogleIdentity("test","a@example.test",true,"An"))).isInstanceOf(GoogleFailure.class);
-        assertThatThrownBy(()->flows.complete(id,null)).isInstanceOf(GoogleFailure.class);verify(auth,never()).googleLogin(any());
+        assertThatThrownBy(()->flows.complete(id,null)).isInstanceOf(GoogleFailure.class);verify(auth,never()).googleLogin(any(),any());
         time.set(Instant.EPOCH.plusSeconds(300));assertThat(flows.find(id)).isNull();flows.begin(null,null,"/");
     }
     @Test void internalRedirectRejectsEncodedAndRecursiveDestinations(){for(String value:java.util.List.of("//example.test","/\\example.test","/%2fexample.test","/auth/google/callback","/login","/x\n"))assertThat(GoogleFlows.safeReturnTo(value)).isEqualTo("/");assertThat(GoogleFlows.safeReturnTo("/orders?tab=all")).isEqualTo("/orders?tab=all");}

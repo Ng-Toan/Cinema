@@ -45,7 +45,9 @@ test('Google capability disabled never simulates login; enabled starts CSRF prot
     await page.getByRole('button', { name: 'Tiếp tục với Google' }).click(); await page.getByRole('link', { name: 'Tài khoản của Google User' }).waitFor()
     assert.equal(new URL(page.url()).pathname, '/orders'); assert.equal(calls.complete, 1); assert.equal(calls.sessions, 1)
     assert.equal(await page.evaluate(() => [...Object.values(localStorage), ...Object.values(sessionStorage)].some(value => value.includes('test-cinema-access'))), false)
+    const refreshBeforeReturn = calls.refresh
     await page.goto(base + '/login?google=complete'); await page.getByRole('link', { name: 'Tài khoản của Google User' }).waitFor(); assert.equal(calls.sessions, 1)
+    assert.equal(calls.refresh - refreshBeforeReturn, 1, 'the Google return owns restoration even after its query is removed')
   } finally { await context.close() }
 })
 test('Google email is prefilled after logout when reopening login, without a password', async () => {
@@ -133,8 +135,81 @@ test('Google Admin login always opens admin even with customer returnTo', async 
   const { context, page, calls } = await setup({ role: 'ADMIN', returnTo: '/booking?showtimeId=123' })
   try {
     await page.getByRole('button', { name: 'Tiếp tục với Google' }).click()
+    await page.getByRole('progressbar', { name: 'Tiến trình vào trang quản trị' }).waitFor()
+    assert.equal(await page.locator('.site-layout,.homepage-main').count(), 0)
     await page.waitForURL(base + '/admin'); await page.locator('.cinema-admin').waitFor()
     assert.equal(await page.locator('.site-layout,.cinema-site-header,.cinema-site-footer').count(), 0)
     assert.equal(calls.sessions, 1); assert.equal(calls.complete, 1)
+  } finally { await context.close() }
+})
+
+test('Google handoff never exposes customer layout before the Admin loading screen', { timeout: 45000 }, async () => {
+  const { context, page } = await setup({ role: 'ADMIN', returnTo: '/' })
+  let release, entered, clicking
+  const completion = new Promise(resolve => { release = resolve }), requested = new Promise(resolve => { entered = resolve })
+  try {
+    await page.goto(base + '/')
+    await page.getByRole('button', { name: /^Đăng nhập/ }).first().click()
+    await page.getByRole('button', { name: 'Tiếp tục với Google' }).waitFor()
+    await page.evaluate(() => window.addEventListener('pagehide', () => {
+      sessionStorage.setItem('test.google.outgoing-neutral', String(!document.querySelector('.site-layout,.homepage-main,.auth-dialog')))
+    }, { once: true }))
+    await context.addInitScript(() => {
+      if (new URLSearchParams(location.search).get('google') !== 'complete') return
+      window.__googleCustomerFlash = false
+      new MutationObserver(() => {
+        if (document.querySelector('.site-layout,.homepage-main,.auth-art,.auth-dialog')) window.__googleCustomerFlash = true
+      }).observe(document, { childList: true, subtree: true })
+    })
+    await context.route('**/api/auth/google/complete', async route => { entered(); await completion; await route.fallback() })
+    await context.route('**/api/auth/refresh', async route => { await delay(600); await route.fallback() })
+    clicking = page.getByRole('button', { name: 'Tiếp tục với Google' }).click({ noWaitAfter: true }); void clicking.catch(() => {})
+    await Promise.race([requested, delay(10000).then(() => { throw new Error('Google completion not requested') })])
+    await page.getByText('Đang hoàn tất đăng nhập', { exact: true }).waitFor()
+    assert.equal(await page.evaluate(() => sessionStorage.getItem('test.google.outgoing-neutral')), 'true')
+    assert.equal(await page.locator('.site-layout,.homepage-main,.auth-art').count(), 0)
+    if (process.env.CINEMA_GOOGLE_HANDOFF_QA_DIR) {
+      await page.screenshot({ path: process.env.CINEMA_GOOGLE_HANDOFF_QA_DIR + '/google-return-desktop.png', fullPage: true })
+      await page.setViewportSize({ width: 390, height: 844 })
+      assert.equal(await page.locator('.google-handoff').evaluate(node => { const r = node.getBoundingClientRect(); return r.x === 0 && r.y === 0 && r.width === innerWidth && r.height === innerHeight }), true)
+      await page.screenshot({ path: process.env.CINEMA_GOOGLE_HANDOFF_QA_DIR + '/google-return-mobile.png', fullPage: true })
+    }
+    release(); await clicking
+    await page.locator('.admin-entry [role="progressbar"]').waitFor()
+    await page.locator('.cinema-admin').waitFor()
+    assert.equal(await page.evaluate(() => window.__googleCustomerFlash), false)
+  } finally { release(); await context.close(); await clicking?.catch(() => {}) }
+})
+
+test('Google error can fall back to password without losing the customer redirect', async () => {
+  const { context, page } = await setup({ mode: 'existing' })
+  try {
+    await page.route('**/api/auth/login', async route => {
+      await delay(400)
+      await route.fulfill({ json: { accessToken: 'test-password-recovery', expiresAt: new Date(Date.now() + 900000).toISOString(), user: { accountId: '101', fullName: 'Password User', email: 'test@example.test', role: 'CUSTOMER' } } })
+    })
+    await page.getByRole('button', { name: 'Tiếp tục với Google' }).click()
+    await page.getByRole('alert').filter({ hasText: 'phương thức đăng nhập hiện có' }).waitFor()
+    await page.getByLabel('Email', { exact: true }).fill('test@example.test')
+    await page.getByLabel('Mật khẩu', { exact: true }).fill('Password12345')
+    await page.getByRole('button', { name: 'Đăng nhập', exact: true }).click()
+    await page.waitForURL(base + '/')
+    await page.getByRole('link', { name: 'Tài khoản của Password User' }).waitFor()
+    await page.locator('.homepage-main').waitFor()
+    assert.equal(await page.locator('.google-handoff,.auth-form').count(), 0)
+  } finally { await context.close() }
+})
+
+test('back from Google releases the outgoing cover without creating a session', async () => {
+  const { context, page } = await setup()
+  try {
+    await page.route('**/oauth2/authorization/google', route => route.fulfill({ contentType: 'text/html', body: '<h1>Test provider</h1>' }))
+    await page.route('**/api/auth/google/complete', route => route.fulfill({ status: 409, json: { code: 'expired' } }))
+    await page.getByRole('button', { name: 'Tiếp tục với Google' }).click()
+    await page.getByRole('heading', { name: 'Test provider' }).waitFor()
+    await page.goBack()
+    await page.getByRole('button', { name: 'Đăng nhập', exact: true }).waitFor()
+    assert.equal(await page.locator('.google-handoff').count(), 0)
+    assert.equal(await page.evaluate(async () => (await import('/src/features/auth/realSession.ts')).getAccessToken()), undefined)
   } finally { await context.close() }
 })

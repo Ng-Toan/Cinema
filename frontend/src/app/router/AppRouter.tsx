@@ -1,10 +1,13 @@
-import { realAuth, useAuth } from '../../features/auth/realSession'
+import { finishGoogleReturn, realAuth, useAuth } from '../../features/auth/realSession'
 import { AuthGuard } from '../../features/auth/AuthGuard'
 import { lazy, Suspense, useEffect } from 'react'
 import { BrowserRouter, Link, Route, Routes, useLocation } from 'react-router-dom'
 import type { Location } from 'react-router-dom'
 import { DemoNotice } from '../../shared/data/DemoNotice'
 import { SiteLayout } from '../../shared/navigation/SiteLayout'
+import { AdminEntryTransition } from '../../features/auth/AdminEntryTransition'
+import { loadAdminPage } from '../../features/auth/adminPageLoader'
+import { GoogleHandoffScreen, GoogleReturnCoordinator } from '../../features/auth/GoogleReturnCoordinator'
 const BookingPage = lazy(() => import('../../features/customer/BookingPage'))
 const OrdersPage = lazy(() => import('../../features/customer/OrdersPage'))
 const AccountPage = lazy(() => import('../../features/customer/AccountContentPages').then(m => ({ default: m.AccountPage })))
@@ -12,7 +15,7 @@ const NotificationsPage = lazy(() => import('../../features/customer/AccountCont
 const NewsPage = lazy(() => import('../../features/customer/AccountContentPages').then(m => ({ default: m.NewsPage })))
 const InfoPage = lazy(() => import('../../features/customer/AccountContentPages').then(m => ({ default: m.InfoPage })))
 const HomePage = lazy(() => import('../../features/homepage/HomePage'))
-const AdminPage = lazy(() => import('../../features/admin/AdminPage'))
+const AdminPage = lazy(loadAdminPage)
 const AuthPage = lazy(() => import('../../features/auth/AuthPage'))
 const MovieDetailPage = lazy(() => import('../../features/movies/MovieDetailPage'))
 const CinemaSchedulePage = lazy(() => import('../../features/movies/CinemaSchedulePage'))
@@ -58,7 +61,12 @@ function RouterContent() {
     const frame = requestAnimationFrame(() => document.getElementById(routeLocation.hash.slice(1))?.scrollIntoView())
     return () => cancelAnimationFrame(frame)
   }, [routeLocation.hash])
-  return <Suspense fallback={null}>
+  useEffect(() => {
+    if (location.pathname !== '/login' && auth.googleHandoff === 'returning') finishGoogleReturn()
+  }, [location.pathname, auth.googleHandoff])
+  if (isAdmin && auth.adminEntry !== undefined) return <AdminEntryTransition key={auth.adminEntry} entry={auth.adminEntry} />
+  if (auth.googleHandoff === 'leaving') return <GoogleHandoffScreen leaving />
+  const routes = <Suspense fallback={null}>
       <Routes location={routeLocation}>
         <Route element={<SiteLayout />}>
         <Route path="/" element={<HomePage />} />
@@ -84,6 +92,7 @@ function RouterContent() {
       {isAuth && background && !isAdmin && <AuthPage modal />}
       {(!realAuth || auth.status === 'anonymous' || auth.user?.role === 'CUSTOMER') && <DemoNotice />}
     </Suspense>
+  return auth.googleHandoff === 'returning' ? <GoogleReturnCoordinator>{routes}</GoogleReturnCoordinator> : routes
 }
 
 export function AppRouter() {

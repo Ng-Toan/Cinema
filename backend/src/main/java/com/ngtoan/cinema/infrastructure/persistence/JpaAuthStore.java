@@ -43,6 +43,7 @@ public class JpaAuthStore implements AuthStore {
     public void flush() { em.flush(); }
     public void reload(Account account){em.flush();em.refresh(account);}
     public void reloadSession(AuthSession session){em.refresh(session);}
+    public boolean moderatedSince(long account,LocalDateTime since){return em.createQuery("select count(r) from AuditRecord r where r.targetType='Account' and r.targetReference=:id and r.action in ('ACCOUNT_ACTIVE_TO_LOCKED','ACCOUNT_LOCKED_TO_ACTIVE') and r.occurredAt>=:since",Long.class).setParameter("id",Long.toString(account)).setParameter("since",since.truncatedTo(java.time.temporal.ChronoUnit.MILLIS)).getSingleResult()>0;}
     public void revokeAccount(long account,LocalDateTime now){
         em.flush();
         em.createQuery("update AuthSession s set s.status='REVOKED',s.revokedAt=:n,s.revokeReason='Security change' where s.accountId=:a and s.status<>'REVOKED'").setParameter("n",now).setParameter("a",account).executeUpdate();

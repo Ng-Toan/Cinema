@@ -5,7 +5,6 @@ export const CONFIG={
  rooms:{title:'phòng chiếu',fields:[['name','Tên phòng','text',true],['status','Trạng thái','select',true,['ACTIVE','INACTIVE']]],initial:{name:'',status:'ACTIVE'}},
  seatTypes:{title:'loại ghế',fields:[['name','Tên loại ghế','text',true]],initial:{name:''}},
  news:{title:'bài viết',fields:[['title','Tiêu đề','text',true],['status','Trạng thái','select',true,['DRAFT','PUBLISHED','HIDDEN']],['imageUrl','Đường dẫn ảnh','text'],['content','Nội dung bài viết','textarea',true]],initial:{title:'',status:'DRAFT',imageUrl:'',content:''}},
- accounts:{title:'tài khoản',fields:[['fullName','Họ và tên','text',true],['phone','Số điện thoại','tel'],['dateOfBirth','Ngày sinh','date'],['status','Trạng thái','select',true,['ACTIVE','LOCKED','PENDING_VERIFICATION']]],initial:{}},
  reviews:{title:'kiểm duyệt đánh giá',fields:[['status','Hiển thị','select',true,['VISIBLE','HIDDEN']],['moderationReason','Lý do kiểm duyệt','textarea']],initial:{}},
  seats:{title:'ghế',fields:[['seatCode','Mã ghế','text',true],['rowLabel','Hàng','text',true],['seatNumber','Số ghế','number',true],['seatTypeId','Loại ghế','seatTypes',true],['status','Trạng thái','select',true,['ACTIVE','INACTIVE']]],initial:{seatCode:'',rowLabel:'',seatNumber:1,seatTypeId:'1',status:'ACTIVE'}}
 };

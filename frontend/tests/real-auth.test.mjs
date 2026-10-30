@@ -194,6 +194,68 @@ test('Admin password login ignores customer returnTo; restored Admin never mount
   } finally { await context.close() }
 })
 
+test('Admin modal login replaces homepage with 0–100 transition and waits for the Admin module', async () => {
+  const { context, page } = await setup('ADMIN')
+  try {
+    await page.goto(base + '/')
+    await page.getByRole('button', { name: /^Đăng nhập/ }).first().click()
+    await page.getByLabel('Email', { exact: true }).fill('an@example.test')
+    await page.getByLabel('Mật khẩu', { exact: true }).fill('Password12345')
+    let release
+    const loading = new Promise(resolve => { release = resolve })
+    await page.route('**/src/features/admin/AdminPage.tsx', async route => { await loading; await route.continue() })
+    await page.evaluate(() => {
+      // Simulate a queued frame whose timestamp predates the transition effect.
+      const frame = window.requestAnimationFrame.bind(window), seen = new WeakSet()
+      window.requestAnimationFrame = callback => frame(time => {
+        if (document.querySelector('.admin-entry') && !seen.has(callback)) { seen.add(callback); callback(0) }
+        else callback(time)
+      })
+      window.__entrySamples = []; window.__entryStarted = false; window.__entryCustomerFlash = false
+      new MutationObserver(() => {
+        const progress = document.querySelector('.admin-entry [role="progressbar"]')
+        if (progress) { window.__entryStarted = true; window.__entrySamples.push(Number(progress.getAttribute('aria-valuenow'))) }
+        if (window.__entryStarted && document.querySelector('.homepage-main,.site-layout,.auth-dialog')) window.__entryCustomerFlash = true
+      }).observe(document, { childList: true, subtree: true, attributes: true })
+    })
+    const start = Date.now()
+    await page.getByRole('button', { name: 'Đăng nhập', exact: true }).click()
+    await page.getByRole('progressbar', { name: 'Tiến trình vào trang quản trị' }).waitFor()
+    await delay(1150)
+    assert.equal(await page.getByRole('progressbar').getAttribute('aria-valuenow'), '99')
+    assert.equal(await page.locator('.cinema-admin,.site-layout').count(), 0)
+    assert.equal(await page.locator('.admin-entry').evaluate(node => { const r=node.getBoundingClientRect(); return r.x===0 && r.y===0 && r.width===innerWidth && r.height===innerHeight }), true)
+    if (process.env.CINEMA_ADMIN_ENTRY_QA_DIR) await page.screenshot({ path: process.env.CINEMA_ADMIN_ENTRY_QA_DIR + '/admin-entry-desktop.png', fullPage: true })
+    await page.setViewportSize({ width: 390, height: 844 })
+    assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth + 1))
+    assert.equal(await page.locator('.admin-entry').evaluate(node => { const r=node.getBoundingClientRect(); return r.x===0 && r.y===0 && r.width===innerWidth && r.height===innerHeight }), true)
+    if (process.env.CINEMA_ADMIN_ENTRY_QA_DIR) await page.screenshot({ path: process.env.CINEMA_ADMIN_ENTRY_QA_DIR + '/admin-entry-mobile.png', fullPage: true })
+    release()
+    await page.locator('.cinema-admin').waitFor()
+    assert.ok(Date.now() - start >= 1000)
+    const result = await page.evaluate(() => ({ samples: window.__entrySamples, flash: window.__entryCustomerFlash }))
+    assert.equal(result.flash, false)
+    assert.ok(result.samples.includes(0)); assert.ok(result.samples.some(n => n > 0 && n < 99)); assert.ok(result.samples.includes(100))
+    assert.ok(result.samples.every((value, index) => index === 0 || value >= result.samples[index - 1]))
+    assert.equal(new URL(page.url()).pathname, '/admin')
+    await page.reload(); await page.locator('.cinema-admin').waitFor()
+    assert.equal(await page.locator('.admin-entry').count(), 0)
+  } finally { await context.close() }
+})
+
+test('logout during Admin entry cancels the timer and never reopens Admin', async () => {
+  const { context, page } = await setup('ADMIN')
+  try {
+    await login(page)
+    await page.getByRole('progressbar', { name: 'Tiến trình vào trang quản trị' }).waitFor()
+    await page.evaluate(async path => (await import(path)).logoutSession(), path)
+    await delay(1200)
+    await page.getByRole('button', { name: 'Đăng nhập', exact: true }).waitFor()
+    assert.equal(await page.locator('.admin-entry,.cinema-admin').count(), 0)
+    assert.equal(new URL(page.url()).pathname, '/login')
+  } finally { await context.close() }
+})
+
 test('live role refresh synchronizes role separation across tabs in both directions', async () => {
   const fixture = await setup(), { context, page } = fixture
   try {
