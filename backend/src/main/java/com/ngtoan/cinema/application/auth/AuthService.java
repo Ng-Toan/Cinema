@@ -40,11 +40,12 @@ public class AuthService {
         String email=validation.email(input);limiter.check(email,ip);
         Account candidate=tx.execute(s->store.email(email));
         String saved=candidate==null?null:candidate.getPasswordHash();
+        long version=candidate==null?-1:candidate.getSecurityVersion();
         boolean matches=encoder.matches(password==null?"":password,saved==null?dummy:saved);
         if(!matches||saved==null||!eligible(candidate)) throw new AuthFailure(401);
         return tx.execute(s->{
             Account a=store.account(candidate.getAccountId(),true);
-            if(!eligible(a)||!Objects.equals(saved,a.getPasswordHash())) throw new AuthFailure(401);
+            if(!eligible(a)||a.getSecurityVersion()!=version||!Objects.equals(saved,a.getPasswordHash())) throw new AuthFailure(401);
             return create(a,UUID.randomUUID(),null,clock.instant().plus(Duration.ofDays(7)).truncatedTo(java.time.temporal.ChronoUnit.MILLIS));
         });
     }
@@ -56,6 +57,9 @@ public class AuthService {
     public void revokeFamily(UUID family){tx.executeWithoutResult(s->{store.lockFamily(family);store.revoke(family,now());});}
     public static boolean validGoogleName(String name){return name!=null&&!name.isBlank()&&name.length()<=100&&name.codePoints().noneMatch(c->Character.isISOControl(c)||Character.getType(c)==Character.FORMAT);}
     public Session googleLogin(GoogleIdentity identity) {
+        return googleLogin(identity,null);
+    }
+    public Session googleLogin(GoogleIdentity identity,Instant flowStarted) {
         if(identity==null||!identity.emailVerified()||identity.subject()==null||!identity.subject().matches("[A-Za-z0-9_-]{1,255}"))throw new GoogleFailure("invalid_identity");
         String normalized;
         try{normalized=validation.email(identity.email());}catch(com.ngtoan.cinema.application.registration.RegistrationException e){throw new GoogleFailure("invalid_identity");}
@@ -70,6 +74,7 @@ public class AuthService {
                     a=store.createAccount(Account.builder().fullName(name).email(identity.email().strip()).normalizedEmail(normalized).role(AccountRole.CUSTOMER).status(AccountStatus.ACTIVE).emailVerified(true).googleSubject(identity.subject()).build());
                 }else{a=store.account(a.getAccountId(),true);if(!identity.subject().equals(a.getGoogleSubject()))throw new GoogleFailure("session_changed");}
                 if(!eligible(a))throw new GoogleFailure("account_unavailable");
+                if(flowStarted!=null&&store.moderatedSince(a.getAccountId(),LocalDateTime.ofInstant(flowStarted,ZoneOffset.UTC)))throw new GoogleFailure("session_changed");
                 String picture=GoogleAvatar.safe(identity.picture());if(picture!=null)a.setAvatarUrl(picture);
                 return create(a,UUID.randomUUID(),null,clock.instant().plus(Duration.ofDays(7)).truncatedTo(java.time.temporal.ChronoUnit.MILLIS));
             });
@@ -80,7 +85,7 @@ public class AuthService {
             // The failed transaction has rolled back, including a possible Account insert.
             Account linked=tx.execute(s->store.google(identity.subject()));
             if(linked==null)throw new GoogleFailure("existing_account");
-            return tx.execute(s->{var a=store.account(linked.getAccountId(),true);if(!eligible(a)||!identity.subject().equals(a.getGoogleSubject()))throw new GoogleFailure("account_unavailable");return create(a,UUID.randomUUID(),null,clock.instant().plus(Duration.ofDays(7)).truncatedTo(java.time.temporal.ChronoUnit.MILLIS));});
+            return tx.execute(s->{var a=store.account(linked.getAccountId(),true);if(!eligible(a)||!identity.subject().equals(a.getGoogleSubject()))throw new GoogleFailure("account_unavailable");if(flowStarted!=null&&store.moderatedSince(a.getAccountId(),LocalDateTime.ofInstant(flowStarted,ZoneOffset.UTC)))throw new GoogleFailure("session_changed");return create(a,UUID.randomUUID(),null,clock.instant().plus(Duration.ofDays(7)).truncatedTo(java.time.temporal.ChronoUnit.MILLIS));});
         }
     }
     Session replacement(Account a,Instant expires){store.reload(a);return create(a,UUID.randomUUID(),null,expires);}

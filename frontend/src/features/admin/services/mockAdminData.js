@@ -64,10 +64,7 @@ export function seed() {
  const notifications=accounts.slice(0,8).map((a,i)=>({id:String(i+1),accountId:a.id,kind:i%2?'BOOKING_CONFIRMED':'REFUND_UPDATED',content:i%2?'Đặt vé thành công. Vé của bạn đã sẵn sàng.':'Yêu cầu hoàn tiền đã được cập nhật.',readAt:i%3?'2026-10-26T03:00:00Z':null,createdAt:new Date(Date.parse('2026-10-26T02:30:00Z')-i*45*60000).toISOString(),sourceEventId:uuid(900+i)}));
  const audit=[['Cập nhật phim','Movie',movies[0].title],['Điều chỉnh giá suất chiếu','Showtime','Phòng 01 · 19:30'],['Ẩn đánh giá','Review','Đánh giá #6'],['Công bố bài viết','NewsArticle',news[0].title]].map(([action,targetType,targetReference],i)=>({id:String(i+1),actorAccountId:'13',action,targetType,targetReference,reason:'Cập nhật nội dung vận hành',occurredAt:`2026-10-26T0${3-i}:12:00Z`,traceCode:'demo-'+(100+i)}));
 
- const sessions=accounts.slice(0,6).map((a,i)=>({id:String(i+1),accountId:a.id,status:i===3?'REVOKED':i===4?'USED':'ACTIVE',createdAt:'2026-10-25T02:00:00Z',expiresAt:'2026-11-01T02:00:00Z',revokeReason:i===3?'Người dùng đăng xuất':''}));
- const verification=accounts.slice(0,6).map((a,i)=>({id:uuid(1100+i),email:a.email,purpose:'REGISTER',status:['ACTIVE','VERIFIED','USED','FAILED','INVALIDATED','UNKNOWN'][i],failedAttempts:i%3,expiresAt:'2026-10-26T04:10:00Z',createdAt:'2026-10-26T04:00:00Z'}));
- const otpMetadata=accounts.slice(0,6).map((a,i)=>({id:String(1200+i),email:a.email,purpose:i%2?'RESET_PASSWORD':'VERIFY_EMAIL',status:['ACTIVE','EXPIRED','USED','INVALIDATED','EXPIRED','USED'][i],failedAttempts:i%3,expiresAt:'2026-10-26T04:10:00Z',createdAt:'2026-10-26T04:00:00Z'}));
- return {otpMetadata,genres,movies,seatTypes,rooms,seats,accounts,foods,showtimes,bookings,payments,refunds,tickets,refundAttempts,news,reviews,notifications,audit,sessions,verification};
+ return {genres,movies,seatTypes,rooms,seats,accounts,foods,showtimes,bookings,payments,refunds,tickets,refundAttempts,news,reviews,notifications,audit};
 }
 const reportCache=new WeakMap();
 export function report(db,from,to) {

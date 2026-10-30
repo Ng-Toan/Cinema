@@ -94,7 +94,7 @@ public class GoogleFlows {
             if(f.purpose!=AccountSecurity.Purpose.LOGIN)throw new GoogleFailure("invalid_action");
             var identity=f.identity;
             if(fullName!=null && !AuthService.validGoogleName(identity.fullName()))identity=new GoogleIdentity(identity.subject(),identity.email(),identity.emailVerified(),fullName,identity.picture(),identity.authTime());
-            var session=auth.googleLogin(identity);
+            var session=auth.googleLogin(identity,f.started);
             if(!session.user.hasPassword()&&passwordGrants!=null){
                 try{passwordGrants.issue(new AccountSecurity.Binding(Long.parseLong(session.user.accountId()),session.family,session.securityVersion,session.googleSubject),f.verifiedAt);}
                 catch(RuntimeException e){auth.revokeFamily(session.family);throw e;}

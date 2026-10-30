@@ -18,4 +18,5 @@ public interface AuthStore {
     void revokeAccount(long account,java.time.LocalDateTime now);
     void reload(Account account);
     void reloadSession(AuthSession session);
+    boolean moderatedSince(long account,java.time.LocalDateTime since);
 }

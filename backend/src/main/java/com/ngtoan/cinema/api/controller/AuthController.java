@@ -22,10 +22,15 @@ public class AuthController {
     private final AuthService service;private final SessionResponses responses;
     private final com.ngtoan.cinema.infrastructure.security.SessionCookies cookies;
     private final GoogleFlows flows;
+    @org.springframework.beans.factory.annotation.Autowired private org.springframework.security.web.csrf.CookieCsrfTokenRepository csrfTokens;
     public AuthController(AuthService service,SessionResponses responses,com.ngtoan.cinema.infrastructure.security.SessionCookies cookies,GoogleFlows flows) {
         this.service=service;this.responses=responses;this.cookies=cookies;this.flows=flows;
     }
-    @GetMapping("/csrf") public ResponseEntity<Map<String,String>> csrf(CsrfToken token) {
+    @GetMapping("/csrf") public ResponseEntity<Map<String,String>> csrf(CsrfToken token,HttpServletRequest request,HttpServletResponse response) {
+        // Reissue at /api even when a pre-upgrade browser sent only the legacy /api/auth cookie.
+        // Expire that narrower cookie so the browser cannot select a different token on auth calls.
+        csrfTokens.saveToken(token,request,response);
+        response.addHeader(HttpHeaders.SET_COOKIE,ResponseCookie.from("XSRF-TOKEN","").httpOnly(true).path("/api/auth").maxAge(Duration.ZERO).build().toString());
         return ResponseEntity.ok().cacheControl(CacheControl.noStore()).body(Map.of("headerName",token.getHeaderName(),"token",token.getToken()));
     }
     @PostMapping("/login") public ResponseEntity<SessionResponses.Credentials> login(@Valid @RequestBody Login input,HttpServletRequest request) {flows.cancel(com.ngtoan.cinema.infrastructure.security.SessionCookies.flowId(request));return responses.response(service.login(input.email,input.password,request.getRemoteAddr()),true,null);}

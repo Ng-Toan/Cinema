@@ -14,19 +14,23 @@ import org.springframework.security.oauth2.jwt.*;
 import org.springframework.security.authentication.AbstractAuthenticationToken;
 
 @Configuration
-@ConditionalOnWebApplication(type = ConditionalOnWebApplication.Type.SERVLET)
 public class SecurityConfiguration {
-    @Bean SecurityFilterChain applicationSecurity(HttpSecurity http,RegistrationPolicy policy,JwtDecoder decoder,Converter<Jwt,AbstractAuthenticationToken> authConverter,
+    @Bean CookieCsrfTokenRepository csrfTokens(
             @org.springframework.beans.factory.annotation.Value("${cinema.auth.cookie-secure:true}") boolean secure,
-            @org.springframework.beans.factory.annotation.Value("${cinema.auth.cookie-same-site:Strict}") String sameSite) throws Exception {
+            @org.springframework.beans.factory.annotation.Value("${cinema.auth.cookie-same-site:Strict}") String sameSite){
+        var repository=new CookieCsrfTokenRepository();
+        repository.setCookieCustomizer(c->c.httpOnly(true).secure(secure).sameSite(sameSite).path("/api"));
+        return repository;
+    }
+    @Bean @ConditionalOnWebApplication(type = ConditionalOnWebApplication.Type.SERVLET)
+    SecurityFilterChain applicationSecurity(HttpSecurity http,RegistrationPolicy policy,JwtDecoder decoder,Converter<Jwt,AbstractAuthenticationToken> authConverter,
+            CookieCsrfTokenRepository csrf) throws Exception {
         var origin=java.net.URI.create(policy.getFrontendOrigin());
         if(origin.getHost()==null||!List.of("http","https").contains(origin.getScheme())||origin.getUserInfo()!=null||origin.getQuery()!=null||origin.getFragment()!=null||!(origin.getPath().isEmpty()))throw new IllegalArgumentException("Configure a specific frontend origin without a path");
         var cors=new CorsConfiguration();cors.setAllowedOrigins(List.of(policy.getFrontendOrigin()));
         cors.setAllowCredentials(true);cors.setAllowedMethods(List.of("GET","POST","PUT","PATCH","DELETE","OPTIONS"));
         cors.setAllowedHeaders(List.of("Content-Type","Authorization","X-XSRF-TOKEN"));cors.setExposedHeaders(List.of("Retry-After"));
         var source=new UrlBasedCorsConfigurationSource();source.registerCorsConfiguration("/api/**",cors);
-        var csrf=new CookieCsrfTokenRepository();
-        csrf.setCookieCustomizer(c->c.httpOnly(true).secure(secure).sameSite(sameSite).path("/api/auth"));
         return http.authorizeHttpRequests(auth -> auth
                 .requestMatchers("/actuator/health","/api/auth/csrf","/api/auth/google/capability").permitAll()
                 .requestMatchers(org.springframework.http.HttpMethod.POST,"/api/auth/password-reset/otp","/api/auth/password-reset/verify","/api/auth/password-reset/complete").permitAll()

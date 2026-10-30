@@ -1,7 +1,8 @@
 import { realAuth } from './realSession'
 import { PasswordResetForm } from './PasswordResetForm'
 import { useGoogleReturn } from './useGoogleReturn'
-import { lazy, Suspense, useEffect, useRef, useState } from 'react'
+import { lazy, Suspense, useContext, useEffect, useRef, useState } from 'react'
+import { GoogleReturnContext } from './googleReturnContext'
 import { Link, useLocation, useNavigate } from 'react-router-dom'
 const RegisterPage = lazy(() => import('../registration/RegisterPage').then(module => ({ default: module.RegisterPage })))
 import { DemoAuthForm } from './DemoAuthForm'
@@ -13,7 +14,9 @@ export default function AuthPage({ modal = false }: { modal?: boolean }) {
   const requested = new URLSearchParams(location.search).get('returnTo')
   const returnTo = safeReturnTo(requested)
   const mode = location.pathname.slice(1)
-  const google = useGoogleReturn(!modal && mode === 'login')
+  const coordinatedGoogle = useContext(GoogleReturnContext)
+  const ownGoogle = useGoogleReturn(!coordinatedGoogle && !modal && mode === 'login')
+  const google = coordinatedGoogle ?? ownGoogle
   const [googleName, setGoogleName] = useState('')
   const suffix = returnTo === '/' ? '' : `?returnTo=${encodeURIComponent(returnTo)}`
   useEffect(() => {
