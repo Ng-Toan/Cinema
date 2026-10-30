@@ -1,3 +1,4 @@
+import { loginDestination } from './returnTo'
 import { realAuth, loginSession, googleCapability, startGoogle, useAuth } from './realSession'
 import { useEffect, useRef, useState } from 'react'
 import { Link, useLocation, useNavigate } from 'react-router-dom'
@@ -32,11 +33,11 @@ export function DemoAuthForm({ mode, returnTo, suffix }: { mode: string; returnT
   const recoveryValid = recovery?.verified && recovery.expiresAt > now
   return <div className="auth-form">
     <p className="eyebrow">HẸN NHAU Ở RẠP</p><h1 ref={heading} tabIndex={-1}>{complete ? 'Đã hoàn tất mô phỏng' : login ? 'Chào bạn trở lại' : reset ? 'Đặt lại mật khẩu' : step === 'otp' ? 'Kiểm tra mã OTP' : 'Quên mật khẩu?'}</h1>
-    <p className="auth-demo-label">{!realAuth && dataSource === 'mock' ? 'Demo · Không tạo phiên thật, không gửi email và không đổi mật khẩu tài khoản.' : 'Đăng nhập dùng tài khoản thật. Khôi phục mật khẩu chưa được hỗ trợ.'}</p>
+    <p className="auth-demo-label">{!realAuth && dataSource === 'mock' ? 'Demo · Không tạo phiên thật, không gửi email và không đổi mật khẩu tài khoản.' : 'Đăng nhập để tiếp tục trải nghiệm Cinema.'}</p>
     {complete ? <><p role="status">Mô phỏng đặt lại mật khẩu đã hoàn tất. Không có mật khẩu nào được lưu hoặc thay đổi.</p><Link replace state={location.state} to={'/login' + suffix}>Trở lại đăng nhập</Link></> : realAuth && !login ? <p role="status">Khôi phục mật khẩu chưa được hỗ trợ bởi API.</p> : reset && !recoveryValid ? <><p role="status">Bạn cần xác minh mã demo trước khi đặt lại mật khẩu. Liên kết đã hết hạn hoặc chưa có bước xác minh.</p><Link replace state={location.state} to={'/forgot-password' + suffix}>Yêu cầu mã mới</Link></> : <form onSubmit={event => {
       event.preventDefault()
       void run(async () => {
-        if (login) { const user = realAuth ? await loginSession(email, password) : (await authService.login({ email, password }), null); if (mounted.current) { if (!realAuth) { rememberEmail(email, 'demo'); setDemoSession(true) } setPassword(''); navigate(/^\/admin([/?#]|$)/.test(returnTo) && user?.role !== 'ADMIN' ? '/' : returnTo, { replace: true }) } }
+        if (login) { const user = realAuth ? await loginSession(email, password) : (await authService.login({ email, password }), null); if (mounted.current) { if (!realAuth) { rememberEmail(email, 'demo'); setDemoSession(true) } setPassword(''); navigate(loginDestination(user?.role ?? 'CUSTOMER', returnTo), { replace: true }) } }
         else if (realAuth) { throw new Error('Khôi phục mật khẩu chưa được hỗ trợ bởi API.') }
         else if (reset) { await authService.resetPassword(password, confirm); if (mounted.current) { setPassword(''); setConfirm(''); setComplete(true) } }
         else if (step === 'otp') { await authService.verifyReset(code); if (mounted.current) { setCode(''); toReset() } }

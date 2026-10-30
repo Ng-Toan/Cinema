@@ -21,12 +21,14 @@ class BrevoRegistrationEmailTests {
             var sender=new BrevoRegistrationEmail("test-only-key","sender@example.test","Cinema","http://127.0.0.1:"+server.getAddress().getPort(),2);
             sender.send("receiver@example.test","001234",300);
             assertThat(key.get()).isEqualTo("test-only-key");assertThat(body.get()).contains("textContent","htmlContent","001234","5 phút").doesNotContain("campaign");
+            sender.sendReset("receiver@example.test","001234",300);
+            assertThat(body.get()).contains("Mã đặt lại mật khẩu Cinema").doesNotContain("Mã xác minh đăng ký Cinema");
             for(int value:new int[]{400,401,403,429,500,503}) {
                 status.set(value);assertThatThrownBy(()->sender.send("receiver@example.test","001234",300)).isInstanceOfSatisfying(RegistrationException.class,e-> {
                     assertThat(e.status).isEqualTo(503);assertThat(e.getMessage()).doesNotContain("provider-private-detail","test-only-key","001234");assertThat(e.getCause()).isNull();
                 });
             }
-            assertThat(requests.get()).isEqualTo(7);
+            assertThat(requests.get()).isEqualTo(8);
         } finally { server.stop(0); }
     }
     @Test void timeoutIsAmbiguousAndIsNotRetried() throws Exception {

@@ -24,13 +24,18 @@ public class BrevoRegistrationEmail implements RegistrationEmail {
         client=RestClient.builder().baseUrl(baseUrl).requestFactory(factory).build();
     }
     public void send(String email,String code,int seconds) {
+        deliver(email,code,seconds,false);
+    }
+    public void sendReset(String email,String code,int seconds){deliver(email,code,seconds,true);}
+    private void deliver(String email,String code,int seconds,boolean reset) {
         if (apiKey.isBlank() || senderEmail.isBlank()) throw new RegistrationException("EMAIL_UNAVAILABLE","Dịch vụ gửi email chưa được cấu hình.",503);
         String validity=seconds%60==0?seconds/60+" phút":seconds+" giây";
-        String text="Mã xác minh email đăng ký Cinema của bạn là "+code+". Mã có hiệu lực "+validity+". Không chia sẻ mã này. Nếu bạn không yêu cầu, hãy bỏ qua email.";
+        String subject=reset?"Mã đặt lại mật khẩu Cinema":"Mã xác minh đăng ký Cinema";
+        String text=(reset?"Mã đặt lại mật khẩu Cinema của bạn là ":"Mã xác minh email đăng ký Cinema của bạn là ")+code+". Mã có hiệu lực "+validity+". Không chia sẻ mã này. Nếu bạn không yêu cầu, hãy bỏ qua email.";
         try {
             var response=client.post().uri("/smtp/email").header("api-key",apiKey).body(Map.of(
                 "sender",Map.of("email",senderEmail,"name",senderName),"to",List.of(Map.of("email",email)),
-                "subject","Mã xác minh đăng ký Cinema","textContent",text,"htmlContent","<html><body><p>"+text+"</p></body></html>"))
+                "subject",subject,"textContent",text,"htmlContent","<html><body><p>"+text+"</p></body></html>"))
                 .retrieve().toBodilessEntity();
             if(response.getStatusCode().value()!=201) throw new RegistrationException("EMAIL_UNKNOWN","Chưa xác nhận được dịch vụ tiếp nhận email. Vui lòng chờ rồi gửi lại.",503);
         } catch (RestClientResponseException e) {

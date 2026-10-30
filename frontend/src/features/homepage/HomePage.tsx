@@ -37,7 +37,7 @@ export default function HomePage() {
     queueMicrotask(() => { if (!cancelled && root.current) cleanup = mountHomepage(root.current) })
     return () => { cancelled = true; cleanup?.() }
   }, [])
-  return <div className="cinema-home" ref={root} onClick={event => {
+  return <div className="homepage-content" ref={root} onClick={event => {
     const target = (event.target as HTMLElement).closest('[data-auth], [data-booking]')
     if (target?.hasAttribute('data-auth')) navigate(session ? '/account' : `/login?returnTo=${encodeURIComponent(location.pathname + location.search + location.hash)}`, { state: { backgroundLocation: location } })
     if (target?.hasAttribute('data-booking')) { const next = new URLSearchParams(params); next.set('booking', '1'); setParams(next, { replace: true }) }

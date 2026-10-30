@@ -6,8 +6,6 @@ import { catalogueApi } from './catalogueApi'
 import { dataSource } from '../../shared/data/config'
 import { ShowtimePicker } from './ShowtimePicker'
 import { Dialog } from '../../shared/ui/Dialog'
-import { SiteHeader } from '../../shared/navigation/SiteHeader'
-import { SiteFooter } from '../../shared/navigation/SiteFooter'
 
 export default function MovieDetailPage() {
   const { movieId = '' } = useParams(), location = useLocation()
@@ -21,10 +19,9 @@ export default function MovieDetailPage() {
     return () => cancelAnimationFrame(frame)
   }, [data, location.hash])
   return <div className="movie-page">
-    <SiteHeader />
     <main className="movie-detail">
       {movie.isPending ? <section key="loading" className="movie-loading" role="status"><div className="skeleton poster-skeleton" /><div><div className="skeleton line-skeleton" /><h1>Đang mở câu chuyện…</h1><p>Đang tải thông tin và lịch chiếu.</p></div></section> : movie.isError || !data ? <section className="movie-error"><p className="eyebrow">CINEMA</p><h1>Chưa thể mở bộ phim này</h1><p role="alert">{movie.error instanceof Error ? movie.error.message : 'Phim không tồn tại.'}</p><button onClick={() => void movie.refetch()}>Thử lại</button> <Link to="/#films">Khám phá phim khác</Link></section> : <>
-        <section key={data.id} className="movie-intro movie-hero">
+        <section key={'intro-' + data.id} className="movie-intro movie-hero">
           <div className="movie-poster"><img src={data.posterUrl} alt={`Poster ${data.title}`} width="360" height="500" /><span>{data.status === 'now' ? 'Đang chiếu' : 'Sắp chiếu'}</span></div>
           <div className="movie-copy"><Link className="back-to-films" to="/#films">← Khám phá phim</Link><p className="eyebrow">CINEMA PRESENTS</p><h1>{data.title}</h1><p className="movie-tagline">{data.tagline}</p>
             <div className="movie-facts"><span className="age-chip">{data.ageRating}</span><span><Clock3 size={16} />{data.durationMinutes} phút</span><span><CalendarDays size={16} />{new Date(data.releaseDate + 'T12:00:00').toLocaleDateString('vi-VN')}</span></div>
@@ -35,10 +32,10 @@ export default function MovieDetailPage() {
         </section>
         <div className="movie-content-grid"><section className="movie-schedule" id="showtimes"><p className="eyebrow">BUỔI HẸN CỦA BẠN</p><h2>Chọn một suất chiếu</h2><p className="muted">Giờ chiếu theo giờ Việt Nam · Chọn ngày để xem các suất.</p><ShowtimePicker key={data.id} movieId={data.id} /></section>
           <aside className="movie-side-note"><span className="section-number">01 / CINEMA</span><h3>Màn ảnh lớn.<br />Cảm xúc trọn vẹn.</h3><p>Tìm một giờ chiếu vừa ý và dành buổi tối cho câu chuyện bạn yêu thích.</p><p className="hint">Chọn suất để khám phá sơ đồ ghế và đặt vé demo. Không có giao dịch thật.</p></aside></div>
-        <Reviews key={data.id} movieId={data.id} />
+        <Reviews key={'reviews-' + data.id} movieId={data.id} />
         {trailer && data.trailerUrl && <Trailer title={data.title} src={data.trailerUrl} onClose={() => setTrailer(false)} />}
       </>}
-    </main><SiteFooter />
+    </main>
   </div>
 }
 function Trailer({ title, src, onClose }: { title: string; src: string; onClose: () => void }) {

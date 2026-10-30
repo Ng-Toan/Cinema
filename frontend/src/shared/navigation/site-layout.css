@@ -1,0 +1,7 @@
+.site-layout{min-height:100vh;min-height:100dvh;display:flex;flex-direction:column}
+.site-layout>.cinema-site-header,.site-layout>.cinema-site-footer{flex-shrink:0}
+.site-layout>.site-content{flex:1;display:flex;flex-direction:column;min-width:0}
+.site-content>*{flex:1}
+.site-layout.cinema-home>.site-content{display:contents}
+.site-layout>.skip-link{position:fixed;top:-80px;left:20px;z-index:100;padding:12px;background:#fff;color:#191816}
+.site-layout>.skip-link:focus{top:12px}

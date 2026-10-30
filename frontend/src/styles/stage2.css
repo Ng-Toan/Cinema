@@ -1,5 +1,5 @@
 @scope (:root) to (.cinema-home, .cinema-admin) {
-.customer-app { min-height:100dvh; background:#f1efe7; color:#191816; font-family:'Be Vietnam Pro',system-ui,sans-serif; }
+.customer-app {  background:#f1efe7; color:#191816; font-family:'Be Vietnam Pro',system-ui,sans-serif; }
 .customer-app * { box-sizing:border-box; }
 .customer-app button,.customer-app input,.customer-app select { font:inherit; }
 .customer-app button { min-height:42px; display:inline-flex; align-items:center; justify-content:center; gap:8px; cursor:pointer; }

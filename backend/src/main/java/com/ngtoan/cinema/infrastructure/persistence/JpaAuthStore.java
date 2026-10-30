@@ -25,7 +25,7 @@ public class JpaAuthStore implements AuthStore {
     public Account email(String email) {
         return em.createQuery("select a from Account a where a.normalizedEmail=:e",Account.class).setParameter("e",email).getResultStream().findFirst().orElse(null);
     }
-    public Account account(long id,boolean lock) { return lock ? em.find(Account.class,id,LockModeType.PESSIMISTIC_WRITE) : em.find(Account.class,id); }
+    public Account account(long id,boolean lock) {var a=em.find(Account.class,id);if(lock&&a!=null)em.refresh(a,LockModeType.PESSIMISTIC_WRITE);return a;}
     public AuthSession token(byte[] hash) {
         return em.createQuery("select s from AuthSession s where s.refreshTokenHash=:h",AuthSession.class).setParameter("h",hash).getResultStream().findFirst().orElse(null);
     }
@@ -41,6 +41,12 @@ public class JpaAuthStore implements AuthStore {
     }
     public void insert(AuthSession s) { em.persist(s); em.flush(); }
     public void flush() { em.flush(); }
+    public void reload(Account account){em.flush();em.refresh(account);}
+    public void reloadSession(AuthSession session){em.refresh(session);}
+    public void revokeAccount(long account,LocalDateTime now){
+        em.flush();
+        em.createQuery("update AuthSession s set s.status='REVOKED',s.revokedAt=:n,s.revokeReason='Security change' where s.accountId=:a and s.status<>'REVOKED'").setParameter("n",now).setParameter("a",account).executeUpdate();
+    }
     public void revoke(UUID family,LocalDateTime now) {
         em.createQuery("update AuthSession s set s.status='REVOKED',s.revokedAt=:n,s.revokeReason='Logout or replay' where s.tokenFamilyId=:f and s.status<>'REVOKED'")
             .setParameter("n",now).setParameter("f",family).executeUpdate();

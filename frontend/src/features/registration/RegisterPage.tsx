@@ -124,8 +124,8 @@ export function RegisterPage() {
       // A valid proof survives retryable registration errors; never verify consumed OTP again.
     } finally { end() }
   }
-  if (step === 'complete') return <main className="registration"><h1 ref={heading} tabIndex={-1}>Đăng ký thành công</h1><p role="status">Tài khoản của bạn đã được tạo và email đã được xác thực.</p><Link replace to={'/login' + location.search} state={location.state}>Tiếp tục đăng nhập</Link><p><Link to="/">Về trang chủ</Link></p></main>
-  return <main className="registration">
+  if (step === 'complete') return <section className="registration"><h1 ref={heading} tabIndex={-1}>Đăng ký thành công</h1><p role="status">Tài khoản của bạn đã được tạo và email đã được xác thực.</p><Link replace to={'/login' + location.search} state={location.state}>Tiếp tục đăng nhập</Link><p><Link to="/">Về trang chủ</Link></p></section>
+  return <section className="registration">
     <Link to="/">← Cinema</Link>
     <p className="eyebrow">Bước {step === 'details' ? '1' : '2'} / 2</p>
     <h1 ref={heading} tabIndex={-1}>{step === 'details' ? 'Tạo tài khoản' : 'Xác thực email'}</h1>
@@ -195,5 +195,5 @@ export function RegisterPage() {
         </div>
       </form>
     </>}
-  </main>
+  </section>
 }
