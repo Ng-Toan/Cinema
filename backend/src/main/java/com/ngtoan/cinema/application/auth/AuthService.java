@@ -14,11 +14,12 @@ import java.util.*;
 
 @Service
 public class AuthService {
-    public record User(String accountId,String fullName,String email,String role) {}
+    public record User(String accountId,String fullName,String email,String role,String phone,LocalDate dateOfBirth,boolean emailVerified,boolean hasPassword,boolean googleLinked,String avatarUrl,long profileVersion) {}
     // Credentials intentionally have no generated toString.
     public static final class Session {
         public final User user; public final UUID family; public final String refresh; public final Instant expires;
-        Session(Account a,UUID f,String r,Instant e) {user=user(a);family=f;refresh=r;expires=e;}
+        final long securityVersion;final String googleSubject;
+        Session(Account a,UUID f,String r,Instant e) {user=user(a);family=f;refresh=r;expires=e;securityVersion=a.getSecurityVersion();googleSubject=a.getGoogleSubject();}
     }
     private final AuthStore store; private final PasswordEncoder encoder; private final RegistrationValidation validation;
     private final LoginLimiter limiter; private final Clock clock; private final SecureRandom random; private final TransactionTemplate tx;
@@ -28,7 +29,7 @@ public class AuthService {
         tx=new TransactionTemplate(manager);dummy=encoder.encode(UUID.randomUUID().toString());
     }
     private LocalDateTime now() { return LocalDateTime.ofInstant(clock.instant(),ZoneOffset.UTC); }
-    private static User user(Account a) { return new User(a.getAccountId().toString(),a.getFullName(),a.getEmail(),a.getRole().name()); }
+    public static User user(Account a) { return new User(a.getAccountId().toString(),a.getFullName(),a.getEmail(),a.getRole().name(),a.getPhone(),a.getDateOfBirth(),a.isEmailVerified(),a.getPasswordHash()!=null,a.getGoogleSubject()!=null,GoogleAvatar.safe(a.getAvatarUrl()),a.getUpdatedAt()==null?0:a.getUpdatedAt().toInstant(ZoneOffset.UTC).toEpochMilli()); }
     private static boolean eligible(Account a) { return a!=null&&a.getStatus()==AccountStatus.ACTIVE&&a.isEmailVerified(); }
     public static byte[] hash(String token) {
         try { return MessageDigest.getInstance("SHA-256").digest(token.getBytes(StandardCharsets.UTF_8)); }
@@ -67,8 +68,9 @@ public class AuthService {
                     String name=identity.fullName()==null?"":java.text.Normalizer.normalize(identity.fullName(),java.text.Normalizer.Form.NFC).strip();
                     if(!validGoogleName(name))throw new GoogleFailure("profile_required");
                     a=store.createAccount(Account.builder().fullName(name).email(identity.email().strip()).normalizedEmail(normalized).role(AccountRole.CUSTOMER).status(AccountStatus.ACTIVE).emailVerified(true).googleSubject(identity.subject()).build());
-                }else{a=store.account(a.getAccountId(),true);}
+                }else{a=store.account(a.getAccountId(),true);if(!identity.subject().equals(a.getGoogleSubject()))throw new GoogleFailure("session_changed");}
                 if(!eligible(a))throw new GoogleFailure("account_unavailable");
+                String picture=GoogleAvatar.safe(identity.picture());if(picture!=null)a.setAvatarUrl(picture);
                 return create(a,UUID.randomUUID(),null,clock.instant().plus(Duration.ofDays(7)).truncatedTo(java.time.temporal.ChronoUnit.MILLIS));
             });
         } catch(org.springframework.dao.DataIntegrityViolationException e) {
@@ -78,9 +80,11 @@ public class AuthService {
             // The failed transaction has rolled back, including a possible Account insert.
             Account linked=tx.execute(s->store.google(identity.subject()));
             if(linked==null)throw new GoogleFailure("existing_account");
-            return tx.execute(s->{var a=store.account(linked.getAccountId(),true);if(!eligible(a))throw new GoogleFailure("account_unavailable");return create(a,UUID.randomUUID(),null,clock.instant().plus(Duration.ofDays(7)).truncatedTo(java.time.temporal.ChronoUnit.MILLIS));});
+            return tx.execute(s->{var a=store.account(linked.getAccountId(),true);if(!eligible(a)||!identity.subject().equals(a.getGoogleSubject()))throw new GoogleFailure("account_unavailable");return create(a,UUID.randomUUID(),null,clock.instant().plus(Duration.ofDays(7)).truncatedTo(java.time.temporal.ChronoUnit.MILLIS));});
         }
-    }    private Session create(Account a,UUID family,Long parent,Instant expires) {
+    }
+    Session replacement(Account a,Instant expires){store.reload(a);return create(a,UUID.randomUUID(),null,expires);}
+    private Session create(Account a,UUID family,Long parent,Instant expires) {
         String raw=randomToken();
         store.insert(AuthSession.builder().accountId(a.getAccountId()).tokenFamilyId(family).parentAuthSessionId(parent)
             .refreshTokenHash(hash(raw)).status(AuthSessionStatus.ACTIVE).expiresAt(LocalDateTime.ofInstant(expires,ZoneOffset.UTC)).build());
@@ -91,8 +95,10 @@ public class AuthService {
         Session result=tx.execute(s->{
             AuthSession old=store.token(hash(raw));if(old==null)return null;
             UUID family=old.getTokenFamilyId();store.lockFamily(family);old=store.token(hash(raw));
-            if(old.getStatus()==AuthSessionStatus.USED) {store.revoke(family,now());return null;}
             Account a=store.account(old.getAccountId(),true);
+            // Account-wide security changes do not take a family lock. Re-read after waiting on Account.
+            store.reloadSession(old);
+            if(old.getStatus()==AuthSessionStatus.USED) {store.revoke(family,now());return null;}
             if(old.getStatus()!=AuthSessionStatus.ACTIVE||!old.getExpiresAt().isAfter(now())||!eligible(a)) {store.revoke(family,now());return null;}
             old.setStatus(AuthSessionStatus.USED);old.setUsedAt(now());store.flush();
             return create(a,family,old.getAuthSessionId(),old.getExpiresAt().toInstant(ZoneOffset.UTC));

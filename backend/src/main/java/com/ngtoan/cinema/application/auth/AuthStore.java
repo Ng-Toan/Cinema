@@ -15,4 +15,7 @@ public interface AuthStore {
     void insert(AuthSession session);
     void flush();
     void revoke(UUID family, java.time.LocalDateTime now);
+    void revokeAccount(long account,java.time.LocalDateTime now);
+    void reload(Account account);
+    void reloadSession(AuthSession session);
 }

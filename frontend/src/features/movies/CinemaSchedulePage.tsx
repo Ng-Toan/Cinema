@@ -2,8 +2,6 @@ import { useEffect, useState } from 'react'
 import { useQuery } from '@tanstack/react-query'
 import { Link, useSearchParams } from 'react-router-dom'
 import { CalendarDays, ChevronLeft, ChevronRight, Clock3 } from 'lucide-react'
-import { SiteHeader } from '../../shared/navigation/SiteHeader'
-import { SiteFooter } from '../../shared/navigation/SiteFooter'
 import { dataSource } from '../../shared/data/config'
 import { catalogueApi } from './catalogueApi'
 import { calendarDay, cinemaDayRows, cinemaWeek, isCalendarDate, loadCinemaSchedule, vietnamToday } from './cinemaSchedule'
@@ -22,7 +20,7 @@ export default function CinemaSchedulePage() {
   const rows = cinemaDayRows(query.data || [], selected), count = rows.reduce((sum, row) => sum + row.showtimes.length, 0)
   useEffect(() => { const timer = setInterval(() => setNow(Date.now()), 15000); return () => clearInterval(timer) }, [])
   function choose(date: string) { const next = new URLSearchParams(params); next.set('date', date); setParams(next) }
-  return <div className="cinema-schedule-page"><SiteHeader /><main className="cinema-schedule-main">
+  return <div className="cinema-schedule-page"><main className="cinema-schedule-main">
     <div className="cinema-schedule-heading"><div><p className="eyebrow">CINEMA / HẸN NHAU Ở RẠP</p><h1>Lịch chiếu tại Cinema</h1><p>Chọn một ngày. Tìm câu chuyện dành cho bạn.</p></div><CalendarDays size={44} strokeWidth={1.2} aria-hidden="true" /></div>
     {dataSource === 'mock' && <p className="cinema-schedule-note">Lịch chiếu demo · Thời gian và phòng chiếu minh họa, chưa phải lịch bán vé thật.</p>}
     <section className="cinema-calendar" aria-label="Lịch chiếu theo tuần">
@@ -45,5 +43,5 @@ export default function CinemaSchedulePage() {
         </div>
       </article>)}</div>}
     </section>
-  </main><SiteFooter /></div>
+  </main></div>
 }

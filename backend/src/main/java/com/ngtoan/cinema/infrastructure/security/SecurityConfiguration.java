@@ -29,12 +29,20 @@ public class SecurityConfiguration {
         csrf.setCookieCustomizer(c->c.httpOnly(true).secure(secure).sameSite(sameSite).path("/api/auth"));
         return http.authorizeHttpRequests(auth -> auth
                 .requestMatchers("/actuator/health","/api/auth/csrf","/api/auth/google/capability").permitAll()
+                .requestMatchers(org.springframework.http.HttpMethod.POST,"/api/auth/password-reset/otp","/api/auth/password-reset/verify","/api/auth/password-reset/complete").permitAll()
                 .requestMatchers(org.springframework.http.HttpMethod.POST,"/api/auth/login","/api/auth/refresh","/api/auth/logout","/api/auth/google/start","/api/auth/google/complete","/api/auth/google/cancel","/api/auth/google/finish","/api/auth/registration/otp","/api/auth/registration/otp/verify","/api/auth/register").permitAll()
-                .requestMatchers("/api/admin/**").hasRole("ADMIN").anyRequest().authenticated())
+                .requestMatchers("/api/auth/me").authenticated()
+                .requestMatchers("/api/admin/**").hasRole("ADMIN")
+                .anyRequest().hasRole("CUSTOMER"))
                 .oauth2ResourceServer(o->o.jwt(j->j.decoder(decoder).jwtAuthenticationConverter(authConverter)))
                 .cors(c->c.configurationSource(source))
-                .csrf(c->c.csrfTokenRepository(csrf).csrfTokenRequestHandler(new CsrfTokenRequestAttributeHandler())
-                    .ignoringRequestMatchers("/api/auth/registration/otp","/api/auth/registration/otp/verify","/api/auth/register"))
+                .csrf(c->{c.csrfTokenRepository(csrf).csrfTokenRequestHandler(new CsrfTokenRequestAttributeHandler())
+                    .ignoringRequestMatchers("/api/auth/registration/otp","/api/auth/registration/otp/verify","/api/auth/register");
+                    // Resource-server defaults ignore all bearer requests. Cookie/session changes still need CSRF.
+                    c.addObjectPostProcessor(new org.springframework.security.config.ObjectPostProcessor<org.springframework.security.web.csrf.CsrfFilter>(){
+                        public <O extends org.springframework.security.web.csrf.CsrfFilter> O postProcess(O filter){filter.setRequireCsrfProtectionMatcher(r->org.springframework.security.web.csrf.CsrfFilter.DEFAULT_CSRF_MATCHER.matches(r)&&!java.util.Set.of("/api/auth/registration/otp","/api/auth/registration/otp/verify","/api/auth/register").contains(r.getRequestURI().substring(r.getContextPath().length())));return filter;}
+                    });
+                })
                 .sessionManagement(s->s.sessionCreationPolicy(org.springframework.security.config.http.SessionCreationPolicy.STATELESS))
                 .exceptionHandling(e->e.authenticationEntryPoint((req,res,ex)->res.setStatus(401)).accessDeniedHandler((req,res,ex)->res.setStatus(403))).build();
     }

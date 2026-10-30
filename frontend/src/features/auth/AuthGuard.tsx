@@ -7,6 +7,7 @@ export function AuthGuard({ children, admin = false }: { children: ReactNode; ad
   if (auth.status === 'restoring') return null
   if (auth.status === 'network-error') return <main role="alert">Chưa thể khôi phục phiên. Kiểm tra kết nối.<button onClick={() => void refreshSession().catch(() => {})}>Thử lại</button></main>
   if (!auth.user) return <Navigate replace to={'/login?returnTo=' + encodeURIComponent(location.pathname + location.search)} />
-  if (admin && auth.user.role !== 'ADMIN') return <main role="alert">Bạn không có quyền quản trị.</main>
+  if (admin && auth.user.role !== 'ADMIN') return <Navigate replace to="/" />
+  if (!admin && auth.user.role === 'ADMIN') return <Navigate replace to="/admin" />
   return children
 }

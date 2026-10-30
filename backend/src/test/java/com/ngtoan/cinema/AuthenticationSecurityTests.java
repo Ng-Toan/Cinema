@@ -56,6 +56,24 @@ class AuthenticationSecurityTests extends SqlServerIntegrationSupport {
         auth.logout(session.refresh);
         mvc.perform(get("/api/auth/me").header("Authorization","Bearer "+token)).andExpect(status().isUnauthorized());
     }
+    @Test void customerAndAdminAreMutuallyExclusiveButShareSessionEndpoints() throws Exception {
+        String bearer="Bearer "+token();
+        var csrfResponse=mvc.perform(get("/api/auth/csrf")).andExpect(status().isOk()).andReturn().getResponse();
+        var csrfCookie=csrfResponse.getCookie("XSRF-TOKEN");assertThat(csrfCookie).isNotNull();
+        String csrfToken=com.jayway.jsonpath.JsonPath.read(csrfResponse.getContentAsString(),"$.token");
+        mvc.perform(get("/api/auth/account").header("Authorization",bearer)).andExpect(status().isOk());
+        mvc.perform(get("/api/customer/unimplemented").header("Authorization",bearer)).andExpect(status().isNotFound());
+        jdbc.update("UPDATE dbo.Account SET Role='ADMIN' WHERE AccountID=?",id);
+        mvc.perform(get("/api/auth/me").header("Authorization",bearer)).andExpect(status().isOk()).andExpect(jsonPath("$.role").value("ADMIN"));
+        mvc.perform(get("/api/admin/unimplemented").header("Authorization",bearer)).andExpect(status().isNotFound());
+        for(String path:List.of("/api/auth/account","/api/auth/account/password/status","/api/customer/unimplemented","/api/booking/unimplemented"))
+            mvc.perform(get(path).header("Authorization",bearer)).andExpect(status().isForbidden());
+        for(String path:List.of("/api/auth/account/password","/api/auth/account/password/setup","/api/auth/account/google/link","/api/customer/bookings"))
+            mvc.perform(post(path).cookie(csrfCookie).header("X-XSRF-TOKEN",csrfToken).header("Authorization",bearer).contentType("application/json").content("{}")).andExpect(status().isForbidden());
+        mvc.perform(patch("/api/auth/account").cookie(csrfCookie).header("X-XSRF-TOKEN",csrfToken).header("Authorization",bearer).contentType("application/json").content("{\"fullName\":\"Không được sửa\"}")).andExpect(status().isForbidden());
+        assertThat(jdbc.queryForObject("SELECT FullName FROM dbo.Account WHERE AccountID=?",String.class,id)).isEqualTo("Nguyễn An");
+        mvc.perform(post("/api/auth/refresh").cookie(csrfCookie).header("X-XSRF-TOKEN",csrfToken).cookie(new jakarta.servlet.http.Cookie("cinema_refresh",session.refresh))).andExpect(status().isOk()).andExpect(jsonPath("$.user.role").value("ADMIN"));
+    }
     @Test void loginRateLimitIsGenericAndIncludesRetryAfter() throws Exception {
         String unknown="missing-"+UUID.randomUUID()+"@example.test";
         for(int i=0;i<10;i++)mvc.perform(post("/api/auth/login").with(csrf()).contentType("application/json").content("{\"email\":\""+unknown+"\",\"password\":\"secret-wrong-password\"}"))

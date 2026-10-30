@@ -27,7 +27,7 @@ async function setup(role = 'CUSTOMER') {
     return route.fulfill({ status: 403, json: {} })
   })
   const page = await context.newPage(); await page.goto(base + '/login'); await page.getByRole('button', { name: 'Đăng nhập', exact: true }).waitFor(); await delay(150)
-  return { context, page, calls, expire() { token++ }, setOutage(value) { outage = value } }
+  return { context, page, calls, expire() { token++ }, setOutage(value) { outage = value }, setRole(value) { user.role = value } }
 }
 async function login(page) { await page.evaluate(async path => (await import(path)).loginSession('an@example.test', 'Password12345'), path) }
 test('successful login remembers only the server email after logout and reload; failed login cannot replace it', async () => {
@@ -60,7 +60,10 @@ test('real form errors, reload, memory-only credentials and cross-tab logout', a
     assert.equal(await page.evaluate(() => [...Object.values(localStorage), ...Object.values(sessionStorage)].some(x => x.includes('memory-token'))), false)
     await page.reload(); await page.getByRole('link', { name: 'Tài khoản của Nguyễn An' }).waitFor()
     const second = await context.newPage(); await second.goto(base + '/account'); await second.getByRole('heading', { name: 'Nguyễn An', exact: true }).waitFor()
-    await page.getByRole('button', { name: 'Đăng xuất', exact: true }).click(); await second.getByRole('button', { name: 'Đăng nhập', exact: true }).waitFor()
+    await Promise.all([
+      page.waitForResponse(response => new URL(response.url()).pathname === '/api/auth/logout' && response.status() === 204),
+      page.getByRole('button', { name: 'Đăng xuất', exact: true }).click(),
+    ]); await second.getByRole('button', { name: 'Đăng nhập', exact: true }).waitFor()
     assert.equal(calls.logout, 1)
   } finally { await context.close() }
 })
@@ -87,7 +90,7 @@ test('live role controls admin even with demo admin data and demo session storag
     const { context, page } = await setup(role)
     try {
       await login(page); await page.evaluate(() => sessionStorage.setItem('cinema.demo.session.v1', '{"kind":"demo"}')); await page.goto(base + '/admin')
-      if (role === 'CUSTOMER') await page.getByRole('alert').filter({ hasText: 'không có quyền quản trị' }).waitFor()
+      if (role === 'CUSTOMER') { await page.waitForURL(base + '/'); assert.equal(await page.locator('.cinema-admin').count(), 0) }
       else await page.locator('.cinema-admin main h1').waitFor()
     } finally { await context.close() }
   }
@@ -161,5 +164,47 @@ test('reload restores private routes without a custom waiting page or private co
     release()
     await page.getByRole('heading', { name: 'Nguyễn An', exact: true }).waitFor()
     assert.equal(await page.evaluate(() => getComputedStyle(document.documentElement).backgroundColor), 'rgb(241, 239, 231)')
+  } finally { await context.close() }
+})
+
+test('Admin password login ignores customer returnTo; restored Admin never mounts customer routes and can sign out', async () => {
+  const { context, page } = await setup('ADMIN')
+  try {
+    await page.goto(base + '/login?returnTo=%2Fbooking%3FshowtimeId%3D123')
+    await page.getByLabel('Email', { exact: true }).fill('an@example.test')
+    await page.getByLabel('Mật khẩu', { exact: true }).fill('Password12345')
+    await page.getByRole('button', { name: 'Đăng nhập', exact: true }).click()
+    await page.waitForURL(base + '/admin'); await page.locator('.cinema-admin').waitFor()
+    await context.addInitScript(() => {
+      window.__customerPaint = false
+      new MutationObserver(() => {
+        if (document.querySelector('.cinema-site-header,.homepage-main,.customer-app,.movie-page,.account-profile-page,.auth-page')) window.__customerPaint = true
+      }).observe(document, { childList: true, subtree: true })
+    })
+    for (const route of ['/', '/movies/123', '/showtimes', '/booking', '/payment/123', '/orders', '/account', '/notifications', '/news', '/info/about', '/missing', '/login', '/register', '/forgot-password', '/reset-password']) {
+      await page.goto(base + route); await page.waitForURL(base + '/admin'); await page.locator('.cinema-admin').waitFor()
+      assert.equal(await page.locator('.site-layout,.cinema-site-header,.cinema-site-footer').count(), 0)
+      assert.equal(await page.evaluate(() => window.__customerPaint), false, route + ' must not flash customer UI')
+    }
+    assert.equal(await page.locator('.sidebar>footer button[aria-label="Đăng xuất"]').count(), 1)
+    assert.equal(await page.locator('.app-footer button[aria-label="Đăng xuất"]').count(), 0)
+    assert.equal(await page.locator('.sidebar>footer button[aria-label="Thông tin bản thử"]').count(), 0)
+    await page.getByRole('button', { name: 'Đăng xuất', exact: true }).click()
+    await page.waitForURL(url => url.pathname === '/login'); await page.getByRole('button', { name: 'Đăng nhập', exact: true }).waitFor()
+  } finally { await context.close() }
+})
+
+test('live role refresh synchronizes role separation across tabs in both directions', async () => {
+  const fixture = await setup(), { context, page } = fixture
+  try {
+    await login(page); await page.goto(base + '/')
+    const other = await context.newPage(); await other.goto(base + '/')
+    await other.getByRole('link', { name: 'Tài khoản của Nguyễn An', exact: true }).waitFor()
+    fixture.setRole('ADMIN')
+    await page.evaluate(async path => (await import(path)).refreshSession(true), path)
+    for (const tab of [page, other]) { await tab.waitForURL(base + '/admin'); await tab.locator('.cinema-admin').waitFor() }
+    fixture.setRole('CUSTOMER')
+    await page.evaluate(async path => (await import(path)).refreshSession(true), path)
+    for (const tab of [page, other]) { await tab.waitForURL(base + '/'); await tab.locator('.site-header--home').waitFor(); assert.equal(await tab.locator('.cinema-admin').count(), 0) }
   } finally { await context.close() }
 })

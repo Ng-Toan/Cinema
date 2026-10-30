@@ -21,7 +21,16 @@ import java.time.LocalDate;
 @Getter
 @NoArgsConstructor(access = AccessLevel.PROTECTED)
 @DynamicInsert
+@org.hibernate.annotations.DynamicUpdate
 public class Account {
+    @Setter
+    @Column(name = "SecurityVersion", nullable = false, columnDefinition = "bigint")
+    private long securityVersion;
+
+    @Setter
+    @JdbcTypeCode(SqlTypes.VARCHAR)
+    @Column(name = "AvatarUrl", columnDefinition = "varchar(512)", length = 512)
+    private String avatarUrl;
     @Id
     @GeneratedValue(strategy = GenerationType.IDENTITY)
     @Column(name = "AccountID", nullable = false, columnDefinition = "bigint")

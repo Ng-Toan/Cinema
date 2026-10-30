@@ -1,33 +1,44 @@
 import axios from 'axios'
 import { useSyncExternalStore } from 'react'
-import { safeReturnTo } from './returnTo'
+import { loginDestination, safeReturnTo } from './returnTo'
 import { rememberEmail } from './rememberedEmail'
 
 export const realAuth = (import.meta.env.VITE_CINEMA_AUTH_SOURCE ?? 'api') === 'api'
 if (!['api', 'demo'].includes(import.meta.env.VITE_CINEMA_AUTH_SOURCE ?? 'api')) throw new Error('Nguồn xác thực không hợp lệ')
-export type User = { accountId: string; fullName: string; email: string; role: 'CUSTOMER' | 'ADMIN' }
-type Credentials = { accessToken: string; expiresAt: string; user: User }
-type State = { status: 'restoring' | 'anonymous' | 'authenticated' | 'network-error'; user: User | null; logoutFailed?: boolean }
+export type User = { accountId: string; fullName: string; email: string; role: 'CUSTOMER' | 'ADMIN'; phone?: string | null; dateOfBirth?: string | null; emailVerified?: boolean; hasPassword?: boolean; googleLinked?: boolean; avatarUrl?: string | null; profileVersion?: number }
+type Credentials = { accessToken: string; expiresAt: string; user: User; sessionFamily?:string; replacesFamily?:string|null }
+type State = { status: 'restoring' | 'anonymous' | 'authenticated' | 'network-error'; user: User | null; logoutFailed?: boolean; notice?:string }
 const http = axios.create({ baseURL: import.meta.env.VITE_API_BASE_URL, withCredentials: true, timeout: 15000 })
 let loggingOut = false
 let state: State = { status: realAuth ? 'restoring' : 'anonymous', user: null }
 let credentials: Credentials | null = null, epoch = 0, pending: Promise<void> | null = null
 const listeners = new Set<() => void>()
+// Retire only session-family identifiers in memory. Tokens/proofs are never persisted.
+const retiredFamilies=new Set<string>()
 const channel = typeof BroadcastChannel !== 'undefined' ? new BroadcastChannel('cinema.auth.v1') : null
 function emit() { listeners.forEach(listener => listener()) }
 function clear(status: State['status'] = 'anonymous') {
   epoch++; credentials = null; state = { status, user: null }; window.dispatchEvent(new Event('cinema:private-clear')); emit()
 }
+function passwordResultUnknown(){clear();state={...state,notice:'Chưa thể xác nhận kết quả đổi mật khẩu. Vui lòng đăng nhập lại để kiểm tra. Thao tác không được tự gửi lại.'};emit()}
 function accept(value: Credentials) {
   if (!value || typeof value.accessToken !== 'string' || typeof value.user?.accountId !== 'string' || !['CUSTOMER', 'ADMIN'].includes(value.user.role)) throw new Error('Phản hồi xác thực không hợp lệ')
   if (state.user?.accountId !== value.user.accountId) window.dispatchEvent(new Event('cinema:private-clear'))
   rememberEmail(value.user.email)
+  if(state.user?.accountId===value.user.accountId && (state.user.profileVersion??0)>(value.user.profileVersion??0))value={...value,user:state.user}
   credentials = value; state = { status: 'authenticated', user: value.user }; emit()
 }
 channel?.addEventListener('message', event => {
   if (!realAuth) return
   if (event.data?.type === 'logout' || event.data?.type === 'google-reset') { clear(); try { sessionStorage.removeItem('cinema.google.pending.v1') } catch { /* server still cancels obsolete grants */ } }
-  if (event.data?.type === 'session' && !loggingOut) { epoch++; accept(event.data.value) }
+  if(event.data?.type==='session-invalidated'&&typeof event.data.family==='string'&&credentials?.sessionFamily===event.data.family&&!retiredFamilies.has(event.data.family))clear()
+  if (event.data?.type === 'session' && !loggingOut && !retiredFamilies.has(event.data.value?.sessionFamily)) { epoch++; accept(event.data.value) }
+  if (event.data?.type === 'profile') applyProfile(event.data.user)
+  if(event.data?.type==='session-replaced'&&typeof event.data.previousFamily==='string'&&event.data.value?.replacesFamily===event.data.previousFamily){
+    retiredFamilies.add(event.data.previousFamily)
+    if(!loggingOut&&credentials?.sessionFamily===event.data.previousFamily&&state.user?.accountId===event.data.value?.user?.accountId&&!retiredFamilies.has(event.data.value?.sessionFamily)){epoch++;accept(event.data.value);window.dispatchEvent(new Event('cinema:private-clear'))}
+  }
+  if(event.data?.type==='session-lost'&&typeof event.data.previousFamily==='string'){retiredFamilies.add(event.data.previousFamily);if(credentials?.sessionFamily===event.data.previousFamily)passwordResultUnknown()}
 })
 async function lock<T>(action: () => Promise<T>): Promise<T> {
   if (navigator.locks && channel) return navigator.locks.request('cinema.auth.cookie', action)
@@ -51,7 +62,7 @@ export async function refreshSession(force = false) {
       accept(response.data); channel?.postMessage({ type: 'session', value: response.data })
     } catch (error) {
       if (generation === epoch) {
-        if (axios.isAxiosError(error) && error.response?.status === 401) { clear(); channel?.postMessage({ type: 'logout' }) }
+        if (axios.isAxiosError(error) && error.response?.status === 401) { clear(); channel?.postMessage({ type: 'session-invalidated',family:before?.sessionFamily }) }
         else { credentials = null; state = { status: 'network-error', user: null }; emit() }
       }
       throw error
@@ -83,6 +94,63 @@ export function getAccessToken() { return credentials?.accessToken }
 export function getAuthEpoch() { return epoch }
 export function useAuth() { return useSyncExternalStore(listener => { listeners.add(listener); return () => { listeners.delete(listener) } }, () => state) }
 export function restoreSession() { if (realAuth && !googleReturnOutcome()) void refreshSession().catch(() => { /* state displays recovery failure */ }) }
+
+function applyProfile(user: User) {
+  if(!credentials || state.user?.accountId!==user.accountId || (state.user.profileVersion??0)>(user.profileVersion??0))return
+  credentials={...credentials,user};state={...state,user};emit()
+}
+export async function accountRequest<T>(path='',body?: unknown,method: 'GET'|'POST'|'PATCH'='POST',signOut=false): Promise<T> {
+  await refreshSession()
+  return lock(async()=>{
+    const generation=epoch,requestFamily=credentials?.sessionFamily
+    if(!credentials)throw new Error('Vui lòng đăng nhập lại.')
+    const token=method==='GET'?null:await csrf()
+    let response
+    try{response=await http.request<T>({url:'/api/auth/account'+path,method,data:body,headers:{Authorization:'Bearer '+credentials.accessToken,...(token?{[token.headerName]:token.token}:{})}})}
+    catch(error){
+      if(generation===epoch && axios.isAxiosError(error) && (!error.response || error.response.status>=500)){
+        // Read after an ambiguous mutation; never repeat password/link/unlink requests automatically.
+        try{const current=await http.get<User>('/api/auth/account',{headers:{Authorization:'Bearer '+credentials.accessToken}});if(generation===epoch){applyProfile(current.data);channel?.postMessage({type:'profile',user:current.data})}}
+        catch(readError){if(generation===epoch&&axios.isAxiosError(readError)&&readError.response?.status===401){clear();channel?.postMessage({type:'session-invalidated',family:requestFamily})}}
+      }
+      throw error
+    }
+    if(generation!==epoch)throw new Error('Phiên đã thay đổi. Vui lòng tải lại trạng thái.')
+    if(signOut){clear();channel?.postMessage({type:'logout'})}
+    return response.data
+  })
+}
+export async function loadAccount(){const generation=epoch;const user=await accountRequest<User>('',undefined,'GET');if(generation===epoch)applyProfile(user);return user}
+export async function saveAccount(fields: unknown){const user=await accountRequest<User>('',fields,'PATCH');applyProfile(user);channel?.postMessage({type:'profile',user});return user}
+export async function completeAccountGoogle(){const result=await accountRequest<{passwordReady:boolean;user:User|null}>('/google/complete');if(result.user){applyProfile(result.user);channel?.postMessage({type:'profile',user:result.user})}return result}
+export async function changeAccountPassword(path:'/password'|'/password/setup',body:unknown):Promise<void>{
+  await refreshSession()
+  return lock(async()=>{
+    const generation=epoch,before=credentials,previousFamily=before?.sessionFamily
+    if(!before||!previousFamily)throw new Error('Vui lòng tải lại phiên trước khi thay đổi mật khẩu.')
+    const token=await csrf()
+    if(generation!==epoch)throw new Error('Phiên đã thay đổi. Vui lòng kiểm tra lại tài khoản.')
+    try{
+      const response=await http.post<Credentials>('/api/auth/account'+path,body,{headers:{Authorization:'Bearer '+before.accessToken,[token.headerName]:token.token}})
+      if(generation!==epoch)throw new Error('Phiên đã thay đổi. Vui lòng đăng nhập lại để xác nhận kết quả.')
+      const value=response.data
+      if(!value?.sessionFamily||value.sessionFamily===previousFamily||value.replacesFamily!==previousFamily||value.user?.accountId!==before.user.accountId||typeof value.accessToken!=='string')throw new Error('Không nhận được phiên thay thế hợp lệ.')
+      retiredFamilies.add(previousFamily);epoch++;accept(value);window.dispatchEvent(new Event('cinema:private-clear'))
+      channel?.postMessage({type:'session-replaced',previousFamily,value})
+    }catch(error){
+      const ambiguous=!axios.isAxiosError(error)||!error.response||error.response.status>=500||error.response.status===401
+      if(ambiguous&&generation===epoch){retiredFamilies.add(previousFamily);passwordResultUnknown();channel?.postMessage({type:'session-lost',previousFamily});throw new Error('Chưa thể xác nhận kết quả đổi mật khẩu. Phiên hiện tại đã kết thúc; hãy đăng nhập lại để kiểm tra. Không tự gửi lại thao tác.',{cause:error})}
+      throw error
+    }
+  })
+}
+export async function startAccountGoogle(path:'/google/link'|'/password/reauth',currentPassword?:string){
+  const result=await accountRequest<{authorizationPath:string}>(path,{currentPassword})
+  if(result.authorizationPath!=='/oauth2/authorization/google')throw new Error('Chưa thể mở Google.')
+  window.location.assign(new URL(result.authorizationPath,http.defaults.baseURL||window.location.origin).href)
+}
+export async function resetRequest<T>(path:string,body:unknown):Promise<T>{return (await post('/api/auth/password-reset'+path,body)).data}
+export function resetCompleted(email:string){if(state.user?.email.toUpperCase()===email.trim().toUpperCase()){clear();channel?.postMessage({type:'logout'})}}
 
 export function googleReturnOutcome(): 'complete' | 'cancelled' | 'failed' | null {
   if (!realAuth || window.location.pathname !== '/login') return null
@@ -130,7 +198,7 @@ export function completeGoogle(fullName?: string): Promise<string> {
     clear(); channel?.postMessage({ type: 'google-reset' }); accept(response.data); channel?.postMessage({ type: 'session', value: response.data })
     try { sessionStorage.removeItem('cinema.google.pending.v1') } catch { /* no credential persisted */ }
     if (marker) await post('/api/auth/google/finish').catch(() => { /* bounded server TTL also removes the transient grant */ })
-    return response.data.user.role !== 'ADMIN' && /^\/admin([/?#]|$)/.test(target) ? '/' : target
+    return loginDestination(response.data.user.role, target)
   }).finally(() => { googleCompletion = null })
   return googleCompletion
 }

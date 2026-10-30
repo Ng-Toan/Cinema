@@ -9,7 +9,7 @@ import java.util.concurrent.*;
 import static org.assertj.core.api.Assertions.*;
 
 class GoogleAccountIntegrationTests extends SqlServerIntegrationSupport {
-    @Autowired AuthService auth;@Autowired JdbcTemplate jdbc;
+    @Autowired AuthService auth;@Autowired JdbcTemplate jdbc;@Autowired GoogleFlows flows;
     String prefix,email,subject;
     @BeforeEach void setup(){prefix="google-"+UUID.randomUUID();email=prefix+"@example.test";subject=UUID.randomUUID().toString();}
     @AfterEach void clean(){jdbc.update("DELETE dbo.AuthSession WHERE AccountID IN (SELECT AccountID FROM dbo.Account WHERE Email LIKE ?)",prefix+"%");jdbc.update("DELETE dbo.Account WHERE Email LIKE ?",prefix+"%");}
@@ -24,6 +24,16 @@ class GoogleAccountIntegrationTests extends SqlServerIntegrationSupport {
         assertThat(again.user.accountId()).isEqualTo(first.user.accountId());assertThat(again.user.email()).isEqualTo(email);assertThat(again.user.fullName()).isEqualTo("Nguyễn An");assertThat(again.user.role()).isEqualTo("ADMIN");
         auth.logout(again.refresh);assertThatThrownBy(()->auth.current(id,again.family)).isInstanceOf(AuthFailure.class);
         jdbc.update("UPDATE dbo.Account SET Status='LOCKED' WHERE AccountID=?",id);denied("account_unavailable",()->auth.googleLogin(identity()));
+    }
+    @Test void adminGoogleCompletionAlwaysTargetsAdminInsteadOfCustomerReturnTo(){
+        var first=auth.googleLogin(identity());
+        jdbc.update("UPDATE dbo.Account SET Role='ADMIN' WHERE AccountID=?",Long.parseLong(first.user.accountId()));
+        String id=flows.begin(null,null,"/orders");var flow=flows.find(id);
+        flows.authorize(flow);flows.validating(flow);flows.verified(flow,identity());
+        var complete=flows.complete(id,null);
+        assertThat(complete.returnTo).isEqualTo("/admin");
+        assertThat(complete.session.user.role()).isEqualTo("ADMIN");
+        flows.forget(id);
     }
     @Test void rejectsUnverifiedInvalidOrMissingIdentityAndRequiresRealName(){
         denied("invalid_identity",()->auth.googleLogin(new GoogleIdentity(subject,email,false,"An")));

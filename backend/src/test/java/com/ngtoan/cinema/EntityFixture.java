@@ -43,6 +43,9 @@ final class EntityFixture {
         registration.setClientIp("127.0.0.1");registration.setCodeHash(hash);registration.setStatus("ACTIVE");
         registration.setExpiresAt(now.plusMinutes(5));registration.setResendAt(now.plusMinutes(1));
         registration.setCreatedAt(now);registration.setUpdatedAt(now);save(registration);em.refresh(account);
+        var reset=new PasswordResetChallenge();reset.setChallengeId(UUID.randomUUID());reset.setAccountId(account.getAccountId());
+        reset.setNormalizedEmail(suffix+"@example.test");reset.setClientIp("127.0.0.1");reset.setCodeHash(hash);reset.setStatus("ACTIVE");
+        reset.setCreatedAt(now);reset.setExpiresAt(now.plusMinutes(5));reset.setResendAt(now.plusMinutes(1));save(reset);
         var room = save(Room.builder().name("Phòng " + suffix).status(RoomStatus.ACTIVE).build());
         var type = save(SeatType.builder().name("Ghế " + suffix).build());
         var seat = save(Seat.builder().roomId(room.getRoomId()).seatTypeId(type.getSeatTypeId())

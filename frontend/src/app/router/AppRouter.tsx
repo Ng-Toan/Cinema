@@ -1,9 +1,10 @@
+import { realAuth, useAuth } from '../../features/auth/realSession'
 import { AuthGuard } from '../../features/auth/AuthGuard'
 import { lazy, Suspense, useEffect } from 'react'
 import { BrowserRouter, Link, Route, Routes, useLocation } from 'react-router-dom'
 import type { Location } from 'react-router-dom'
 import { DemoNotice } from '../../shared/data/DemoNotice'
-import { SiteFooter } from '../../shared/navigation/SiteFooter'
+import { SiteLayout } from '../../shared/navigation/SiteLayout'
 const BookingPage = lazy(() => import('../../features/customer/BookingPage'))
 const OrdersPage = lazy(() => import('../../features/customer/OrdersPage'))
 const AccountPage = lazy(() => import('../../features/customer/AccountContentPages').then(m => ({ default: m.AccountPage })))
@@ -23,11 +24,13 @@ function NotFoundPage() {
       <h1>Không tìm thấy trang</h1>
       <p>Đường dẫn này không tồn tại.</p>
       <Link to="/">Về trang chủ</Link>
-    </main><SiteFooter /></>
+    </main></>
   )
 }
 
 function RouterContent() {
+  const auth = useAuth()
+  const isAdmin = realAuth && auth.user?.role === 'ADMIN'
   const location = useLocation()
   const background = (location.state as { backgroundLocation?: Location } | null)?.backgroundLocation
   const isAuth = /^\/(login|register|forgot-password|reset-password)$/.test(location.pathname)
@@ -57,8 +60,8 @@ function RouterContent() {
   }, [routeLocation.hash])
   return <Suspense fallback={null}>
       <Routes location={routeLocation}>
+        <Route element={<SiteLayout />}>
         <Route path="/" element={<HomePage />} />
-        <Route path="/admin/*" element={<AuthGuard admin><AdminPage /></AuthGuard>} />
         <Route path="/login" element={<AuthPage />} />
         <Route path="/register" element={<AuthPage />} />
         <Route path="/forgot-password" element={<AuthPage />} />
@@ -75,9 +78,11 @@ function RouterContent() {
         <Route path="/news/:articleId" element={<NewsPage />} />
         <Route path="/info/:slug" element={<InfoPage />} />
         <Route path="*" element={<NotFoundPage />} />
+        </Route>
+        <Route path="/admin/*" element={<AuthGuard admin><AdminPage /></AuthGuard>} />
       </Routes>
-      {isAuth && background && <AuthPage modal />}
-      <DemoNotice />
+      {isAuth && background && !isAdmin && <AuthPage modal />}
+      {(!realAuth || auth.status === 'anonymous' || auth.user?.role === 'CUSTOMER') && <DemoNotice />}
     </Suspense>
 }
 

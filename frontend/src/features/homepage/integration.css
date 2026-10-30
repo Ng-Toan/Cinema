@@ -9,7 +9,9 @@
   .quick-booking h2 { font-size:36px; }
   .quick-booking p { font-size:15px; line-height:1.65; }
   button:disabled { opacity:.45; cursor:default; }
-  :scope[data-motion-suspended] *, :scope:has(dialog[open]) * { animation-play-state:paused!important; }
+  .homepage-content[data-motion-suspended] *, :scope:has(dialog[open]) * { animation-play-state:paused!important; }
 }
 body:has(.auth-dialog[open]),body:has(.quick-booking[open]) { overflow:hidden; }
 body:has(.auth-dialog[open]) .cinema-home * { animation-play-state:paused!important; }
+
+.cinema-home .homepage-content{display:contents}

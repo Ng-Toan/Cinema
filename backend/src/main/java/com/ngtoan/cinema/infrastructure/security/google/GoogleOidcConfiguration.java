@@ -75,15 +75,20 @@ public class GoogleOidcConfiguration {
                     var f=(GoogleFlows.Flow)req.getAttribute(GoogleAuthorizationRequests.FLOW_ATTRIBUTE);
                     try{
                         var user=(OidcUser)authentication.getPrincipal();
-                        flows.verified(f,new GoogleIdentity(user.getSubject(),user.getEmail(),Boolean.TRUE.equals(user.getEmailVerified()),user.getFullName()));
-                        redirect(res,policy.getFrontendOrigin()+"/login?google=complete");
-                    }catch(Exception e){flows.fail(f);res.addHeader("Set-Cookie",cookies.flow("",true));redirect(res,policy.getFrontendOrigin()+"/login?google=failed");}
+                        flows.verified(f,new GoogleIdentity(user.getSubject(),user.getEmail(),Boolean.TRUE.equals(user.getEmailVerified()),user.getFullName(),user.getPicture(),user.getAuthenticatedAt()));
+                        GoogleCallbackDiagnostics.event(GoogleCallbackDiagnostics.Stage.CALLBACK,GoogleCallbackDiagnostics.Code.VERIFIED,f);
+                        redirect(res,policy.getFrontendOrigin()+flows.returnPath(f,"complete"));
+                    }catch(Exception e){var code=GoogleCallbackDiagnostics.classify(e);GoogleCallbackDiagnostics.event(GoogleCallbackDiagnostics.Stage.CALLBACK,code,f);flows.fail(f);res.addHeader("Set-Cookie",cookies.flow("",true));redirect(res,policy.getFrontendOrigin()+GoogleCallbackDiagnostics.failurePath(flows,f,code));}
                     finally{SecurityContextHolder.clearContext();}
                 })
                 .failureHandler((req,res,error)->{
-                    var f=(GoogleFlows.Flow)req.getAttribute(GoogleAuthorizationRequests.FLOW_ATTRIBUTE);flows.fail(f);
+                    var f=(GoogleFlows.Flow)req.getAttribute(GoogleAuthorizationRequests.FLOW_ATTRIBUTE);
+                    var context=f!=null?f:flows.find(SessionCookies.flowId(req));
+                    var failure=req.getAttribute(GoogleAuthorizationRequests.FAILURE_ATTRIBUTE);
+                    var code=failure instanceof GoogleCallbackDiagnostics.Code c?c:GoogleCallbackDiagnostics.classify(error);
+                    GoogleCallbackDiagnostics.event(GoogleCallbackDiagnostics.Stage.CALLBACK,code,context);flows.fail(f);
                     if(f!=null)res.addHeader("Set-Cookie",cookies.flow("",true));SecurityContextHolder.clearContext();
-                    redirect(res,policy.getFrontendOrigin()+"/login?google="+("access_denied".equals(error instanceof OAuth2AuthenticationException e?e.getError().getErrorCode():"")?"cancelled":"failed"));
+                    redirect(res,policy.getFrontendOrigin()+GoogleCallbackDiagnostics.failurePath(flows,context,code));
                 }))
             .exceptionHandling(e->e.authenticationEntryPoint((r,s,x)->s.setStatus(401))).build();
     }

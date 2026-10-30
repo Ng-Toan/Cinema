@@ -10,7 +10,9 @@ REQUIRED = {'com.ngtoan.cinema.CinemaApplicationTests',
             'com.ngtoan.cinema.AuthenticationIntegrationTests', 'com.ngtoan.cinema.AuthenticationSecurityTests',
             'com.ngtoan.cinema.LoginLimiterTests',
             'com.ngtoan.cinema.GoogleAccountIntegrationTests', 'com.ngtoan.cinema.GoogleFlowTests',
-            'com.ngtoan.cinema.GoogleOidcProtocolTests'}
+            'com.ngtoan.cinema.GoogleOidcProtocolTests',
+            'com.ngtoan.cinema.AccountProfileSecurityTests', 'com.ngtoan.cinema.AccountBrowserIntegrationTests',
+            'com.ngtoan.cinema.GooglePasswordGrantTests', 'com.ngtoan.cinema.GoogleCallbackDiagnosticsTests'}
 
 def check_reports(directory):
     suites = [ET.parse(path).getroot() for path in Path(directory).glob('TEST-*.xml')]

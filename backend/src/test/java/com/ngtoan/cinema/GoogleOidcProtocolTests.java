@@ -52,7 +52,9 @@ class GoogleOidcProtocolTests {
                     var claims=new JWTClaimsSet.Builder().issuer(spec.mode.equals("issuer")?"https://wrong.example":provider()).audience(spec.mode.equals("audience")?"other-client":"test-google-client")
                         .issueTime(Date.from(Instant.now().minusSeconds(5))).expirationTime(Date.from(Instant.now().plusSeconds(spec.mode.equals("expired")?-300:300)))
                         .subject(spec.mode.equals("subject")?null:spec.subject).claim("email",spec.mode.equals("email")?null:spec.email).claim("email_verified",!spec.mode.equals("unverified"))
-                        .claim("name",spec.mode.equals("name")?null:"Nguyễn An").claim("nonce",spec.mode.equals("missing_nonce")?null:spec.mode.equals("nonce")?"wrong-test-nonce":spec.nonce).build();
+                        .claim("name",spec.mode.equals("name")?null:"Nguyễn An").claim("picture","https://lh3.googleusercontent.com/a/fake-provider-picture")
+                        .claim("auth_time",spec.mode.equals("no_auth_time")?null:Date.from(Instant.now().minusSeconds(spec.mode.equals("old_auth_time")?600:0)))
+                        .claim("nonce",spec.mode.equals("missing_nonce")?null:spec.mode.equals("nonce")?"wrong-test-nonce":spec.nonce).build();
                     var jwt=new SignedJWT(new JWSHeader.Builder(JWSAlgorithm.RS256).keyID(spec.mode.equals("jwk_error")?"unpublished-test-key":KEY.getKeyID()).build(),claims);jwt.sign(new RSASSASigner(spec.mode.equals("signature")?OTHER:KEY));
                     byte[] data=("{\"access_token\":\"test-provider-access-only\",\"token_type\":\"Bearer\",\"expires_in\":300,\"id_token\":\""+jwt.serialize()+"\"}").getBytes(StandardCharsets.UTF_8);
                     exchange.getResponseHeaders().set("Content-Type","application/json");exchange.sendResponseHeaders(200,data.length);exchange.getResponseBody().write(data);
@@ -91,6 +93,68 @@ class GoogleOidcProtocolTests {
     }
     Cookie complete(Grant g)throws Exception{
         return mvc.perform(post("/api/auth/google/complete").with(csrf()).cookie(g.cookie)).andExpect(status().isOk()).andExpect(jsonPath("$.returnTo").value("/orders")).andExpect(jsonPath("$.accessToken").doesNotExist()).andReturn().getResponse().getCookie("cinema_refresh");
+    }
+    // The owner policy trusts our verified OIDC completion, not a provider credential-entry timestamp.
+    @Test void googleOnlySetupAcceptsMissingOrOldAuthTimeAfterVerifiedOidcWithoutMaxAge()throws Exception{
+        for(String mode:List.of("no_auth_time","old_auth_time","ok")){
+            email=prefix+"-"+mode+"@example.test";subject=prefix+"-"+mode;
+            var created=auth.googleLogin(new GoogleIdentity(subject,email,true,"Nguyễn An"));long id=Long.parseLong(created.user.accountId());
+            var binding=security.prepare(id,created.family,AccountSecurity.Purpose.SET_PASSWORD,null,prefix);
+            String flow=flows.beginSecurity(null,binding,AccountSecurity.Purpose.SET_PASSWORD);var cookie=new Cookie(SessionCookies.FLOW,flow);
+            var redirect=mvc.perform(get("/oauth2/authorization/google").cookie(cookie)).andExpect(status().is3xxRedirection()).andReturn().getResponse();
+            var query=params(URI.create(redirect.getRedirectedUrl()).getRawQuery());assertThat(query.containsKey("max_age")).isFalse();assertThat(query.containsKey("claims")).isFalse();
+            var g=new Grant(cookie,query);var result=callback(g,mode);
+            assertThat(result.getResponse().getRedirectedUrl()).isEqualTo("http://localhost:5173/account?tab=security&google=complete");
+            assertThat(flows.completeSecurity(flow,id,created.family).passwordReady()).isTrue();
+            assertThat(flows.completeSecurity(flow,id,created.family).passwordReady()).isTrue(); // Readiness retry does not mint a new timestamp.
+            var replacement=security.setupRecent(id,created.family,"Password 12345","Password 12345");
+            assertThatThrownBy(()->auth.current(id,created.family)).isInstanceOf(AuthFailure.class);
+            assertThat(auth.current(id,replacement.family).hasPassword()).isTrue();assertThat(replacement.family).isNotEqualTo(created.family);
+        }
+    }
+    @Test void actualOidcLoginIssuesFiveMinutePasswordGrantAndRefreshDoesNotExtendIt()throws Exception{
+        var g=begin();callback(g,"no_auth_time");var refresh=complete(g);var session=auth.refresh(refresh.getValue());long id=Long.parseLong(session.user.accountId());
+        var initial=security.passwordStatus(id,session.family);assertThat(initial.passwordReady()).isTrue();
+        org.mockito.Mockito.doReturn(initial.expiresAt().minusSeconds(1)).when(clock).instant();
+        var child=auth.refresh(session.refresh);assertThat(security.passwordStatus(id,child.family).expiresAt()).isEqualTo(initial.expiresAt());
+        org.mockito.Mockito.doReturn(initial.expiresAt()).when(clock).instant();
+        assertThat(security.passwordStatus(id,child.family).passwordReady()).isFalse();
+        assertThatThrownBy(()->security.setupRecent(id,child.family,"Password 12345","Password 12345")).isInstanceOfSatisfying(GoogleFailure.class,e->assertThat(e.code).isEqualTo("google_verification_expired"));
+        assertThat(auth.current(id,child.family).hasPassword()).isFalse();
+        var binding=security.prepare(id,child.family,AccountSecurity.Purpose.SET_PASSWORD,null,prefix);String flow=flows.beginSecurity(null,binding,AccountSecurity.Purpose.SET_PASSWORD);var cookie=new Cookie(SessionCookies.FLOW,flow);
+        var redirect=mvc.perform(get("/oauth2/authorization/google").cookie(cookie)).andExpect(status().is3xxRedirection()).andReturn().getResponse();
+        callback(new Grant(cookie,params(URI.create(redirect.getRedirectedUrl()).getRawQuery())),"old_auth_time");
+        flows.completeSecurity(flow,id,child.family);assertThat(security.passwordStatus(id,child.family).passwordReady()).isTrue();
+    }
+    @Test void linkingUsesRealHttpOidcWithoutReplacingTheExistingCinemaSession()throws Exception{
+        jdbc.update("INSERT dbo.Account(FullName,Email,NormalizedEmail,Role,Status,PasswordHash,EmailVerified) VALUES(?,?,?,'CUSTOMER','ACTIVE',?,1)","Tên đã sửa",email,email.toUpperCase(Locale.ROOT),passwordEncoder.encode("Password 12345"));
+        var session=auth.login(email,"Password 12345",prefix);long id=Long.parseLong(session.user.accountId());
+        var binding=security.prepare(id,session.family,AccountSecurity.Purpose.LINK_GOOGLE,"Password 12345",prefix);
+        String flow=flows.beginSecurity(null,binding,AccountSecurity.Purpose.LINK_GOOGLE);var cookie=new Cookie(SessionCookies.FLOW,flow);
+        var redirect=mvc.perform(get("/oauth2/authorization/google").cookie(cookie)).andExpect(status().is3xxRedirection()).andReturn().getResponse();
+        var g=new Grant(cookie,params(URI.create(redirect.getRedirectedUrl()).getRawQuery()));
+        assertThat(callback(g,"ok").getResponse().getRedirectedUrl()).isEqualTo("http://localhost:5173/account?tab=links&google=complete");
+        var user=flows.completeSecurity(flow,id,session.family).user();assertThat(user.fullName()).isEqualTo("Tên đã sửa");assertThat(user.googleLinked()).isTrue();assertThat(user.avatarUrl()).isNotNull();
+        assertThat(auth.current(id,session.family).googleLinked()).isTrue();assertThat(jdbc.queryForObject("SELECT COUNT(*) FROM dbo.AuthSession WHERE AccountID=?",Integer.class,id)).isEqualTo(1);
+    }
+    @Autowired AccountSecurity security;@Autowired org.springframework.security.crypto.password.PasswordEncoder passwordEncoder;
+    @Test void setupCallbackDiagnosesSubjectSessionAndVersionWithoutGrantingPassword()throws Exception{
+        var created=auth.googleLogin(new GoogleIdentity(subject,email,true,"Nguyễn An"));long id=Long.parseLong(created.user.accountId());
+        for(String reason:List.of("subject","version","session")){
+            var binding=security.prepare(id,created.family,AccountSecurity.Purpose.SET_PASSWORD,null,prefix);
+            String flow=flows.beginSecurity(null,binding,AccountSecurity.Purpose.SET_PASSWORD);var cookie=new Cookie(SessionCookies.FLOW,flow);
+            var redirect=mvc.perform(get("/oauth2/authorization/google").cookie(cookie)).andExpect(status().is3xxRedirection()).andReturn().getResponse();
+            var g=new Grant(cookie,params(URI.create(redirect.getRedirectedUrl()).getRawQuery()));
+            String saved=subject;
+            if(reason.equals("subject"))subject=subject+"wrong";
+            if(reason.equals("version"))jdbc.update("UPDATE dbo.Account SET SecurityVersion=SecurityVersion+1 WHERE AccountID=?",id);
+            if(reason.equals("session"))auth.logout(created.refresh);
+            var result=callback(g,"ok");subject=saved;
+            String diagnostic=reason.equals("subject")?"SUBJECT_MISMATCH":reason.equals("version")?"SECURITY_VERSION_CHANGED":"SESSION_INVALID";
+            assertThat(result.getResponse().getRedirectedUrl()).isEqualTo("http://localhost:5173/account?tab=security&google=failed&google_error="+diagnostic);
+            assertThatThrownBy(()->flows.completeSecurity(flow,id,created.family)).isInstanceOf(reason.equals("session")?AuthFailure.class:GoogleFailure.class);
+        }
+        assertThat(jdbc.queryForObject("SELECT PasswordHash FROM dbo.Account WHERE AccountID=?",String.class,id)).isNull();
     }
     @Test void fullHttpOidcFlowUsesPkceNonceAndSameCinemaSessionWithoutHttpSession()throws Exception{
         for(String endpoint:List.of("start","complete","finish","cancel"))mvc.perform(post("/api/auth/google/"+endpoint).contentType("application/json").content("{}")).andExpect(status().isForbidden());

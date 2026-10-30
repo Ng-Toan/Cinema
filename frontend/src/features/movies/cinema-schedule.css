@@ -1,4 +1,4 @@
-.cinema-schedule-page{min-height:100dvh;background:#f1efe7;color:#242320;font-family:'Be Vietnam Pro',sans-serif}
+.cinema-schedule-page{background:#f1efe7;color:#242320;font-family:'Be Vietnam Pro',sans-serif}
 .cinema-schedule-page *{box-sizing:border-box}
 .cinema-schedule-main{width:min(1200px,100%);margin:0 auto;padding:48px 28px 80px;min-height:calc(100dvh - 180px)}
 .cinema-schedule-heading{display:flex;align-items:center;justify-content:space-between;gap:24px;margin-bottom:20px}

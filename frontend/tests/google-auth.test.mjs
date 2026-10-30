@@ -70,7 +70,7 @@ test('cancel is explicit and does not create a session; completion network error
 })
 test('missing Google name asks for profile instead of inventing data; customer returnTo cannot enter admin', async () => {
   const { context, page, calls } = await setup({ mode: 'name', returnTo: '/admin' })
-  try { await page.getByRole('button', { name: 'Tiếp tục với Google' }).click(); await page.getByLabel('Họ và tên', { exact: true }).fill('Tên thật'); await page.getByRole('button', { name: 'Hoàn tất đăng nhập' }).click(); await page.getByRole('link', { name: 'Tài khoản của Google User' }).waitFor(); assert.equal(new URL(page.url()).pathname, '/'); assert.equal(calls.sessions, 1) } finally { await context.close() }
+  try { await page.getByRole('button', { name: 'Tiếp tục với Google' }).click(); await page.getByLabel('Họ và tên', { exact: true }).fill('Tên thật'); await page.getByRole('button', { name: 'Hoàn tất đăng nhập' }).click(); await page.getByRole('link', { name: 'Tài khoản của Google User' }).waitFor(); await page.waitForURL(url => url.pathname === '/'); assert.equal(new URL(page.url()).pathname, '/'); assert.equal(calls.sessions, 1) } finally { await context.close() }
 })
 test('completed Google session synchronizes another tab and logout there cancels local authority', async () => {
   const { context, page } = await setup()
@@ -126,5 +126,15 @@ test('login and registration full pages have one shared header; old callback rou
     }
     await page.goto(base + '/auth/google/callback')
     await page.getByRole('heading', { name: 'Không tìm thấy trang', exact: true }).waitFor()
+  } finally { await context.close() }
+})
+
+test('Google Admin login always opens admin even with customer returnTo', async () => {
+  const { context, page, calls } = await setup({ role: 'ADMIN', returnTo: '/booking?showtimeId=123' })
+  try {
+    await page.getByRole('button', { name: 'Tiếp tục với Google' }).click()
+    await page.waitForURL(base + '/admin'); await page.locator('.cinema-admin').waitFor()
+    assert.equal(await page.locator('.site-layout,.cinema-site-header,.cinema-site-footer').count(), 0)
+    assert.equal(calls.sessions, 1); assert.equal(calls.complete, 1)
   } finally { await context.close() }
 })
