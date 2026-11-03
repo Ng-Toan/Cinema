@@ -1,3 +1,4 @@
+import { catalogueSource } from '../movies/catalogueSource'
 import { useEffect, useRef, useState } from 'react'
 import { useQuery } from '@tanstack/react-query'
 import { Link, useNavigate, useSearchParams } from 'react-router-dom'
@@ -12,7 +13,8 @@ import type { Hold } from './bookingStore'
 import type { Movie, Showtime } from '../movies/catalogueTypes'
 import { useCinemaSession as useDemoSession } from '../auth/demoSession'
 
-export default function BookingPage() {
+export default function BookingPage(){if(catalogueSource==='api')return <CustomerFrame title="Chưa có lịch chiếu"><p role="status">Đặt vé cho phim thật chưa được hỗ trợ.</p><Link to="/#films">Xem phim</Link></CustomerFrame>;return <DemoBookingPage/>}
+function DemoBookingPage(){
  const [params] = useSearchParams(), session = useDemoSession(), query = useCustomer()
  const movieId = params.get('movieId') || '', showtimeId = params.get('showtimeId') || '', date = params.get('date') || ''
  const catalogue = useQuery({ queryKey: ['booking-show', dataSource, movieId], enabled: dataSource === 'mock' && !!session, queryFn: async ({ signal }) => ({ movie: await catalogueApi.detail(movieId, signal), days: await catalogueApi.schedule(movieId, signal) }), retry: false })

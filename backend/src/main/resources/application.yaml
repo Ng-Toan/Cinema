@@ -30,3 +30,13 @@ cinema:
     client-id: ${CINEMA_GOOGLE_CLIENT_ID:}
     client-secret: ${CINEMA_GOOGLE_CLIENT_SECRET:}
     backend-origin: ${CINEMA_GOOGLE_BACKEND_ORIGIN:http://localhost:8080}
+
+---
+spring:
+  servlet:
+    multipart:
+      max-file-size: 5MB
+      max-request-size: 6MB
+cinema:
+  movies:
+    storage-root: ${CINEMA_MOVIE_STORAGE_ROOT:}

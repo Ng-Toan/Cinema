@@ -51,6 +51,7 @@ final class EntityFixture {
         var seat = save(Seat.builder().roomId(room.getRoomId()).seatTypeId(type.getSeatTypeId())
                 .seatCode("A1").rowLabel("A").seatNumber(1).status(SeatStatus.ACTIVE).build());
         var genre = save(Genre.builder().name("Thể loại " + suffix).build());
+        save(new MovieAsset(UUID.randomUUID().toString(),account.getAccountId(),now));
         var movie = save(Movie.builder().title("Điện ảnh Việt Nam").description("Mô tả tiếng Việt")
                 .durationMinutes(120).ageRating("T13").posterUrl("https://example.test/poster")
                 .status(MovieStatus.PUBLISHED).build());

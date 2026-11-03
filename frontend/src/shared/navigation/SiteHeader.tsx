@@ -1,3 +1,4 @@
+import { catalogueSource } from '../../features/movies/catalogueSource'
 import { useHomepageHeader } from './useHomepageHeader'
 import { realAuth, useAuth, logoutSession } from '../../features/auth/realSession'
 import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react'
@@ -42,7 +43,7 @@ export function SiteHeader({ homepage = false }: { homepage?: boolean }) {
     {homepage ? <a className="logo" href="#" aria-label="CINEMA.">C<span>◉</span>NEMA<span className="dot">.</span></a> : <Link className="logo" to="/" aria-label="CINEMA.">C<span>◉</span>NEMA<span className="dot">.</span></Link>}
     <nav aria-label="Điều hướng chính">{customerNavigation.map(item => <Link key={item.to} to={item.to}>{item.label}</Link>)}</nav>
     <div className="header-actions">
-      {dataSource === 'mock' && <span className="home-demo-label" title={realAuth ? "Dữ liệu phim/đặt vé demo. Tài khoản dùng API thật." : "Phim và tài khoản mô phỏng. Đăng ký dùng API thật."}>Bản demo</span>}
+      {dataSource === 'mock' && catalogueSource === 'mock' && <span className="home-demo-label" title={realAuth ? "Dữ liệu phim/đặt vé demo. Tài khoản dùng API thật." : "Phim và tài khoản mô phỏng. Đăng ký dùng API thật."}>Bản demo</span>}
       {session ? <>
         <Link className="header-icon" to="/notifications" aria-label={`Thông báo, ${unread} chưa đọc`}><Bell size={18} aria-hidden="true" />{unread > 0 && <span className="header-unread" aria-hidden="true">{unread > 99 ? '99+' : unread}</span>}</Link>
         <Link className="header-account" to="/account" aria-label={`Tài khoản của ${name}`} title={name}><Avatar className="header-avatar" url={realAuth?auth.user?.avatarUrl:null}/><span className="header-name">{name}</span></Link>

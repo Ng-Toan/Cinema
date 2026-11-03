@@ -117,12 +117,12 @@ class SchemaContractTests extends SqlServerIntegrationSupport {
                     }
                 }
             }
-            for (String timestamp : List.of("CreatedAt", "UpdatedAt")) {
+            for (String timestamp : model == MovieAsset.class ? List.of("CreatedAt") : List.of("CreatedAt", "UpdatedAt")) {
                 // App login cannot view default SQL definitions; verify binding here.
                 // Round-trip and trigger tests check the generated timestamp values.
                 assertThat(metadata.queryForObject("SELECT default_object_id FROM sys.columns WHERE object_id=OBJECT_ID(?) AND name=?", Integer.class, qualified, timestamp)).isPositive();
             }
-            if (model != RegistrationChallenge.class) {
+            if (model != RegistrationChallenge.class && model != MovieAsset.class) {
                 assertThat(metadata.queryForObject("SELECT COUNT(*) FROM sys.triggers WHERE parent_id=OBJECT_ID(?) AND name=? AND is_disabled=0", Integer.class, qualified, "TR_" + table.name() + "_UpdatedAt")).isEqualTo(1);
             }
         }

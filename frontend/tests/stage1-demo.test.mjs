@@ -1,3 +1,4 @@
+import { testEnvironment } from './testEnvironment.mjs'
 import { test, before, after } from 'node:test'
 import assert from 'node:assert/strict'
 import { spawn } from 'node:child_process'
@@ -7,7 +8,7 @@ const base = 'http://127.0.0.1:4184', apiBase = 'http://127.0.0.1:4185'
 let browser
 const servers = []
 async function start(url, source) {
-  const server = spawn(process.execPath, ['--preserve-symlinks', 'scripts/vite.mjs', 'dev', '--host', '127.0.0.1', '--port', new URL(url).port, '--strictPort'], { stdio: 'ignore', env: { ...process.env, VITE_CINEMA_AUTH_SOURCE: 'demo', VITE_API_BASE_URL: url, VITE_CINEMA_DATA_SOURCE: source, CINEMA_VITE_CACHE_DIR: `node_modules/.tmp/vite-stage1-${new URL(url).port}` } })
+  const server = spawn(process.execPath, ['--preserve-symlinks', 'scripts/vite.mjs', 'dev', '--host', '127.0.0.1', '--port', new URL(url).port, '--strictPort'], { stdio: 'ignore', env: { ...process.env,...testEnvironment, VITE_CINEMA_AUTH_SOURCE: 'demo', VITE_API_BASE_URL: url, VITE_CINEMA_DATA_SOURCE: source, VITE_CINEMA_CATALOGUE_SOURCE: source, CINEMA_VITE_CACHE_DIR: `node_modules/.tmp/vite-stage1-${new URL(url).port}` } })
   servers.push(server)
   for (let i = 0; i < 100; i++) { try { if ((await fetch(url)).ok) return } catch { /* starting */ } if (server.exitCode !== null) throw new Error('UI test server exited'); await delay(100) }
   throw new Error('UI test server did not start')
@@ -117,16 +118,16 @@ test('mobile fullscreen/focus/escape; gallery counts/loading/error/empty and API
     await page.getByRole('button', { name: 'Đăng nhập ↗', exact: true }).click(); await page.locator('.auth-dialog[open]').waitFor()
     const box = await page.locator('.auth-dialog').boundingBox(); assert.ok(box.width <= 391 && box.height >= 843)
     await page.keyboard.press('Escape'); await page.locator('.auth-dialog').waitFor({ state: 'detached' })
-    for (const count of [1, 2, 3, 6]) { await page.goto(base + `/?mockCount=${count}`); await page.locator('#posterTrack .poster').first().waitFor(); assert.equal(await page.locator('#posterTrack .poster').count(), count); assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)) }
+    for (const count of [1, 2, 3, 6]) { await page.goto(base + `/?mockCount=${count}`); try { await page.locator('#posterTrack .poster').first().waitFor({timeout:10000}) } catch { throw new Error('Gallery count '+count+': '+await page.locator('#films').innerText()) } assert.equal(await page.locator('#posterTrack .poster').count(), count); assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)) }
     await page.goto(base + '/?mockState=empty'); await page.getByText('Chưa có phim được công bố.', { exact: true }).waitFor()
     await page.goto(base + '/?mockState=error'); await page.getByRole('heading', { name: 'Chưa thể tải danh sách phim', exact: true }).waitFor()
     await page.goto(base + '/?mockDelay=5000'); await page.getByText('Đang tải phim…', { exact: true }).waitFor()
-    await page.route('**/api/public/**', route => route.fulfill({ status: 503, json: { message: 'test outage' } }))
+    await page.route(apiBase+'/api/**', route => route.fulfill({ status: 503, json: { message: 'test outage' } }))
     await page.goto(apiBase); await page.getByRole('heading', { name: 'Chưa thể tải danh sách phim', exact: true }).waitFor()
     assert.equal(await page.locator('#posterTrack .poster').count(), 0)
     assert.equal(await page.getByText('Demo giao diện', { exact: true }).count(), 0)
-    await page.unroute('**/api/public/**')
-    await page.route('**/api/public/**', route => route.fulfill({ status: 200, json: { invalid: true } }))
+    await page.unroute(apiBase+'/api/**')
+    await page.route(apiBase+'/api/**', route => route.fulfill({ status: 200, json: { invalid: true } }))
     await page.reload(); await page.getByRole('heading', { name: 'Chưa thể tải danh sách phim', exact: true }).waitFor()
     assert.equal(await page.locator('#posterTrack .poster').count(), 0)
   } finally { await page.close() }

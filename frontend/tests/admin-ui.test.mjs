@@ -1,3 +1,4 @@
+import { testEnvironment } from './testEnvironment.mjs'
 import { test, before, after } from 'node:test'
 import assert from 'node:assert/strict'
 import { spawn } from 'node:child_process'
@@ -8,7 +9,7 @@ const base = 'http://127.0.0.1:4196', api = 'http://127.0.0.1:4197'
 const servers = []
 let browser
 async function start(url, source) {
-  const server = spawn(process.execPath, ['--preserve-symlinks', 'scripts/vite.mjs', 'dev', '--host', '127.0.0.1', '--port', new URL(url).port, '--strictPort'], { stdio: 'ignore', env: { ...process.env, VITE_CINEMA_AUTH_SOURCE: 'demo', VITE_CINEMA_ADMIN_DATA_SOURCE: source, CINEMA_VITE_CACHE_DIR: `node_modules/.tmp/admin-${source}` } })
+  const server = spawn(process.execPath, ['--preserve-symlinks', 'scripts/vite.mjs', 'dev', '--host', '127.0.0.1', '--port', new URL(url).port, '--strictPort'], { stdio: 'ignore', env: { ...process.env,...testEnvironment, VITE_CINEMA_AUTH_SOURCE: 'demo', VITE_CINEMA_ADMIN_DATA_SOURCE: source, CINEMA_VITE_CACHE_DIR: `node_modules/.tmp/admin-${source}` } })
   servers.push(server)
   for (let i = 0; i < 150; i++) {
     try { if ((await fetch(url)).ok) return } catch { /* starting */ }

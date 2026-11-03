@@ -3,7 +3,7 @@ import { useQuery } from '@tanstack/react-query'
 import { useEffect, useState } from 'react'
 import { Link, useLocation, useSearchParams } from 'react-router-dom'
 import { catalogueApi } from './catalogueApi'
-import { dataSource } from '../../shared/data/config'
+import { catalogueSource as dataSource } from './catalogueSource'
 import { useCinemaSession as useDemoSession } from '../auth/demoSession'
 
 export function ShowtimePicker({ movieId, compact = false, onAuth }: { movieId: string; compact?: boolean; onAuth?: () => void }) {
@@ -12,7 +12,7 @@ export function ShowtimePicker({ movieId, compact = false, onAuth }: { movieId: 
   const session = useDemoSession()
   const [now, setNow] = useState(Date.now)
   useEffect(() => { const timer = setInterval(() => setNow(Date.now()), 15000); return () => clearInterval(timer) }, [])
-  const schedule = useQuery({ queryKey: ['schedule', dataSource, movieId], queryFn: ({ signal }) => catalogueApi.schedule(movieId, signal), retry: false, staleTime: 30000 })
+  const schedule = useQuery({ queryKey: ['schedule', dataSource, movieId], queryFn: ({ signal }) => catalogueApi.schedule(movieId, signal), retry: false, staleTime: 0, gcTime: 0 })
   const days = schedule.data || []
   const selectedDate = params.get('date') || days[0]?.date
   const day = days.find(day => day.date === selectedDate)
