@@ -40,3 +40,8 @@ export function invalidFormMessage(form){
  if(field.validity.rangeUnderflow)return `${title} phải lớn hơn hoặc bằng ${field.min}.`;
  return `${title} chưa hợp lệ. Vui lòng kiểm tra lại.`;
 }
+
+export async function confirmAction(title,text,confirmButtonText='Xác nhận'){
+ const result=await Swal.fire({...defaults(),icon:'warning',title,text,showCancelButton:true,confirmButtonText,cancelButtonText:'Hủy',focusCancel:true});
+ return result.isConfirmed;
+}

@@ -46,6 +46,7 @@ class PersistenceMappingTests extends SqlServerIntegrationSupport {
             Field idField = entry.getValue().keySet().stream().filter(f -> f.isAnnotationPresent(Id.class)).findFirst().orElseThrow();
             Object id = entry.getValue().get(idField);
             if (id instanceof Long number) assertThat(number).as(entry.getKey().getSimpleName() + " identity").isPositive();
+            else if (entry.getKey()==MovieAsset.class) assertThat(id).isInstanceOf(String.class);
             else assertThat(id).isInstanceOf(UUID.class);
             Object loaded = em.find(entry.getKey(), id);
             assertThat(loaded).isNotNull();
@@ -53,6 +54,7 @@ class PersistenceMappingTests extends SqlServerIntegrationSupport {
                 Object actual = value.getKey().get(loaded);
                 assertThat(actual).as(entry.getKey().getSimpleName() + "." + value.getKey().getName()).isEqualTo(value.getValue());
             }
+            if (loaded instanceof MovieAsset asset) {assertThat(asset.getCreatedAt()).isNotNull();continue;}
             Field created = entry.getKey().getDeclaredField("createdAt");
             Field updated = entry.getKey().getDeclaredField("updatedAt");
             created.setAccessible(true); updated.setAccessible(true);

@@ -1,0 +1,11 @@
+package com.ngtoan.cinema.api.controller;
+import com.ngtoan.cinema.application.movies.Movies;import com.ngtoan.cinema.application.auth.AuthFailure;import org.springframework.web.bind.annotation.*;import org.springframework.http.*;import java.util.*;
+@RestControllerAdvice(assignableTypes=MoviesController.class) public class MoviesErrors {
+ private ResponseEntity<?> error(int status,String code,String message){return ResponseEntity.status(status).cacheControl(CacheControl.noStore()).body(Map.of("code",code,"message",message));}
+ @ExceptionHandler(Movies.Failure.class) ResponseEntity<?> business(Movies.Failure e){return error(e.status,e.code,e.getMessage());}
+ @ExceptionHandler(AuthFailure.class) ResponseEntity<?> auth(AuthFailure e){return error(e.status,"session_invalid","Phiên không hợp lệ.");}
+ @ExceptionHandler({org.springframework.web.method.annotation.MethodArgumentTypeMismatchException.class,org.springframework.http.converter.HttpMessageNotReadableException.class,org.springframework.web.bind.MissingServletRequestParameterException.class,org.springframework.web.multipart.MaxUploadSizeExceededException.class,org.springframework.web.multipart.support.MissingServletRequestPartException.class}) ResponseEntity<?> invalid(){return error(400,"invalid_request","Dữ liệu không hợp lệ hoặc ảnh quá lớn.");}
+ @ExceptionHandler(org.springframework.dao.OptimisticLockingFailureException.class) ResponseEntity<?> conflict(){return error(409,"movie_changed","Phim đã thay đổi. Vui lòng tải lại.");}
+ @ExceptionHandler(org.springframework.dao.DataIntegrityViolationException.class) ResponseEntity<?> integrity(org.springframework.dao.DataIntegrityViolationException e){Throwable cause=e;while(cause.getCause()!=null)cause=cause.getCause();if(cause instanceof java.sql.SQLException sql&&sql.getErrorCode()==547&&sql.getMessage()!=null&&(sql.getMessage().contains("FK_Showtime_6")||sql.getMessage().contains("FK_Review_25")))return error(409,"movie_in_use","Phim có dữ liệu lịch sử. Hãy dùng thao tác ẩn.");return unavailable();}
+ @ExceptionHandler(Exception.class) ResponseEntity<?> unavailable(){return error(503,"result_unknown","Chưa thể xác nhận kết quả. Hãy tải lại trạng thái trước khi thử lại.");}
+}

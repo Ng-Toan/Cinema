@@ -1,8 +1,9 @@
+import { MoviePoster } from './MoviePoster'
 import { useEffect, useState } from 'react'
 import { useQuery } from '@tanstack/react-query'
 import { Link, useSearchParams } from 'react-router-dom'
 import { CalendarDays, ChevronLeft, ChevronRight, Clock3 } from 'lucide-react'
-import { dataSource } from '../../shared/data/config'
+import { catalogueSource as dataSource } from './catalogueSource'
 import { catalogueApi } from './catalogueApi'
 import { calendarDay, cinemaDayRows, cinemaWeek, isCalendarDate, loadCinemaSchedule, vietnamToday } from './cinemaSchedule'
 import './cinema-schedule.css'
@@ -16,7 +17,7 @@ export default function CinemaSchedulePage() {
   const today = vietnamToday(new Date(now)), requested = params.get('date')
   const selected = requested && isCalendarDate(requested) ? requested : today
   const week = cinemaWeek(selected)
-  const query = useQuery({ queryKey: ['cinema-schedule', dataSource], queryFn: ({ signal }) => loadCinemaSchedule(catalogueApi, signal), retry: false, staleTime: 30000 })
+  const query = useQuery({ queryKey: ['cinema-schedule', dataSource], queryFn: ({ signal }) => loadCinemaSchedule(catalogueApi, signal), retry: false, staleTime: 0, gcTime: 0 })
   const rows = cinemaDayRows(query.data || [], selected), count = rows.reduce((sum, row) => sum + row.showtimes.length, 0)
   useEffect(() => { const timer = setInterval(() => setNow(Date.now()), 15000); return () => clearInterval(timer) }, [])
   function choose(date: string) { const next = new URLSearchParams(params); next.set('date', date); setParams(next) }
@@ -31,7 +32,7 @@ export default function CinemaSchedulePage() {
     <section className="cinema-day-results" aria-label={`Lịch chiếu ngày ${displayDate(selected)}`}>
       <div className="cinema-day-heading"><h2>{displayDate(selected)}</h2>{query.isSuccess && <p role="status">{count > 0 ? `${rows.filter(row => row.showtimes.length).length} phim · ${count} suất chiếu` : rows.some(row => row.state === 'UNRELEASED') ? 'Chưa mở bán' : 'Chưa có suất chiếu'}</p>}</div>
       {query.isPending ? <div className="cinema-schedule-state" role="status"><span className="skeleton line-skeleton" /><p>Đang tải lịch chiếu của rạp…</p></div> : query.isError ? <div className="cinema-schedule-state" role="alert"><h3>Chưa tải được lịch chiếu</h3><p>{query.error instanceof Error ? query.error.message : 'Vui lòng thử lại.'}</p><button type="button" onClick={() => void query.refetch()}>Thử lại lịch chiếu</button></div> : !rows.length ? <div className="cinema-schedule-state"><CalendarDays size={32} aria-hidden="true" /><h3>Chưa có lịch chiếu cho ngày này</h3><p>Bạn có thể chọn ngày khác hoặc quay lại khi lịch mới được công bố.</p><button type="button" onClick={() => choose(today)}>Xem lịch hôm nay</button></div> : <div className="cinema-film-list">{rows.map(({ movie, state, showtimes }) => <article className="cinema-film" key={movie.id}>
-        <Link to={`/movies/${movie.id}`} className="cinema-film-poster" aria-label={`Chi tiết ${movie.title}`}><img src={movie.posterUrl} alt={`Poster ${movie.title}`} width="144" height="202" loading="lazy" /></Link>
+        <Link to={`/movies/${movie.id}`} className="cinema-film-poster" aria-label={`Chi tiết ${movie.title}`}><MoviePoster src={movie.posterUrl} alt={`Poster ${movie.title}`} width="144" height="202" loading="lazy" /></Link>
         <div className="cinema-film-content"><div className="cinema-film-title"><span className="cinema-film-age">{movie.ageRating}</span><h3><Link to={`/movies/${movie.id}`}>{movie.title}</Link></h3></div><p className="cinema-film-facts"><span><Clock3 size={14} aria-hidden="true" />{movie.durationMinutes} phút</span><span>{movie.language}</span></p>
           {state === 'UNRELEASED' ? <p className="cinema-unreleased">Chưa mở bán cho ngày này. Lịch chiếu sẽ được cập nhật.</p> : <div className="cinema-showtimes">{showtimes.map(show => {
             const closed = show.status === 'SALES_CLOSED' || Date.parse(show.salesCloseAt) <= now

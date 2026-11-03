@@ -1,3 +1,4 @@
+import { testEnvironment } from './testEnvironment.mjs'
 import { test, before, after } from 'node:test'
 import assert from 'node:assert/strict'
 import { spawn } from 'node:child_process'
@@ -7,7 +8,7 @@ import { mkdir } from 'node:fs/promises'
 const base='http://127.0.0.1:4220'
 let browser,server
 before(async()=>{
-  server=spawn(process.execPath,['--preserve-symlinks','scripts/vite.mjs','dev','--host','127.0.0.1','--port','4220','--strictPort'],{stdio:'ignore',env:{...process.env,VITE_CINEMA_AUTH_SOURCE:'api',VITE_API_BASE_URL:base,CINEMA_VITE_CACHE_DIR:'node_modules/.tmp/profile-4220'}})
+  server=spawn(process.execPath,['--preserve-symlinks','scripts/vite.mjs','dev','--host','127.0.0.1','--port','4220','--strictPort'],{stdio:'ignore',env:{...process.env,...testEnvironment,VITE_CINEMA_AUTH_SOURCE:'api',VITE_API_BASE_URL:base,CINEMA_VITE_CACHE_DIR:'node_modules/.tmp/profile-4220'}})
   for(let i=0;i<150;i++){try{if((await fetch(base)).ok)break}catch{/* starting */}await delay(100)}
   browser=await chromium.launch({headless:true})
 })

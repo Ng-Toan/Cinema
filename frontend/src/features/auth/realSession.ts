@@ -104,7 +104,7 @@ export async function logoutSession() {
 export function getAccessToken() { return credentials?.accessToken }
 export function getAuthEpoch() { return epoch }
 /** A protected mutation shares the auth cookie lock and never retries its POST. */
-export async function authenticatedPost<T>(path: string, body: unknown): Promise<T> {
+export async function authenticatedPost<T>(path: string, body: unknown, method: 'POST' | 'PATCH' | 'DELETE' = 'POST'): Promise<T> {
   if (!path.startsWith('/api/') || path.includes('://') || path.includes('\\')) throw new Error('Đường dẫn API không hợp lệ.')
   const generation = epoch
   await refreshSession()
@@ -114,7 +114,7 @@ export async function authenticatedPost<T>(path: string, body: unknown): Promise
     const token = await csrf()
     if (generation !== epoch) throw new Error('Phiên đã thay đổi. Vui lòng tải lại.')
     try {
-      const response = await http.post<T>(path, body, { headers: { Authorization: 'Bearer ' + before.accessToken, [token.headerName]: token.token } })
+      const response = await http.request<T>({url: path, data: body, method, headers: { Authorization: 'Bearer ' + before.accessToken, [token.headerName]: token.token } })
       if (generation !== epoch) throw new Error('Phiên đã thay đổi. Vui lòng tải lại trạng thái.')
       return response.data
     } catch (error) {

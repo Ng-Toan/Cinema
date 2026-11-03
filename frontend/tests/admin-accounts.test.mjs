@@ -1,3 +1,4 @@
+import { testEnvironment } from './testEnvironment.mjs'
 import {test,before,after} from 'node:test'
 import assert from 'node:assert/strict'
 import {spawn} from 'node:child_process'
@@ -6,7 +7,7 @@ import {chromium} from 'playwright'
 const base='http://127.0.0.1:4234'
 let server,browser
 before(async()=>{
- server=spawn(process.execPath,['--preserve-symlinks','scripts/vite.mjs','dev','--host','127.0.0.1','--port','4234','--strictPort'],{stdio:'ignore',env:{...process.env,VITE_CINEMA_AUTH_SOURCE:'api',VITE_CINEMA_ADMIN_DATA_SOURCE:'mock',VITE_CINEMA_ADMIN_ACCOUNT_SOURCE:'api',VITE_API_BASE_URL:base,CINEMA_VITE_CACHE_DIR:'node_modules/.tmp/admin-accounts-4234'}})
+ server=spawn(process.execPath,['--preserve-symlinks','scripts/vite.mjs','dev','--host','127.0.0.1','--port','4234','--strictPort'],{stdio:'ignore',env:{...process.env,...testEnvironment,VITE_CINEMA_AUTH_SOURCE:'api',VITE_CINEMA_ADMIN_DATA_SOURCE:'mock',VITE_CINEMA_ADMIN_ACCOUNT_SOURCE:'api',VITE_CINEMA_ADMIN_MOVIE_SOURCE:'mock',VITE_API_BASE_URL:base,CINEMA_VITE_CACHE_DIR:'node_modules/.tmp/admin-accounts-4234'}})
  for(let i=0;i<150;i++){try{if((await fetch(base)).ok)break}catch{/* starting */}await delay(100)}
  browser=await chromium.launch({headless:true})
 })
@@ -68,7 +69,7 @@ test('API accounts independent of demo: server query, paging, sort, stale search
   setFailure(true);await page.getByRole('button',{name:'Tải lại dữ liệu trang'}).click();await page.getByText('Lỗi danh sách test').waitFor()
   assert.equal(await page.locator('tbody tr').count(),0)
   setFailure(false);await page.getByRole('button',{name:'Thử lại',exact:true}).click();await page.getByRole('heading',{name:'Không có dữ liệu phù hợp'}).waitFor()
-  await page.goto(base+'/admin/movies');await page.getByRole('heading',{name:'Phim & thể loại',exact:true}).waitFor();assert.ok(await page.locator('tbody tr').count()>0)
+  await page.goto(base+'/admin/movies');await page.getByRole('heading',{name:'Phim',exact:true}).waitFor();assert.ok(await page.locator('tbody tr').count()>0)
   assert.deepEqual(errors,[])
  }finally{await context.close()}
 })
