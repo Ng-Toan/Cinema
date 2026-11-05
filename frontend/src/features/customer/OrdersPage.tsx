@@ -2,6 +2,8 @@ import { useEffect, useRef, useState } from 'react'
 import { Link, useLocation, useParams } from 'react-router-dom'
 import QRCode from 'qrcode'
 import { CheckCircle2, Clock3, CircleAlert } from 'lucide-react'
+import { catalogueSource } from '../movies/catalogueSource'
+import ApiOrdersPage from './ApiOrdersPage'
 import { CustomerFrame, QueryState } from './CustomerFrame'
 import { money, showTime, useAction, useCustomer } from './customerHooks'
 import { customerService } from './customerService'
@@ -10,6 +12,10 @@ import { Dialog } from '../../shared/ui/Dialog'
 import type { Order } from './bookingStore'
 
 export default function OrdersPage() {
+ return catalogueSource === 'api' ? <ApiOrdersPage /> : <DemoOrdersPage />
+}
+
+function DemoOrdersPage() {
  const { orderId } = useParams(), location = useLocation(), query = useCustomer(), action = useAction()
  const [filter, setFilter] = useState('ALL'), [page, setPage] = useState(1), [confirm, setConfirm] = useState(false), [qr, setQr] = useState(false)
  const [now, setNow] = useState(Date.now)

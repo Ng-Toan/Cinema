@@ -8,7 +8,62 @@ export function Badge({value,children}){const tone=['ACTIVE','PUBLISHED','CONFIR
 export function IconButton({icon:Icon,label,onClick,...props}){return <button type="button" className="icon-button" aria-label={label} title={label} onClick={onClick} {...props}><Icon size={17} strokeWidth={1.6}/></button>;}
 export function Tabs({items,value,onChange}){return <div className="tabs" role="tablist">{items.map(([k,t])=><button role="tab" tabIndex={value===k?0:-1} aria-selected={value===k} onKeyDown={e=>{const i=items.findIndex(x=>x[0]===k);const next=e.key==="ArrowRight"?(i+1)%items.length:e.key==="ArrowLeft"?(i-1+items.length)%items.length:e.key==="Home"?0:e.key==="End"?items.length-1:-1;if(next>=0){e.preventDefault();onChange(items[next][0]);e.currentTarget.parentElement.children[next].focus();}}} className={value===k?'active':''} key={k} onClick={()=>onChange(k)}>{t}</button>)}</div>;}
 export function Empty({onReset,text='Không có dữ liệu phù hợp'}){return <div className="empty"><Search size={28} strokeWidth={1}/><h3>{text}</h3><p>Thử thay đổi từ khóa hoặc bộ lọc.</p>{onReset&&<button className="button" onClick={onReset}>Xóa bộ lọc</button>}</div>;}
-export function Sheet({title,onClose,children,wide=false,subtitle,eyebrow='CINEMA / BẢN THỬ'}){const ref=useRef(null);useEffect(()=>{const node=ref.current,previous=document.activeElement;node.showModal();const old=document.body.style.overflow;document.body.style.overflow='hidden';return()=>{closeDialogAlerts(node);node.close();document.body.style.overflow=old;previous?.focus?.();};},[]);return <dialog ref={ref} className={'sheet '+(wide?'wide':'')} onKeyDown={e=>{if(e.key!=='Tab')return;const nodes=[...ref.current.querySelectorAll('button:not(:disabled),input:not(:disabled),textarea:not(:disabled),select:not(:disabled),a[href],[tabindex="0"]')].filter(n=>n.getClientRects().length);const first=nodes[0],last=nodes.at(-1);if(!first){e.preventDefault();return;}if(e.shiftKey&&(document.activeElement===first||document.activeElement===ref.current)){e.preventDefault();last.focus();}else if(!e.shiftKey&&(document.activeElement===last||document.activeElement===ref.current)){e.preventDefault();first.focus();}}} onCancel={e=>{e.preventDefault();onClose();}} onClick={e=>{if(e.target===e.currentTarget)onClose();}}><header><div><span className="eyebrow">{eyebrow}</span><h2>{title}</h2>{subtitle&&<p>{subtitle}</p>}</div><IconButton icon={X} label="Đóng bảng chi tiết" onClick={onClose}/></header><div className="sheet-body">{children}</div></dialog>;}
+export function Sheet({ title, onClose, children, wide = false, subtitle, footer, eyebrow = 'CINEMA / BẢN THỬ' }) {
+ const ref = useRef(null);
+ const outsidePress = useRef(false);
+
+ useEffect(() => {
+  const node = ref.current;
+  const previous = document.activeElement;
+  node.showModal();
+  const oldOverflow = document.body.style.overflow;
+  document.body.style.overflow = 'hidden';
+  return () => {
+   closeDialogAlerts(node);
+   node.close();
+   document.body.style.overflow = oldOverflow;
+   previous?.focus?.();
+  };
+ }, []);
+
+ function isBackdrop(event) {
+  const panel = event.currentTarget;
+  if (event.target !== panel) return false;
+  const bounds = panel.getBoundingClientRect();
+  return event.clientX < bounds.left || event.clientX >= bounds.right ||
+   event.clientY < bounds.top || event.clientY >= bounds.bottom;
+ }
+
+ function trapFocus(event) {
+  if (event.key !== 'Tab') return;
+  const nodes = [...ref.current.querySelectorAll('button:not(:disabled),input:not(:disabled),textarea:not(:disabled),select:not(:disabled),a[href],[tabindex="0"]')]
+   .filter(node => node.getClientRects().length);
+  const first = nodes[0], last = nodes.at(-1);
+  const active = document.activeElement;
+  if (!first || active === ref.current || active === (event.shiftKey ? first : last)) {
+   event.preventDefault();
+   (event.shiftKey ? last : first)?.focus();
+  }
+ }
+
+ return <dialog ref={ref} className={'sheet' + (wide ? ' wide' : '') + (footer ? ' sheet-with-footer' : '')}
+  onKeyDown={trapFocus}
+  onCancel={event => { event.preventDefault(); onClose(); }}
+  onPointerDown={event => { outsidePress.current = event.button === 0 && isBackdrop(event); }}
+  onPointerCancel={() => { outsidePress.current = false; }}
+  onClick={event => {
+   const close = outsidePress.current && event.detail > 0 && isBackdrop(event);
+   outsidePress.current = false;
+   if (close) onClose();
+  }}>
+  <header>
+   <div><span className="eyebrow">{eyebrow}</span><h2>{title}</h2>{subtitle && <p>{subtitle}</p>}</div>
+   <IconButton icon={X} label="Đóng bảng chi tiết" onClick={onClose} />
+  </header>
+  <div className="sheet-body">{children}</div>
+  {footer && <footer className="sheet-footer">{footer}</footer>}
+ </dialog>;
+}
 export function KV({items}){return <dl className="details-grid">{items.map(([k,v])=><div key={k}><dt>{k}</dt><dd>{v??'—'}</dd></div>)}</dl>;}
 
 export function RefreshButton(){const {refresh,refreshing}=useContext(PageRefreshContext);return <button type="button" className="icon-button page-refresh" aria-label="Tải lại dữ liệu trang" title="Tải lại dữ liệu trang" disabled={refreshing} onClick={refresh}><RefreshCw size={17} strokeWidth={1.7} className={refreshing?'is-refreshing':''}/></button>;}

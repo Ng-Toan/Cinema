@@ -60,6 +60,15 @@ public class Showtime {
     @Column(name = "UpdatedAt", nullable = false, columnDefinition = "datetime2(3)", insertable = false, updatable = false)
     private LocalDateTime updatedAt;
 
+    @Version
+    @Column(name = "Version", nullable = false, columnDefinition = "bigint")
+    private Long version;
+
+    @Setter
+    @JdbcTypeCode(SqlTypes.NVARCHAR)
+    @Column(name = "CancellationReason", columnDefinition = "nvarchar(1000)", length = 1000)
+    private String cancellationReason;
+
     @Builder
     public Showtime(Long movieId, Long roomId, LocalDateTime startAt, LocalDateTime endAt, Integer cleanupMinutes, ShowtimeStatus status) {
         this.movieId = movieId;

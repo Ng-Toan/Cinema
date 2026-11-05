@@ -231,11 +231,23 @@ $('#seats').innerHTML=Array.from({length:28},()=>'<div class="seat"></div>').joi
  const section=document.querySelector('#films'),stage=section.querySelector('.poster-window'),track=document.querySelector('#posterTrack'),toggle=document.querySelector('#galleryMotion');
  const settings={speed:24,gap:36,curve:58,tilt:19,scrollSteps:2.8};
  const native=matchMedia('(max-width:760px), (prefers-reduced-motion: reduce)'),dialogs=[...document.querySelectorAll('dialog')];
- let cards=[],width=0,step=0,ring=0,stageHeight=0,stageWidth=0,cardHeight=0;
+ let cards=[],width=0,step=0,ring=0,wrapStart=0,stageHeight=0,stageWidth=0,cardHeight=0;
  let phase=0,manual=0,target=0,scrollProgress=0,scrollOffset=0,last=0,velocity=0;
  let visible=false,hovered=false,keyboardMode=false,userPaused=false,modalOpen=false,quietUntil=0,pointer=null,lastOffset=NaN;
  const positions=new WeakMap(),wrap=(x,min,length)=>((x-min)%length+length)%length+min;
- function measure(){cards=[...track.querySelectorAll('.poster')];width=cards[0]?.offsetWidth||320;step=width+settings.gap;ring=step*cards.length;stageHeight=stage.clientHeight;stageWidth=stage.clientWidth;cardHeight=cards[0]?.offsetHeight||0;lastOffset=NaN;if(native.matches||cards.length<=2){track.style.removeProperty('transform');cards.forEach(c=>c.style.removeProperty('transform'))}}
+ function measure(){
+  const all=[...track.querySelectorAll('.poster')], originals=all.filter(card=>!card.dataset.galleryCopy);
+  width=originals[0]?.offsetWidth||320;step=width+settings.gap;stageHeight=stage.clientHeight;stageWidth=stage.clientWidth;cardHeight=originals[0]?.offsetHeight||0;
+  const moving=!native.matches&&originals.length>2;
+  const cycles=moving?Math.ceil((stageWidth+2*step)/(originals.length*step)):1;
+  cards=all.filter(card=>Number(card.dataset.galleryCopy||0)<cycles);
+  for(const card of all)if(card.dataset.galleryCopy)card.hidden=Number(card.dataset.galleryCopy)>=cycles;
+  ring=step*cards.length;
+  // Recycle beyond the right edge so the incoming poster is already in position.
+  wrapStart=Math.min(-step,stageWidth+step-ring);
+  lastOffset=NaN;
+  if(!moving){track.style.removeProperty('transform');cards.forEach(card=>card.style.removeProperty('transform'))}
+ }
  scope.ResizeObserver(measure).observe(stage);scope.MutationObserver(measure).observe(track,{childList:true});scope.listen(native,'change',measure);document.fonts.ready.then(measure);
  scope.IntersectionObserver(entries=>{visible=entries[0].isIntersecting;if(!visible){velocity=0;hovered=false;pointer=null}},{threshold:.1}).observe(stage);
  scope.listen(document,'keydown',e=>{if(['Tab','ArrowLeft','ArrowRight'].includes(e.key))keyboardMode=true},true);
@@ -266,7 +278,7 @@ $('#seats').innerHTML=Array.from({length:28},()=>'<div class="seat"></div>').joi
    const offset=phase+manual+scrollOffset+width*.45;
    // Avoid repainting six large images when the gallery is stationary.
    if(Number.isFinite(lastOffset)&&Math.abs(offset-lastOffset)<.002)return;lastOffset=offset;
-   cards.forEach((card,i)=>{const x=wrap(i*step-offset,-width-step,ring),n=Math.max(-1.5,Math.min(1.5,(x+width/2-stageWidth/2)/(stageWidth*.6)));
+   cards.forEach((card,i)=>{const x=wrap(i*step-offset,wrapStart,ring),n=Math.max(-1.5,Math.min(1.5,(x+width/2-stageWidth/2)/(stageWidth*.6)));
     const y=(stageHeight-cardHeight)/2-20+n*n*settings.curve,angle=-n*settings.tilt,roll=n*5+(i%2?1.2:-1.2);
     card.style.transform=`translate3d(${x.toFixed(3)}px,${y.toFixed(3)}px,${(35-Math.abs(n)*35).toFixed(3)}px) rotateY(${angle.toFixed(3)}deg) rotateZ(${roll.toFixed(3)}deg)`;
     const z=String(Math.round(100-Math.abs(n)*20));if(card.style.zIndex!==z)card.style.zIndex=z;positions.set(card,x);

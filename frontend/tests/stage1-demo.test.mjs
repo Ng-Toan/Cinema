@@ -16,6 +16,26 @@ async function start(url, source) {
 before(async () => { await start(base, 'mock'); await start(apiBase, 'api'); browser = await chromium.launch({ headless: true }) })
 after(async () => { await browser?.close(); servers.forEach(server => server.kill()) })
 const id = '9007199254740993'
+
+test('desktop gallery fills the right edge while looping a three-film catalogue', async () => {
+  const page = await browser.newPage({ viewport: { width: 1440, height: 900 } })
+  try {
+    await page.goto(base + '/?mockCount=3#films')
+    await page.locator('#films[data-gallery-motion="playing"]').waitFor()
+    const track = page.locator('#posterTrack')
+    assert.ok(await track.locator('[data-gallery-copy]:not([hidden])').count())
+    for (let step = 0; step < 4; step++) {
+      if (step) await page.getByRole('button', { name: 'Phim tiếp' }).click()
+      await page.waitForFunction(() => {
+        const edge = document.querySelector('.poster-window').getBoundingClientRect().right
+        return [...document.querySelectorAll('#posterTrack .poster:not([hidden])')].some(card => {
+          const { left, right } = card.getBoundingClientRect()
+          return left < edge && right >= edge - 110
+        })
+      }, { }, { timeout: 2000 })
+    }
+  } finally { await page.close() }
+})
 async function pageAt(path, options = {}) {
   const page = await browser.newPage({ viewport: options.mobile ? { width: 390, height: 844 } : { width: 1280, height: 800 }, reducedMotion: 'reduce' })
   let requests = 0
@@ -27,7 +47,7 @@ test('gallery → movie → date/showtime → demo login returns exact string ID
   const { page, calls } = await pageAt('/')
   try {
     await page.locator('#posterTrack .poster').first().waitFor()
-    assert.equal(await page.locator('#posterTrack .poster').count(), 6)
+    assert.equal(await page.locator('#posterTrack .poster:not([data-gallery-copy])').count(), 6)
     await page.getByRole('link', { name: 'Xem phim Thanh Gươm Diệt Quỷ: Vô Hạn Thành', exact: true }).click()
     await page.waitForURL(url => url.pathname.startsWith('/movies/'))
     assert.equal(new URL(page.url()).pathname, `/movies/${id}`, 'poster must open its own movie ID')
@@ -118,18 +138,18 @@ test('mobile fullscreen/focus/escape; gallery counts/loading/error/empty and API
     await page.getByRole('button', { name: 'Đăng nhập ↗', exact: true }).click(); await page.locator('.auth-dialog[open]').waitFor()
     const box = await page.locator('.auth-dialog').boundingBox(); assert.ok(box.width <= 391 && box.height >= 843)
     await page.keyboard.press('Escape'); await page.locator('.auth-dialog').waitFor({ state: 'detached' })
-    for (const count of [1, 2, 3, 6]) { await page.goto(base + `/?mockCount=${count}`); try { await page.locator('#posterTrack .poster').first().waitFor({timeout:10000}) } catch { throw new Error('Gallery count '+count+': '+await page.locator('#films').innerText()) } assert.equal(await page.locator('#posterTrack .poster').count(), count); assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)) }
+    for (const count of [1, 2, 3, 6]) { await page.goto(base + `/?mockCount=${count}`); try { await page.locator('#posterTrack .poster').first().waitFor({timeout:10000}) } catch { throw new Error('Gallery count '+count+': '+await page.locator('#films').innerText()) } assert.equal(await page.locator('#posterTrack .poster:not([data-gallery-copy])').count(), count); assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)) }
     await page.goto(base + '/?mockState=empty'); await page.getByText('Chưa có phim được công bố.', { exact: true }).waitFor()
     await page.goto(base + '/?mockState=error'); await page.getByRole('heading', { name: 'Chưa thể tải danh sách phim', exact: true }).waitFor()
     await page.goto(base + '/?mockDelay=5000'); await page.getByText('Đang tải phim…', { exact: true }).waitFor()
     await page.route(apiBase+'/api/**', route => route.fulfill({ status: 503, json: { message: 'test outage' } }))
     await page.goto(apiBase); await page.getByRole('heading', { name: 'Chưa thể tải danh sách phim', exact: true }).waitFor()
-    assert.equal(await page.locator('#posterTrack .poster').count(), 0)
+    assert.equal(await page.locator('#posterTrack .poster:not([data-gallery-copy])').count(), 0)
     assert.equal(await page.getByText('Demo giao diện', { exact: true }).count(), 0)
     await page.unroute(apiBase+'/api/**')
     await page.route(apiBase+'/api/**', route => route.fulfill({ status: 200, json: { invalid: true } }))
     await page.reload(); await page.getByRole('heading', { name: 'Chưa thể tải danh sách phim', exact: true }).waitFor()
-    assert.equal(await page.locator('#posterTrack .poster').count(), 0)
+    assert.equal(await page.locator('#posterTrack .poster:not([data-gallery-copy])').count(), 0)
   } finally { await page.close() }
 })
 test('demo login failure and expired recovery remain recoverable without real HTTP', async () => {

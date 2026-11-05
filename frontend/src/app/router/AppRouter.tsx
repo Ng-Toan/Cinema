@@ -1,7 +1,7 @@
 import { finishGoogleReturn, realAuth, useAuth } from '../../features/auth/realSession'
 import { AuthGuard } from '../../features/auth/AuthGuard'
 import { lazy, Suspense, useEffect } from 'react'
-import { BrowserRouter, Link, Route, Routes, useLocation } from 'react-router-dom'
+import { BrowserRouter, Link, Navigate, Route, Routes, useLocation, useSearchParams } from 'react-router-dom'
 import type { Location } from 'react-router-dom'
 import { DemoNotice } from '../../shared/data/DemoNotice'
 import { SiteLayout } from '../../shared/navigation/SiteLayout'
@@ -19,6 +19,12 @@ const AdminPage = lazy(loadAdminPage)
 const AuthPage = lazy(() => import('../../features/auth/AuthPage'))
 const MovieDetailPage = lazy(() => import('../../features/movies/MovieDetailPage'))
 const CinemaSchedulePage = lazy(() => import('../../features/movies/CinemaSchedulePage'))
+
+function VnpayReturn() {
+  const [params] = useSearchParams()
+  const id = params.get('orderId') || ''
+  return <Navigate replace to={/^[1-9]\d{0,18}$/.test(id) ? '/orders/' + id : '/orders'} />
+}
 
 function NotFoundPage() {
   return (
@@ -77,6 +83,7 @@ function RouterContent() {
         <Route path="/movies/:movieId" element={<MovieDetailPage />} />
         <Route path="/showtimes" element={<CinemaSchedulePage />} />
         <Route path="/booking" element={<AuthGuard><BookingPage /></AuthGuard>} />
+        <Route path="/payment/vnpay/return" element={<VnpayReturn />} />
         <Route path="/payment/:orderId" element={<AuthGuard><OrdersPage /></AuthGuard>} />
         <Route path="/orders" element={<AuthGuard><OrdersPage /></AuthGuard>} />
         <Route path="/orders/:orderId" element={<AuthGuard><OrdersPage /></AuthGuard>} />

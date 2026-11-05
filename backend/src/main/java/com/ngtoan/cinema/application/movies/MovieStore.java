@@ -6,7 +6,7 @@ public interface MovieStore {
  long count(Movies.Query query,LocalDate today,LocalDateTime now);
  Movie find(long id,boolean lock); void save(Movie movie); void reload(Movie movie); void delete(Movie movie);
  List<Genre> genres(boolean publicOnly); Map<Long,List<Genre>> genresFor(List<Long> ids);
- void replaceGenres(long id,List<Long> genres); boolean hasShowtime(long id); boolean hasHistory(long id);
+ void replaceGenres(long id,List<Long> genres); boolean hasShowtime(long id); boolean startsBefore(long id, LocalDateTime boundary); boolean hasHistory(long id);
  Set<Long> withShowtimes(List<Long> ids); Set<Long> withHistory(List<Long> ids);
  Set<Long> serving(List<Long> ids,LocalDateTime now); void audit(AuditRecord record);
  void addAsset(MovieAsset asset); MovieAsset asset(String key,boolean lock); boolean referenced(String key,boolean publicOnly);
