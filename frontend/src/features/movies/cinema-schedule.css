@@ -37,6 +37,8 @@
 .cinema-film-facts{display:flex;flex-wrap:wrap;gap:8px 20px;color:#71675b;font-size:12px;margin:12px 0 18px;line-height:1.6}
 .cinema-film-facts>span{display:inline-flex;gap:6px;align-items:center}
 .cinema-showtimes{display:flex;flex-wrap:wrap;gap:10px}
+ul.cinema-showtimes{list-style:none;margin:0;padding:0}
+ul.cinema-showtimes .cinema-showtime a{overflow-wrap:anywhere}
 .cinema-showtime{display:grid;justify-items:start;gap:5px;min-width:130px;padding:12px 16px;border:1px solid #c9bfaf;border-radius:5px;background:#faf8f2;color:#242320;text-decoration:none;font:inherit;text-align:left}
 .cinema-showtime small{font-size:10px;color:#71675b}
 .cinema-showtime strong{font-size:20px;line-height:1.2;font-weight:600;letter-spacing:-.02em}

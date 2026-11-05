@@ -1,0 +1,77 @@
+.api-hold-map { width: 100%; max-width: 900px; margin-inline: auto; }
+.api-hold-row {
+  --booking-aisle: clamp(12px, 1.5vw, 24px);
+  display: grid;
+  gap: 3px;
+  align-items: center;
+  margin-block: 5px;
+}
+.api-hold-row > strong { grid-column: 1; text-align: center; font-size: 11px; }
+.api-hold-row > strong:last-child { grid-column: -2; }
+.customer-app .api-hold-map .seat {
+  display: grid;
+  place-items: center;
+  height: 36px;
+  min-width: 0;
+  padding: 0;
+  font-size: clamp(8px, .75vw, 11px);
+  white-space: nowrap;
+}
+.customer-app .api-hold-map .seat-available, .hold-legend-available { background: #dfeaf0; color: #222; }
+.customer-app .api-hold-map .seat-available[data-seat-type="VIP"], .hold-type-swatch[data-seat-type="VIP"] { background: #d5eddf; }
+.customer-app .api-hold-map .seat-available[data-seat-type="Đôi"], .hold-type-swatch[data-seat-type="Đôi"] { background: #e0def7; }
+.hold-type-swatch { background: #dfeaf0; }
+.customer-app .api-hold-map .seat-held, .hold-legend-held { background: #ffe2a9; color: #222; }
+.customer-app .api-hold-map .seat-sold, .hold-legend-sold { background: #ad4141; color: white; }
+.customer-app .api-hold-map .seat-blocked, .hold-legend-blocked { background: #dedede; color: #222; }
+.customer-app .api-hold-map .seat-selected, .hold-legend-selected { background: #c63c24; color: white; }
+.booking-content .seat-legend i { display: inline-block; width: 12px; height: 12px; margin-inline-end: 4px; border-radius: 3px; }
+.api-hold-key h3, .api-hold-summary h3 { font-size: 1rem; }
+.api-hold-key .seat-legend { margin-top: 8px; }
+.api-hold-ticket, .api-hold-selection, .api-hold-total {
+  border-top: 1px solid #d8d2c6;
+  margin-top: 16px;
+  padding-top: 16px;
+}
+.api-hold-ticket h3 { margin: 6px 0 12px; }
+.api-hold-summary .api-hold-ticket dl { margin: 0; }
+.api-hold-ticket dl > div, .api-hold-selection h3, .api-hold-selection li, .api-hold-total {
+  display: flex;
+  justify-content: space-between;
+  gap: 12px;
+}
+.api-hold-ticket dd { text-align: right; }
+.api-hold-selection h3 span, .api-hold-selection small { font-weight: 400; color: #645d51; }
+.api-hold-selection ul { list-style: none; padding: 0; margin: 8px 0 0; }
+.api-hold-selection li { align-items: center; padding: 6px 0; }
+.api-hold-selection small { display: block; margin-top: 2px; }
+.api-hold-total { align-items: baseline; margin-bottom: 14px; }
+.api-hold-total strong { font-size: 1.3rem; white-space: nowrap; }
+.api-hold-summary > button.primary { width: 100%; }
+.api-hold-sidebar .api-hold-summary { position: static; }
+@media (width > 760px) {
+  .api-hold-sidebar { position: sticky; top: 20px; }
+}
+.api-hold-actions { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 12px; }
+.customer-app .api-hold-actions button {
+  flex: 1 0 auto;
+  min-height: 44px;
+  padding: 8px 12px;
+  border: 1px solid #c9c1b3;
+  border-radius: 8px;
+  color: #34302b;
+  background: transparent;
+}
+.customer-app .api-hold-actions button:hover:not(:disabled) { background: #e9e3d8; }
+.customer-app .api-hold-actions button:last-child { color: #9c2e1d; }
+.customer-app .api-hold-summary .vnpay-checkout {
+  display: grid;
+  grid-template-columns: auto 1fr auto;
+  width: 100%;
+  min-height: 50px;
+  padding: 10px 14px;
+  border-radius: 10px;
+  font-weight: 700;
+  text-align: center;
+}
+.customer-app .api-hold-summary .vnpay-checkout:hover:not(:disabled) { background: #a72e1c; }

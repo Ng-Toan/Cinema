@@ -29,13 +29,13 @@ public class SecurityConfiguration {
         if(origin.getHost()==null||!List.of("http","https").contains(origin.getScheme())||origin.getUserInfo()!=null||origin.getQuery()!=null||origin.getFragment()!=null||!(origin.getPath().isEmpty()))throw new IllegalArgumentException("Configure a specific frontend origin without a path");
         var cors=new CorsConfiguration();cors.setAllowedOrigins(List.of(policy.getFrontendOrigin()));
         cors.setAllowCredentials(true);cors.setAllowedMethods(List.of("GET","POST","PUT","PATCH","DELETE","OPTIONS"));
-        cors.setAllowedHeaders(List.of("Content-Type","Authorization","X-XSRF-TOKEN"));cors.setExposedHeaders(List.of("Retry-After"));
+        cors.setAllowedHeaders(List.of("Content-Type","Authorization","X-XSRF-TOKEN","Idempotency-Key"));cors.setExposedHeaders(List.of("Retry-After"));
         var source=new UrlBasedCorsConfigurationSource();source.registerCorsConfiguration("/api/**",cors);
         return http.authorizeHttpRequests(auth -> auth
-                .requestMatchers("/actuator/health","/api/auth/csrf","/api/auth/google/capability").permitAll()
+                .requestMatchers("/actuator/health","/ws/seats","/api/auth/csrf","/api/auth/google/capability").permitAll()
                 .requestMatchers(org.springframework.http.HttpMethod.POST,"/api/auth/password-reset/otp","/api/auth/password-reset/verify","/api/auth/password-reset/complete").permitAll()
                 .requestMatchers(org.springframework.http.HttpMethod.POST,"/api/auth/login","/api/auth/refresh","/api/auth/logout","/api/auth/google/start","/api/auth/google/complete","/api/auth/google/cancel","/api/auth/google/finish","/api/auth/registration/otp","/api/auth/registration/otp/verify","/api/auth/register").permitAll()
-                .requestMatchers(org.springframework.http.HttpMethod.GET,"/api/movies","/api/movies/*","/api/genres","/api/movie-assets/*").permitAll()
+                .requestMatchers(org.springframework.http.HttpMethod.GET,"/api/movies","/api/movies/*","/api/genres","/api/movie-assets/*","/api/showtimes","/api/payments/vnpay/ipn").permitAll()
                 .requestMatchers("/api/auth/me").authenticated()
                 .requestMatchers("/api/admin/**").hasRole("ADMIN")
                 .anyRequest().hasRole("CUSTOMER"))

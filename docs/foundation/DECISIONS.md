@@ -191,3 +191,44 @@ Chỉ thêm khi chủ dự án đã chốt một thay đổi và task cho phép 
 - **Xóa:** chỉ DRAFT/INACTIVE không có Showtime hoặc Review. Showtime ở mọi trạng thái/thời gian đều chặn và bảo vệ cả Booking/Ticket/history đi qua Showtime. MovieGenre được dọn khi xóa hợp lệ, không xóa Genre dùng chung hoặc cascade nghiệp vụ. PUBLISHED phải ẩn trước; không tự ẩn rồi xóa. Ảnh giữ cơ chế TTL không tham chiếu, không xóa file trước commit.
 - **Concurrency/UI:** đọc DB dưới khóa, kiểm version trước transition/delete; validation trước mutation nên từ chối không lưu phần thông tin/genre/ảnh đi kèm. DTO Admin thêm canDelete/deleteBlockedReason bằng truy vấn batch (Showtime/Review), không N+1. Form chọn trạng thái theo bản ghi API đã tải; sau save đóng/tải lại, xác nhận xóa kèm tên, xử lý conflict và lý do lỗi. Demo Admin cũng chặn transition/xóa tương ứng, không thay quyền backend.
 - **Kiểm chứng:** test backend liên quan 18/18 và browser tích hợp riêng 1/1 đã đạt trên DB/storage test cô lập; frontend full cuối 121/121, lint/TypeScript/build và git diff --check đạt. Kết quả/ảnh và giới hạn ở báo cáo ngoài repo movie-policy-20261031. Không thay migration/dependency, không kiểm chứng production/provider thật, không commit/push/PR/merge/deploy.
+
+## 2026-11-03 — Quản lý suất chiếu thật
+
+- Chủ dự án chốt ở yêu cầu quản lý suất trên nhánh feature/showtime-management. Thay quy tắc 15 phút ở mục 2, 9, 12–14 bằng 30 phút khi tạo hoặc xếp lại suất. Bản ghi cũ giữ giá trị đã lưu. Khi xếp lịch, kiểm tra 30 phút sau cả các suất đã có. V6 mở ràng buộc schema và đổi mặc định sang 30 phút, bổ sung version và lý do hủy.
+- Cho đổi thời lượng phim đã có lịch. StartAt và EndAt lưu bằng UTC, chênh lệch là thời lượng đã ghi nhận. Sửa phòng/giờ giữ chênh lệch, đổi phim dùng thời lượng mới. Ngày chiếu và ngày khởi chiếu so theo giờ Việt Nam. Chặn dời ngày khởi chiếu qua suất chưa hủy dưới cùng khóa phim dùng khi xếp lịch.
+- DRAFT là Lên lịch, OPEN là Đã mở, CANCELLED là Đã hủy. CLOSED cũ chỉ xem và vẫn chiếm phòng. Suất có đơn/vé hoặc đã bắt đầu không được sửa/hủy. API công khai chỉ lấy OPEN trong phòng hoạt động của phim công bố, lọc giờ bắt đầu cho lịch khách và giờ kết thúc cho nhóm Đang chiếu. Không ghép lịch thật với giá/ghế demo.
+- Khóa SQL Server theo transaction tuần tự hóa ghi lịch giữa các request. Kiểm thử và giới hạn được ghi trong báo cáo ngoài repo.
+
+## 2026-11-03 — Quản lý bảy phòng và sơ đồ ghế cố định
+
+- Chủ dự án chốt một rạp, bảy phòng, 1.000 chỗ vật lý và 947 ô thao tác. Bổ sung mục 1, 6, 7, 12 và 14 của nền tảng. Quản lý phòng chỉ đổi trạng thái vận hành và trạng thái bảo trì ghế. V7 thêm dữ liệu còn thiếu, giữ ID, trạng thái và các tham chiếu đã có. Migration dừng nếu phát hiện vị trí, mã hoặc loại ghế xung đột trong một phòng mục tiêu.
+- Couple dùng hai Seat vật lý và RoomCouple liên kết hai SeatID. Admin dùng SeatID đầu làm định danh ô. Khóa hoặc mở khóa cả cặp trong một transaction. Một ô Couple giảm hai chỗ khi bất kỳ vị trí nào bị khóa.
+- Đóng phòng và ghi lịch chia sẻ cùng khóa SQL Server. Phòng còn suất chưa hủy và chưa kết thúc bị từ chối đóng. Xếp lịch dùng phòng hoạt động và kiểm tra trạng thái tại backend. Luồng đặt vé sau này cần phối hợp khóa bảo trì với thao tác giữ ghế và phát hành vé.
+- Kết quả kiểm thử và các trường hợp chưa kiểm chứng nằm trong báo cáo ngoài repo.
+
+
+## 2026-11-04 — Giá theo suất và giữ ghế thật
+
+- Chủ dự án chốt giá mặc định Thường 80.000 VND/chỗ, VIP 100.000 VND/chỗ và Couple 180.000 VND/đôi. Bổ sung mục 2, 9, 13 và 14. Giá còn thiếu được khởi tạo ở backend và giá đã lưu được giữ nguyên. Hai vị trí Couple được giữ cùng transaction, giá nằm ở dòng BookingSeat đầu, dòng thứ hai bằng 0.
+- Đơn PENDING_PAYMENT giữ từ 1 đến 8 chỗ đến min(giờ backend + 5 phút, giờ chiếu trừ 15 phút). Đổi ghế giữ deadline và tăng generation. Ghi lịch, bảo trì và giữ ghế dùng chung khóa SQL Server hiện có. IdempotencyRequest ghi mã yêu cầu cùng hash chuẩn hóa theo tài khoản.
+- STOMP chỉ báo cần tải lại sơ đồ của suất sau commit. Snapshot riêng qua API kiểm tra phiên Customer và chủ đơn. Client tải lại sau đăng ký, kết nối lại và định kỳ.
+- Phạm vi dừng ở đơn chờ thanh toán. Kiểm thử và giới hạn lưu trong báo cáo ngoài repo.
+
+
+## 2026-11-04 — Mở lại thao tác suất khi lượt giữ kết thúc
+
+- Chủ dự án thay điều kiện khóa theo mọi bản ghi Booking. Suất chưa bắt đầu và ở trạng thái cho phép được sửa/hủy sau khi bỏ giữ hoặc hết hạn. Giữ khóa nếu còn lượt giữ hiệu lực, vé hợp lệ/ghế đã bán, đơn xác nhận hoặc thanh toán PENDING, UNKNOWN, SUCCEEDED.
+- API Admin và kiểm tra transaction dùng chung điều kiện. Yêu cầu giữ mới từ HTTP gửi phiên bản suất đã xem, để xếp lại lịch và giữ ghế theo lịch cũ không cùng thành công. V8 giữ liên kết ShowtimeSeat tới suất và ghế/phòng gốc, cho phép đổi phòng khi chỉ còn lịch sử. Sơ đồ bán ghế lọc theo phòng hiện tại.
+
+## 2026-11-04 — Menu Bắp & nước và giá theo lần thêm món
+
+- Bổ sung mục 2, 6–7, 9 và 13–14. Chủ dự án chốt menu cố định với nhóm Bắp, Nước, Combo và sáu món mẫu. Combo có thành phần ghi trong mô tả, giá riêng và tính một món. Admin chuyển trạng thái bán để giữ lịch sử tham chiếu.
+- Đơn PENDING_PAYMENT còn hạn cho chính chủ chọn tổng cộng 0–10 món. Giữ deadline cũ. BookingFood lưu từng lần thêm cùng snapshot tên và đơn giá. Phần tăng dùng giá hiện tại do backend kiểm tra, cần xác nhận lại nếu khác giá đã thấy. Khi giảm, trừ lần thêm mới nhất trước. Món ngừng bán chỉ được giảm hoặc bỏ.
+- V9 thay unique theo cặp đơn–món bằng index cho nhiều dòng snapshot, thêm nhóm, mã seed và revision riêng cho món. Kiểm tra revision món và generation giữ ghế trong cùng khóa transaction đang dùng cho giữ, bỏ và hết hạn ghế. Backend tính lại tiền vé, tiền món và tổng. Chặng này dừng ở đơn chờ thanh toán. Kết quả kiểm chứng lưu ngoài repo.
+
+## 2026-11-04 — Thanh toán VNPAY Sandbox và phát hành vé
+
+- Triển khai mục 10–11, 13–14. Checkout kiểm tra phiên bản ghế và món, chốt tổng đã lưu và dùng lại mã giao dịch PENDING trong thời hạn giữ. Giao dịch UNKNOWN khóa thử lại, nhưng ghế hết hạn vẫn được nhả để bán lại.
+- IPN và querydr xác minh trước khi cập nhật và dùng chung khóa SQL Server với giữ ghế. ConfirmedAt, trạng thái ghế SOLD, vé cho từng vị trí vật lý và OutboxEvent được ghi cùng transaction. Return URL chỉ chọn đơn để xem trạng thái chính chủ.
+- Tiền đến khi mất lượt giữ tạo Refund PENDING với lý do LATE_PAYMENT. Tiền của giao dịch khác sau khi đơn đã xác nhận tạo EXCESS_PAYMENT. Chặng này chỉ ghi nhận yêu cầu xử lý, thực thi hoàn tiền ở chặng sau.
+- V10 lưu generation/revision tại checkout, IP để dựng lại URL và số lần đối soát. Sau số lần truy vấn tự động giới hạn, đơn chưa rõ vẫn ở UNKNOWN để kiểm tra tiếp. Kết quả kiểm chứng và hướng dẫn Sandbox lưu ngoài repo.

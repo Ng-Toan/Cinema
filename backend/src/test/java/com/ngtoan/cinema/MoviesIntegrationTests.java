@@ -11,7 +11,7 @@ class MoviesIntegrationTests extends SqlServerIntegrationSupport {
  @Autowired Movies movies;@Autowired AuthService auth;@Autowired JdbcTemplate jdbc;@Autowired PasswordEncoder passwords;@Autowired MockMvc mvc;@MockitoSpyBean MovieStore store;
  long account;Movies.Actor actor;String prefix;List<Long> ids=new ArrayList<>();List<Long> accounts=new ArrayList<>();
  @BeforeEach void setup(){prefix="movie-test-"+UUID.randomUUID();String email=prefix+"@example.test";jdbc.update("INSERT dbo.Account(FullName,Email,NormalizedEmail,Role,Status,PasswordHash,EmailVerified) VALUES(?,?,?,'ADMIN','ACTIVE',?,1)",prefix,email,email.toUpperCase(Locale.ROOT),passwords.encode("Movie test 12345"));account=jdbc.queryForObject("SELECT AccountID FROM dbo.Account WHERE Email=?",Long.class,email);session=auth.login(email,"Movie test 12345",prefix);actor=new Movies.Actor(account,session.family);accounts.add(account);}
- @AfterEach void cleanup()throws Exception {reset(store);for(long id:ids){jdbc.update("DELETE dbo.Review WHERE MovieID=?",id);jdbc.update("DELETE dbo.Showtime WHERE MovieID=?",id);jdbc.update("DELETE dbo.MovieGenre WHERE MovieID=?",id);jdbc.update("DELETE dbo.Movie WHERE MovieID=?",id);jdbc.update("DELETE dbo.AuditRecord WHERE TargetType='Movie' AND TargetReference=?",Long.toString(id));}var keys=jdbc.queryForList("SELECT AssetKey FROM dbo.MovieAsset WHERE OwnerAccountID=?",String.class,account);for(String key:keys)Files.deleteIfExists(storage.resolve(key+".jpg"));jdbc.update("DELETE dbo.MovieAsset WHERE OwnerAccountID=?",account);for(long a:accounts){jdbc.update("DELETE dbo.AuthSession WHERE AccountID=?",a);jdbc.update("DELETE dbo.Account WHERE AccountID=?",a);}jdbc.update("DELETE dbo.Room WHERE Name=?",prefix);}
+ @AfterEach void cleanup()throws Exception {reset(store);for(long id:ids){jdbc.update("DELETE dbo.Review WHERE MovieID=?",id);jdbc.update("DELETE dbo.ShowtimePrice WHERE ShowtimeID IN (SELECT ShowtimeID FROM dbo.Showtime WHERE MovieID=?)",id);jdbc.update("DELETE dbo.ShowtimeSeat WHERE ShowtimeID IN (SELECT ShowtimeID FROM dbo.Showtime WHERE MovieID=?)",id);jdbc.update("DELETE dbo.Showtime WHERE MovieID=?",id);jdbc.update("DELETE dbo.MovieGenre WHERE MovieID=?",id);jdbc.update("DELETE dbo.Movie WHERE MovieID=?",id);jdbc.update("DELETE dbo.AuditRecord WHERE TargetType='Movie' AND TargetReference=?",Long.toString(id));}var keys=jdbc.queryForList("SELECT AssetKey FROM dbo.MovieAsset WHERE OwnerAccountID=?",String.class,account);for(String key:keys)Files.deleteIfExists(storage.resolve(key+".jpg"));jdbc.update("DELETE dbo.MovieAsset WHERE OwnerAccountID=?",account);for(long a:accounts){jdbc.update("DELETE dbo.AuthSession WHERE AccountID=?",a);jdbc.update("DELETE dbo.Account WHERE AccountID=?",a);}jdbc.update("DELETE dbo.Room WHERE Name=?",prefix);}
  String upload()throws Exception {var bytes=new ByteArrayOutputStream();ImageIO.write(new BufferedImage(15,20,BufferedImage.TYPE_INT_RGB),"png",bytes);return movies.upload(actor,bytes.toByteArray());}
  Movies.Input input(MovieStatus status,String version,String poster){return new Movies.Input(prefix+" Ánh %_[","Mô tả Việt","Đạo diễn",120,LocalDate.now(ZoneId.of("Asia/Ho_Chi_Minh")).plusDays(1),"T13","Việt Nam","Tiếng Việt",List.of(movies.genres(actor,false).getFirst().id()),poster,null,"https://youtu.be/dQw4w9WgXcQ",status,version);}
  Movies.View create(MovieStatus status,String poster){var v=movies.save(actor,null,input(status,null,poster));ids.add(Long.valueOf(v.id()));return v;}
@@ -25,8 +25,86 @@ class MoviesIntegrationTests extends SqlServerIntegrationSupport {
  @Test void seedAndCrudPublicationAndAssetsNeverLeak()throws Exception {assertThat(movies.genres(actor,false)).extracting(Movies.GenreView::name).contains("Hành động","Thể thao","Nhạc kịch","Khoa học viễn tưởng");String asset=upload();var draft=create(MovieStatus.DRAFT,asset);long id=Long.parseLong(draft.id());assertThat(movies.list(null,query(true,"")).items()).isEmpty();mvc.perform(get("/api/movies/"+id)).andExpect(status().isNotFound());mvc.perform(get("/api/movie-assets/"+asset)).andExpect(status().isNotFound());mvc.perform(get("/api/admin/movies")).andExpect(status().isUnauthorized());var published=movies.save(actor,id,input(MovieStatus.PUBLISHED,draft.version(),asset));mvc.perform(get("/api/movies/"+id)).andExpect(status().isOk()).andExpect(jsonPath("$.id").value(draft.id())).andExpect(header().string("Cache-Control","no-store"));mvc.perform(get("/api/movie-assets/"+asset)).andExpect(status().isOk()).andExpect(content().contentType("image/jpeg"));assertThat(movies.list(null,query(true,"soon")).items()).hasSize(1);assertThat(movies.list(null,query(true,"now")).items()).isEmpty();movies.save(actor,id,input(MovieStatus.INACTIVE,published.version(),asset));mvc.perform(get("/api/movies/"+id)).andExpect(status().isNotFound());mvc.perform(get("/api/movie-assets/"+asset)).andExpect(status().isNotFound());}
  @Test void duplicateTitlesPaginationLiteralSearchAndStaleUpdate()throws Exception {var first=create(MovieStatus.DRAFT,null);create(MovieStatus.DRAFT,null);assertThat(movies.list(actor,query(false,"")).total()).isEqualTo(2);long id=Long.parseLong(first.id());var edited=movies.save(actor,id,input(MovieStatus.DRAFT,first.version(),null));assertThat(edited.version()).isNotEqualTo(first.version());assertThatThrownBy(()->movies.save(actor,id,input(MovieStatus.DRAFT,first.version(),null))).isInstanceOf(Movies.Failure.class).extracting(e->((Movies.Failure)e).status).isEqualTo(409);assertThatThrownBy(()->movies.delete(actor,id,first.version())).isInstanceOf(Movies.Failure.class);movies.delete(actor,id,edited.version());assertThat(movies.list(actor,query(false,"")).total()).isEqualTo(1);}
  @Test void publicationAndGenreValidationAuditRollback()throws Exception {var draft=create(MovieStatus.DRAFT,null);long id=Long.parseLong(draft.id());assertThatThrownBy(()->movies.save(actor,id,input(MovieStatus.PUBLISHED,draft.version(),null))).isInstanceOf(Movies.Failure.class);long before=jdbc.queryForObject("SELECT COUNT(*) FROM dbo.AuditRecord WHERE TargetType='Movie' AND TargetReference=?",Long.class,draft.id());doThrow(new IllegalStateException("test audit rollback")).when(store).audit(any());assertThatThrownBy(()->movies.save(actor,id,input(MovieStatus.DRAFT,draft.version(),null))).isInstanceOf(org.springframework.dao.InvalidDataAccessApiUsageException.class);reset(store);assertThat(movies.detail(actor,id,false).publication()).isEqualTo(MovieStatus.DRAFT);assertThat(jdbc.queryForObject("SELECT COUNT(*) FROM dbo.AuditRecord WHERE TargetType='Movie' AND TargetReference=?",Long.class,draft.id())).isEqualTo(before);}
- @Test void validShowtimeStatusEndTimeHistoryAndDurationAreProtected()throws Exception {var v=create(MovieStatus.PUBLISHED,upload());long id=Long.parseLong(v.id());jdbc.update("UPDATE dbo.Movie SET ReleaseDate=? WHERE MovieID=?",LocalDate.now(ZoneId.of("Asia/Ho_Chi_Minh")),id);jdbc.update("INSERT dbo.Room(Name,Status) VALUES(?,'ACTIVE')",prefix);long room=jdbc.queryForObject("SELECT RoomID FROM dbo.Room WHERE Name=?",Long.class,prefix);var now=LocalDateTime.now(ZoneOffset.UTC);jdbc.update("INSERT dbo.Showtime(MovieID,RoomID,StartAt,EndAt,CleanupMinutes,Status) VALUES(?,?,?,?,15,'DRAFT')",id,room,now.minusMinutes(30),now.plusMinutes(90));assertThat(movies.list(null,query(true,"now")).items()).isEmpty();for(String status:List.of("OPEN","CLOSED")){jdbc.update("UPDATE dbo.Showtime SET Status=? WHERE MovieID=?",status,id);assertThat(movies.list(null,query(true,"now")).items()).hasSize(1);}jdbc.update("UPDATE dbo.Showtime SET Status='CANCELLED' WHERE MovieID=?",id);assertThat(movies.list(null,query(true,"now")).items()).isEmpty();jdbc.update("UPDATE dbo.Showtime SET Status='CLOSED',StartAt=?,EndAt=? WHERE MovieID=?",now.minusHours(3),now.minusHours(1),id);assertThat(movies.list(null,query(true,"now")).items()).isEmpty();var current=movies.detail(actor,id,false);assertThatThrownBy(()->movies.delete(actor,id,current.version())).isInstanceOf(Movies.Failure.class).extracting(e->((Movies.Failure)e).code).isEqualTo("movie_in_use");var request=input(MovieStatus.PUBLISHED,current.version(),key(current.posterUrl()));var changed=new Movies.Input(request.title(),request.description(),request.director(),121,request.releaseDate(),request.ageRating(),request.country(),request.language(),request.genreIds(),request.posterKey(),null,request.trailerUrl(),request.status(),request.version());assertThatThrownBy(()->movies.save(actor,id,changed)).isInstanceOf(Movies.Failure.class).extracting(e->((Movies.Failure)e).code).isEqualTo("duration_locked");}
+ @Test void catalogueUsesOnlyOpenUnfinishedShowsAndKeepsHistory()throws Exception {var v=create(MovieStatus.PUBLISHED,upload());long id=Long.parseLong(v.id());jdbc.update("UPDATE dbo.Movie SET ReleaseDate=? WHERE MovieID=?",LocalDate.now(ZoneId.of("Asia/Ho_Chi_Minh")),id);jdbc.update("INSERT dbo.Room(Name,Status) VALUES(?,'ACTIVE')",prefix);long room=jdbc.queryForObject("SELECT RoomID FROM dbo.Room WHERE Name=?",Long.class,prefix);var now=LocalDateTime.now(ZoneOffset.UTC);jdbc.update("INSERT dbo.Showtime(MovieID,RoomID,StartAt,EndAt,CleanupMinutes,Status) VALUES(?,?,?,?,15,'DRAFT')",id,room,now.minusMinutes(30),now.plusMinutes(90));assertThat(movies.list(null,query(true,"now")).items()).isEmpty();for(String status:List.of("OPEN","CLOSED")){jdbc.update("UPDATE dbo.Showtime SET Status=? WHERE MovieID=?",status,id);assertThat(movies.list(null,query(true,"now")).items()).hasSize(status.equals("OPEN")?1:0);}jdbc.update("UPDATE dbo.Showtime SET Status='CANCELLED' WHERE MovieID=?",id);assertThat(movies.list(null,query(true,"now")).items()).isEmpty();jdbc.update("UPDATE dbo.Showtime SET Status='CLOSED',StartAt=?,EndAt=? WHERE MovieID=?",now.minusHours(3),now.minusHours(1),id);assertThat(movies.list(null,query(true,"now")).items()).isEmpty();var current=movies.detail(actor,id,false);assertThatThrownBy(()->movies.delete(actor,id,current.version())).isInstanceOf(Movies.Failure.class).extracting(e->((Movies.Failure)e).code).isEqualTo("movie_in_use");var request=input(MovieStatus.PUBLISHED,current.version(),key(current.posterUrl()));var changed=new Movies.Input(request.title(),request.description(),request.director(),121,current.releaseDate(),request.ageRating(),request.country(),request.language(),request.genreIds(),request.posterKey(),null,request.trailerUrl(),request.status(),request.version());assertThat(movies.save(actor,id,changed).durationMinutes()).isEqualTo(121);}
  String key(String url){return url.substring(url.lastIndexOf('/')+1);}
+ @Autowired com.ngtoan.cinema.application.showtimes.Showtimes showtimes;
+
+ @Test void schedulingUsesVietnamDatesAndSerializesRoomReservations() throws Exception {
+     var movie = create(MovieStatus.PUBLISHED, upload());
+     long movieId = Long.parseLong(movie.id());
+     String secondName = prefix + "-second";
+     jdbc.update("INSERT dbo.Room(Name,Status) VALUES(?,'ACTIVE'),(?,'ACTIVE')", prefix, secondName);
+     long room = jdbc.queryForObject("SELECT RoomID FROM dbo.Room WHERE Name=?", Long.class, prefix);
+     long otherRoom = jdbc.queryForObject("SELECT RoomID FROM dbo.Room WHERE Name=?", Long.class, secondName);
+     var date = movie.releaseDate().plusDays(1);
+     jdbc.update("UPDATE dbo.Movie SET ReleaseDate=? WHERE MovieID=?", date, movieId);
+     var start = date.atTime(23, 30);
+     try {
+         assertThatThrownBy(() -> showtimes.save(null, showInput(movieId, room, start.minusDays(1), null)))
+             .isInstanceOf(Movies.Failure.class).hasMessageContaining("ngày khởi chiếu");
+         var gate = new CountDownLatch(1);
+         var pool = Executors.newFixedThreadPool(2);
+         try {
+             Callable<Boolean> attempt = () -> {
+                 gate.await();
+                 try { showtimes.save(null, showInput(movieId, room, start, null)); return true; }
+                 catch (Movies.Failure error) {
+                     assertThat(error.code).isEqualTo("room_overlap");
+                     return false;
+                 }
+             };
+             var first = pool.submit(attempt);
+             var second = pool.submit(attempt);
+             gate.countDown();
+             assertThat(first.get(20, TimeUnit.SECONDS)).isNotEqualTo(second.get(20, TimeUnit.SECONDS));
+         } finally { pool.shutdownNow(); }
+         assertThatThrownBy(() -> showtimes.save(null, showInput(movieId, room, start.plusMinutes(149), null)))
+             .isInstanceOf(Movies.Failure.class).hasMessageContaining("trùng giờ");
+         assertThatThrownBy(() -> showtimes.save(null, showInput(movieId, room, start.minusMinutes(149), null)))
+             .isInstanceOf(Movies.Failure.class).hasMessageContaining("trùng giờ");
+         showtimes.save(null, showInput(movieId, room, start.plusMinutes(150), null));
+         showtimes.save(null, showInput(movieId, otherRoom, start, null));
+
+         var shows = showtimes.list(date, movieId, room, null, false);
+         assertThat(shows).hasSize(1);
+         var draft = shows.getFirst();
+         long id = Long.parseLong(draft.id());
+         assertThat(showtimes.list(date, movieId, null, null, true)).isEmpty();
+         showtimes.open(id, new com.ngtoan.cinema.application.showtimes.Showtimes.Action(draft.version(), null));
+         var opened = showtimes.list(date, movieId, null, null, true);
+         mvc.perform(get("/api/showtimes").param("date", date.toString()).param("movieId", movie.id()))
+             .andExpect(status().isOk()).andExpect(jsonPath("$[0].id").value(draft.id()));
+         assertThat(opened).extracting(com.ngtoan.cinema.application.showtimes.Showtimes.View::id).containsExactly(draft.id());
+         var admin = showtimes.list(date, movieId, room, null, false).getFirst();
+         jdbc.update("UPDATE dbo.Movie SET DurationMinutes=100 WHERE MovieID=?", movieId);
+         showtimes.save(id, showInput(movieId, room, start.minusMinutes(10), admin.version()));
+         var edited = showtimes.list(date, movieId, room, null, false).getFirst();
+         assertThat(edited.status()).isEqualTo(ShowtimeStatus.OPEN);
+         assertThat(Duration.between(edited.startAt(), edited.endAt())).isEqualTo(Duration.ofMinutes(120));
+         var later = new Movies.Input(movie.title(), movie.description(), movie.director(), 100, date.plusDays(1),
+             movie.ageRating(), movie.country(), movie.language(), movie.genres().stream().map(Movies.GenreView::id).toList(),
+             key(movie.posterUrl()), null, null, MovieStatus.PUBLISHED, movie.version());
+         assertThatThrownBy(() -> movies.save(actor, movieId, later))
+             .isInstanceOf(Movies.Failure.class).hasMessageContaining("chưa hủy");
+         showtimes.cancel(id, new com.ngtoan.cinema.application.showtimes.Showtimes.Action(edited.version(), "Nhập nhầm"));
+         assertThat(showtimes.list(date, movieId, null, null, true)).isEmpty();
+         showtimes.save(null, showInput(movieId, room, start, null));
+         var past = LocalDateTime.now(ZoneOffset.UTC).minusMinutes(1);
+         jdbc.update("UPDATE dbo.Showtime SET StartAt=?,EndAt=?,Status='OPEN' WHERE ShowtimeID=?",
+             past, past.plusHours(2), id);
+         assertThatThrownBy(() -> showtimes.cancel(id,
+             new com.ngtoan.cinema.application.showtimes.Showtimes.Action(
+                 jdbc.queryForObject("SELECT Version FROM dbo.Showtime WHERE ShowtimeID=?", String.class, id), "Lý do")))
+             .isInstanceOf(Movies.Failure.class).hasMessageContaining("tương lai");
+     } finally {
+         jdbc.update("DELETE dbo.ShowtimePrice WHERE ShowtimeID IN (SELECT ShowtimeID FROM dbo.Showtime WHERE MovieID=?)", movieId);jdbc.update("DELETE dbo.ShowtimeSeat WHERE ShowtimeID IN (SELECT ShowtimeID FROM dbo.Showtime WHERE MovieID=?)", movieId);jdbc.update("DELETE dbo.Showtime WHERE MovieID=?", movieId);
+         jdbc.update("DELETE dbo.Room WHERE RoomID=?", otherRoom);
+     }
+ }
+
+ private com.ngtoan.cinema.application.showtimes.Showtimes.Input showInput(long movie, long room, LocalDateTime start, String version) {
+     return new com.ngtoan.cinema.application.showtimes.Showtimes.Input(movie, room, start, version);
+ }
  @Test void replaceRollbackAndTtlKeepOwnedFilesSafe()throws Exception {String first=upload(),second=upload();var v=create(MovieStatus.DRAFT,first);long id=Long.parseLong(v.id());doThrow(new IllegalStateException("test rollback")).when(store).audit(any());assertThatThrownBy(()->movies.save(actor,id,input(MovieStatus.DRAFT,v.version(),second))).isInstanceOf(RuntimeException.class);reset(store);assertThat(movies.detail(actor,id,false).posterUrl()).endsWith(first);assertThat(Files.exists(storage.resolve(first+".jpg"))).isTrue();assertThat(Files.exists(storage.resolve(second+".jpg"))).isTrue();movies.save(actor,id,input(MovieStatus.DRAFT,v.version(),second));jdbc.update("UPDATE dbo.MovieAsset SET CreatedAt=? WHERE OwnerAccountID=?",LocalDateTime.now(ZoneOffset.UTC).minusHours(25),account);movies.cleanup();assertThat(Files.exists(storage.resolve(first+".jpg"))).isFalse();assertThat(Files.exists(storage.resolve(second+".jpg"))).isTrue();}
  @Test void missingPhysicalFileCannotBeAttachedAndFailedUploadTransactionCleansFile()throws Exception {String key=upload();Files.delete(storage.resolve(key+".jpg"));assertThatThrownBy(()->create(MovieStatus.DRAFT,key)).isInstanceOf(Movies.Failure.class);var bytes=new ByteArrayOutputStream();ImageIO.write(new BufferedImage(2,2,BufferedImage.TYPE_INT_RGB),"png",bytes);long before;try(var files=Files.list(storage)){before=files.count();}var retired=new Movies.Actor(account,UUID.randomUUID());assertThatThrownBy(()->movies.upload(retired,bytes.toByteArray())).isInstanceOf(AuthFailure.class);try(var files=Files.list(storage)){assertThat(files.count()).isEqualTo(before);}}
  @Test void deleteRacingNewShowtimeNeverLeavesAnOrphan()throws Exception {var v=create(MovieStatus.DRAFT,null);long id=Long.parseLong(v.id());jdbc.update("INSERT dbo.Room(Name,Status) VALUES(?,'ACTIVE')",prefix);long room=jdbc.queryForObject("SELECT RoomID FROM dbo.Room WHERE Name=?",Long.class,prefix);var now=LocalDateTime.now(ZoneOffset.UTC);var start=new CountDownLatch(1);var pool=Executors.newFixedThreadPool(2);try{var deletion=pool.submit(()->{start.await();try{movies.delete(actor,id,v.version());return true;}catch(Movies.Failure e){assertThat(e.code).isEqualTo("movie_in_use");return false;}catch(org.springframework.dao.DataIntegrityViolationException e){return false;}});var reference=pool.submit(()->{start.await();try{jdbc.update("INSERT dbo.Showtime(MovieID,RoomID,StartAt,EndAt,CleanupMinutes,Status) VALUES(?,?,?,?,15,'DRAFT')",id,room,now.plusHours(1),now.plusHours(3));return true;}catch(org.springframework.dao.DataIntegrityViolationException e){return false;}});start.countDown();assertThat(deletion.get(10,TimeUnit.SECONDS)).isNotEqualTo(reference.get(10,TimeUnit.SECONDS));assertThat(jdbc.queryForObject("SELECT COUNT(*) FROM dbo.Showtime s LEFT JOIN dbo.Movie m ON s.MovieID=m.MovieID WHERE s.MovieID=? AND m.MovieID IS NULL",Integer.class,id)).isZero();}finally{pool.shutdownNow();}}
