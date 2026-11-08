@@ -1,19 +1,22 @@
 import { useEffect, useRef, useState } from 'react'
 import { Link, useParams } from 'react-router-dom'
-import { useQuery } from '@tanstack/react-query'
+import { useQuery, useQueryClient } from '@tanstack/react-query'
 import axios from 'axios'
 import { ArrowRight, CreditCard } from 'lucide-react'
 import QRCode from 'qrcode'
 import { apiClient } from '../../shared/api/client'
-import { authenticatedPost } from '../auth/realSession'
+import { confirmAction } from '../../shared/ui/alerts'
+import { authenticatedPost, getAuthEpoch } from '../auth/realSession'
 import { CustomerFrame } from './CustomerFrame'
 import { money, showTime } from './customerHooks'
 
 type Ticket = { code: string; seat: string; status: string }
 type Order = {
   id: string; title: string; startAt: string; state: string; canPay: boolean; paymentEnabled: boolean
+  automaticProcessingEnabled: boolean
   generation: number; revision: string; ticketTotal: number; foodTotal: number; total: number
-  refundState: string | null; tickets: Ticket[]
+  refundState: string | null; canCancel: boolean; tickets: Ticket[]
+  cancellation: { id: string; amount: number; status: string; succeededAt: string | null } | null
 }
 type Card = { id: string; title: string; startAt: string; status: string }
 const labels: Record<string, string> = {
@@ -69,20 +72,73 @@ function OrderList() {
 }
 
 function OrderDetail({ id }: { id: string }) {
+  const client = useQueryClient()
+  const pendingCancel = useRef(false)
+  const mounted = useRef(false)
+  useEffect(() => {
+    mounted.current = true
+    return () => { mounted.current = false }
+  }, [])
+  const [cancelError, setCancelError] = useState('')
+  const [cancelling, setCancelling] = useState(false)
   const query = useQuery({
     queryKey: ['api-order', id], gcTime: 0, retry: false,
     queryFn: async ({ signal }) => (await apiClient.get<Order>('/api/orders/' + id, { signal })).data,
-    refetchInterval: query => query.state.data?.state === 'CHECKING' ? 4000 : false,
+    refetchInterval: query => query.state.data?.state === 'CHECKING' ||
+      ['PENDING', 'PROCESSING', 'UNKNOWN'].includes(query.state.data?.refundState ?? '') ? 4000 : false,
   })
   const order = query.data
   if (!order) return query.isPending ? <p role="status">Đang kiểm tra thanh toán…</p> :
     <p role="alert">Không tải được đơn này. <button onClick={() => void query.refetch()}>Thử lại</button> · <Link to="/orders">Về đơn của tôi</Link></p>
+  async function cancel(amount: number) {
+    if (pendingCancel.current) return
+    pendingCancel.current = true
+    const epoch = getAuthEpoch()
+    const confirmed = await confirmAction(
+      'Hủy đơn đặt vé?',
+      'Số tiền yêu cầu hoàn là ' + money(amount) + ', gồm toàn bộ vé và bắp nước đã thanh toán.',
+      'Xác nhận hủy đơn',
+    )
+    if (!confirmed || !mounted.current || getAuthEpoch() !== epoch) {
+      pendingCancel.current = false
+      return
+    }
+    setCancelling(true)
+    setCancelError('')
+    try {
+      const cancellation = await authenticatedPost<NonNullable<Order['cancellation']>>('/api/orders/' + id + '/cancel', {})
+      await client.cancelQueries({ queryKey: ['api-order', id] })
+      client.setQueryData<Order>(['api-order', id], current => current && {
+        ...current, state: 'CANCELLED', canCancel: false, canPay: false, cancellation, refundState: cancellation.status,
+        tickets: current.tickets.map(ticket => ({ ...ticket, status: 'VOID' })),
+      })
+    } catch (failure) {
+      setCancelError(axios.isAxiosError(failure) ? failure.response?.data?.message || 'Chưa nhận được kết quả hủy. Vui lòng kiểm tra lại đơn.' : 'Không thể hủy đơn.')
+    } finally {
+      await query.refetch({ cancelRefetch: true })
+      pendingCancel.current = false
+      setCancelling(false)
+    }
+  }
+  const refundLabels: Record<string, string> = {
+    PENDING: 'Đang hoàn', PROCESSING: 'Đang hoàn', UNKNOWN: 'Đang đối soát',
+    FAILED: 'Chưa hoàn được', SUCCEEDED: 'Đã hoàn',
+  }
   return <section className="surface">
     <Link to="/orders">Đơn của tôi</Link>
     <h2>{order.title}</h2><p>{showTime(order.startAt)} · Mã đơn {order.id}</p>
     <p role="status"><strong>{labels[order.state]}</strong></p>
     {order.state === 'CHECKING' && <p>Trạng thái sẽ cập nhật khi có kết quả từ VNPAY. Bạn có thể quay lại đơn này sau.</p>}
-    {order.refundState && <p>{order.refundState === 'SUCCEEDED' ? 'Khoản cần hoàn đã được hoàn.' : 'Khoản tiền đã nhận đang chờ xử lý hoàn.'}</p>}
+    {order.automaticProcessingEnabled === false && (order.state === 'CHECKING' || order.refundState) &&
+      <p role="status">Đối soát tự động đang tạm dừng. Khoản thanh toán hoặc hoàn tiền chưa xác nhận sẽ giữ nguyên trạng thái.</p>}
+    {order.refundState && <p role="status">Hoàn tiền · {refundLabels[order.refundState]}
+      {order.cancellation && ' · ' + money(order.cancellation.amount)}
+      {order.cancellation?.succeededAt && ' · ' + showTime(order.cancellation.succeededAt)}
+    </p>}
+    {order.canCancel && <button type="button" disabled={cancelling} onClick={() => void cancel(order.total)}>
+      {cancelling ? 'Đang hủy…' : 'Hủy đơn'}
+    </button>}
+    {cancelError && order.state !== 'CANCELLED' && <p role="alert">{cancelError}</p>}
     <dl><dt>Tiền vé</dt><dd>{money(order.ticketTotal)}</dd><dt>Tiền bắp &amp; nước</dt><dd>{money(order.foodTotal)}</dd>
       <dt>Tổng đơn</dt><dd>{money(order.total)}</dd></dl>
     {order.canPay && <VnpayButton booking={id} generation={order.generation} revision={order.revision} onError={() => void query.refetch()} />}

@@ -44,6 +44,11 @@ public class PaymentsController {
     @GetMapping("/api/orders")
     ResponseEntity<?> orders(@AuthenticationPrincipal Jwt jwt) { return privateResponse(payments.list(owner(jwt))); }
 
+    @PostMapping("/api/orders/{booking}/cancel")
+    ResponseEntity<?> cancel(@AuthenticationPrincipal Jwt jwt,@PathVariable long booking) {
+        return privateResponse(payments.cancel(owner(jwt),booking));
+    }
+
     @GetMapping("/api/orders/{booking}")
     ResponseEntity<Payments.View> order(@AuthenticationPrincipal Jwt jwt,@PathVariable long booking) {
         return privateResponse(payments.view(owner(jwt),booking));

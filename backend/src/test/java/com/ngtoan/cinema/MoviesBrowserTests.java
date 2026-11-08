@@ -41,6 +41,7 @@ class MoviesBrowserTests {
                 jdbc.update("DELETE dbo.IdempotencyRequest WHERE AccountID=?",account);
                 jdbc.update("UPDATE dbo.ShowtimeSeat SET Status='AVAILABLE',CurrentHoldBookingID=NULL,CurrentHoldGeneration=NULL,HoldExpiresAt=NULL,CurrentBookingSeatID=NULL WHERE CurrentHoldBookingID IN (SELECT BookingID FROM dbo.Booking WHERE AccountID=?) OR CurrentBookingSeatID IN (SELECT bs.BookingSeatID FROM dbo.BookingSeat bs JOIN dbo.Booking b ON b.BookingID=bs.BookingID WHERE b.AccountID=?)",account,account);
                 jdbc.update("DELETE t FROM dbo.Ticket t JOIN dbo.BookingSeat bs ON bs.BookingSeatID=t.BookingSeatID JOIN dbo.Booking b ON b.BookingID=bs.BookingID WHERE b.AccountID=?",account);
+                jdbc.update("UPDATE dbo.Booking SET ConfirmingPaymentAttemptID=NULL WHERE AccountID=?",account);
                 jdbc.update("DELETE p FROM dbo.PaymentAttempt p JOIN dbo.Booking b ON b.BookingID=p.BookingID WHERE b.AccountID=?",account);
                 jdbc.update("DELETE dbo.BookingSeat WHERE BookingID IN (SELECT BookingID FROM dbo.Booking WHERE AccountID=?)",account);
                 jdbc.update("DELETE dbo.BookingFood WHERE BookingID IN (SELECT BookingID FROM dbo.Booking WHERE AccountID=?)",account);

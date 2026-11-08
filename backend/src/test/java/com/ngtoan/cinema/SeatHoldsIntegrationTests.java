@@ -3,6 +3,8 @@ package com.ngtoan.cinema;
 import com.ngtoan.cinema.application.booking.SeatHolds;
 import com.ngtoan.cinema.application.food.Foods;
 import com.ngtoan.cinema.application.payment.Payments;
+import com.ngtoan.cinema.application.payment.Refunds;
+import com.ngtoan.cinema.application.payment.RefundStore;
 import com.ngtoan.cinema.application.movies.Movies;
 import com.ngtoan.cinema.application.rooms.Rooms;
 import com.ngtoan.cinema.application.showtimes.Showtimes;
@@ -27,9 +29,14 @@ class SeatHoldsIntegrationTests extends SqlServerIntegrationSupport {
     @Autowired Rooms rooms;
     @Autowired Foods foods;
     @Autowired Payments payments;
+    @Autowired Refunds refunds;
+    @Autowired com.ngtoan.cinema.application.payment.AdminTransactions transactions;
     @org.springframework.test.context.bean.override.mockito.MockitoSpyBean com.ngtoan.cinema.infrastructure.payment.Vnpay gateway;
     @Autowired Showtimes showtimes;
     @Autowired TestClock clock;
+    @Autowired RefundStore refundStore;
+    @Autowired org.springframework.transaction.PlatformTransactionManager transactionManager;
+    @Autowired com.ngtoan.cinema.application.showtimes.ShowtimeStore schedule;
     private long show, movie, first, second, room;
     private Instant instant;
     private static final String TEST_SECRET="isolated-vnpay-fixture";
@@ -37,12 +44,19 @@ class SeatHoldsIntegrationTests extends SqlServerIntegrationSupport {
     @DynamicPropertySource
     static void sandboxFixture(DynamicPropertyRegistry registry) {
         registry.add("CINEMA_VNPAY_MODE",()->"sandbox");
+        registry.add("CINEMA_VNPAY_AUTO_PROCESSING_ENABLED",()->"true");
+        registry.add("cinema.refunds.worker-delay-ms",()->"86400000");
+        registry.add("cinema.payments.worker-delay-ms",()->"86400000");
         registry.add("CINEMA_VNPAY_TMN_CODE",()->"FIXTURE1");
         registry.add("CINEMA_VNPAY_HASH_SECRET",()->TEST_SECRET);
     }
 
     @BeforeEach void setup() {
         org.mockito.Mockito.doReturn(Map.of()).when(gateway).query(org.mockito.ArgumentMatchers.any(),org.mockito.ArgumentMatchers.any());
+        org.mockito.Mockito.doReturn(RefundStore.Result.unknown()).when(gateway)
+            .sendRefund(org.mockito.ArgumentMatchers.any(),org.mockito.ArgumentMatchers.any());
+        org.mockito.Mockito.doReturn(RefundStore.Result.unknown()).when(gateway)
+            .queryRefund(org.mockito.ArgumentMatchers.any(),org.mockito.ArgumentMatchers.any());
         instant = Instant.now().truncatedTo(java.time.temporal.ChronoUnit.MILLIS);
         clock.current = instant;
         room = jdbc.queryForObject("SELECT RoomID FROM dbo.Room WHERE Name=N'Phòng 07'", Long.class);
@@ -69,6 +83,12 @@ class SeatHoldsIntegrationTests extends SqlServerIntegrationSupport {
     @AfterEach void cleanup() {
         jdbc.update("DELETE dbo.OutboxEvent WHERE EventType='PAYMENT_SEATS_SOLD' AND AggregateReference=?",Long.toString(show));
         jdbc.update("DELETE t FROM dbo.Ticket t JOIN dbo.BookingSeat bs ON bs.BookingSeatID=t.BookingSeatID WHERE bs.ShowtimeID=?", show);
+        jdbc.update("""
+            DELETE a FROM dbo.RefundAttempt a JOIN dbo.Refund r ON r.RefundID=a.RefundID
+            JOIN dbo.PaymentAttempt p ON p.PaymentAttemptID=r.PaymentAttemptID
+            JOIN dbo.Booking b ON b.BookingID=p.BookingID WHERE b.ShowtimeID=?
+            """,show);
+        jdbc.update("UPDATE dbo.Booking SET ConfirmingPaymentAttemptID=NULL WHERE ShowtimeID=?",show);
         jdbc.update("DELETE r FROM dbo.Refund r JOIN dbo.PaymentAttempt p ON p.PaymentAttemptID=r.PaymentAttemptID JOIN dbo.Booking b ON b.BookingID=p.BookingID WHERE b.ShowtimeID=?",show);
         jdbc.update("DELETE p FROM dbo.PaymentAttempt p JOIN dbo.Booking b ON b.BookingID=p.BookingID WHERE b.ShowtimeID=?", show);
         jdbc.update("DELETE dbo.IdempotencyRequest WHERE AccountID IN (?,?)", first, second);
@@ -97,6 +117,15 @@ class SeatHoldsIntegrationTests extends SqlServerIntegrationSupport {
             .isInstanceOfSatisfying(Movies.Failure.class,error->assertThat(error.code).isEqualTo("payment_snapshot_changed"));
         var request=new Payments.Request(hold.generation(),priced.revision());
         var checkout=payments.start(first,booking,request,"127.0.0.1");
+        var sent=new HashMap<String,String>();
+        for(String part:java.net.URI.create(checkout.url()).getRawQuery().split("&")) {
+            String[] pair=part.split("=",2);
+            sent.put(pair[0],java.net.URLDecoder.decode(pair[1],java.nio.charset.StandardCharsets.UTF_8));
+        }
+        var snapshot=jdbc.queryForMap("SELECT PayTxnRef,PayCreateDate,PayTmnCode FROM dbo.PaymentAttempt WHERE BookingID=?",booking);
+        assertThat(snapshot.get("PayTxnRef")).isEqualTo(sent.get("vnp_TxnRef"));
+        assertThat(snapshot.get("PayCreateDate")).isEqualTo(sent.get("vnp_CreateDate"));
+        assertThat(snapshot.get("PayTmnCode")).isEqualTo(sent.get("vnp_TmnCode"));
         assertThat(payments.start(first,booking,request,"127.0.0.2")).isEqualTo(checkout);
         assertThat(payments.view(first,booking).state()).isEqualTo("CHECKING");
         assertThat(payments.view(first,booking).tickets()).isEmpty();
@@ -118,6 +147,219 @@ class SeatHoldsIntegrationTests extends SqlServerIntegrationSupport {
         assertThat(payments.view(first,booking).tickets()).hasSize(2);
         assertThat(payments.view(first,booking).total()).isEqualByComparingTo(priced.total());
         assertThat(jdbc.queryForObject("SELECT COUNT(*) FROM dbo.ShowtimeSeat WHERE ShowtimeID=? AND Status='SOLD'",Integer.class,show)).isEqualTo(2);
+    }
+
+    @Test void cancellationAtCutoffAndRefundTimeoutReconciliationAreAtomic() throws Exception {
+        instant=Instant.parse("2026-11-03T16:59:00Z");
+        clock.current=instant;
+        var start=instant.plusSeconds(3720);
+        jdbc.update("UPDATE dbo.Showtime SET StartAt=?,EndAt=? WHERE ShowtimeID=?",utc(start),utc(start.plusSeconds(5400)),show);
+        var seat=holds.snapshot(first,show).seats().stream().filter(s->s.places()==2).findFirst().orElseThrow();
+        var hold=save(first,UUID.randomUUID(),seat.id());
+        long booking=Long.parseLong(hold.id());
+        var order=foods.read(first,booking);
+        var product=foods.menu(true).getFirst();
+        var priced=foods.change(first,booking,foodChange(order.revision(),hold.generation(),
+            product.id(),"1",product.price().intValueExact())).order();
+        var checkout=payments.start(first,booking,new Payments.Request(hold.generation(),priced.revision()),"127.0.0.1");
+        var ipn=callback(checkout,priced.total());
+        assertThat(payments.ipn(ipn)).isEqualTo("00");
+        assertThatThrownBy(()->payments.cancel(second,booking))
+            .isInstanceOfSatisfying(Movies.Failure.class,error->assertThat(error.code).isEqualTo("booking_missing"));
+
+        clock.current=start.minusSeconds(3600).plusMillis(1);
+        assertThatThrownBy(()->payments.cancel(first,booking))
+            .isInstanceOfSatisfying(Movies.Failure.class,error->assertThat(error.code).isEqualTo("cancel_unavailable"));
+        clock.current=start.minusSeconds(3600);
+        Payments.Cancellation cancelled;
+        try (var pool=Executors.newFixedThreadPool(2)) {
+            var one=pool.submit(()->payments.cancel(first,booking));
+            var two=pool.submit(()->payments.cancel(first,booking));
+            cancelled=one.get(15,TimeUnit.SECONDS);
+            assertThat(two.get(15,TimeUnit.SECONDS).id()).isEqualTo(cancelled.id());
+        }
+        assertThat(cancelled.amount()).isEqualByComparingTo(priced.total());
+        assertThat(payments.ipn(ipn)).isEqualTo("02");
+        var view=payments.view(first,booking);
+        assertThat(view.state()).isEqualTo("CANCELLED");
+        assertThat(view.tickets()).hasSize(2).allMatch(t->"VOID".equals(t.status()));
+        assertThat(jdbc.queryForObject("SELECT COUNT(*) FROM dbo.ShowtimeSeat WHERE ShowtimeID=? AND Status='SOLD'",Integer.class,show)).isZero();
+        long refund=Long.parseLong(cancelled.id());
+        long payment=Long.parseLong(refunds.detail(refund).refund().payment());
+        var ledger=transactions.detail(com.ngtoan.cinema.application.payment.AdminTransactionStore.Kind.PAYMENTS,payment);
+        assertThat(ledger.booking().status()).isEqualTo("CANCELLED");
+        assertThat(ledger.selected().status()).isEqualTo("SUCCEEDED");
+        assertThat(ledger.tickets()).hasSize(2).allMatch(t->"VOID".equals(t.status()) && t.voidedAt()!=null);
+        assertThat(ledger.lines()).hasSize(3);
+        assertThat(ledger.refunds()).extracting(RefundStore.Refund::id).containsExactly(cancelled.id());
+        assertThat(transactions.list(com.ngtoan.cinema.application.payment.AdminTransactionStore.Kind.BOOKINGS,null,first,null)
+            .rows()).extracting(com.ngtoan.cinema.application.payment.AdminTransactionStore.Row::id).contains(Long.toString(booking));
+        assertThat(transactions.list(com.ngtoan.cinema.application.payment.AdminTransactionStore.Kind.BOOKINGS,null,second,null).rows()).isEmpty();
+        assertThat(jdbc.queryForList("SELECT EventType FROM dbo.RevenueEvent WHERE PaymentAttemptID=?",String.class,payment))
+            .containsExactly("SALE");
+
+        var entered=new CountDownLatch(1);
+        var release=new CountDownLatch(1);
+        org.mockito.Mockito.doAnswer(call->{
+            entered.countDown();
+            if (!release.await(10,TimeUnit.SECONDS)) throw new AssertionError("refund request remained blocked");
+            throw new org.springframework.web.client.ResourceAccessException("simulated timeout");
+        }).when(gateway).sendRefund(org.mockito.ArgumentMatchers.any(),org.mockito.ArgumentMatchers.any());
+
+        try (var pool=Executors.newSingleThreadExecutor()) {
+            var worker=pool.submit(refunds::runDue);
+            try {
+                assertThat(entered.await(10,TimeUnit.SECONDS)).isTrue();
+                assertThatThrownBy(()->refunds.act(refund,"retry")).isInstanceOf(Movies.Failure.class);
+                assertThatThrownBy(()->refunds.act(refund,"reconcile")).isInstanceOf(Movies.Failure.class);
+            } finally { release.countDown(); }
+            worker.get(15,TimeUnit.SECONDS);
+        }
+        assertThat(refunds.detail(refund).refund().status()).isEqualTo("UNKNOWN");
+        assertThat(refunds.detail(refund).attempts().getFirst().response()).isEqualTo("PROVIDER_UNREACHABLE");
+        assertThatThrownBy(()->refunds.act(refund,"retry")).isInstanceOf(Movies.Failure.class);
+        assertThatThrownBy(()->refunds.act(refund,"reconcile")).isInstanceOf(Movies.Failure.class);
+        clock.current=clock.current.plusSeconds(31);
+        assertThat(refunds.detail(refund).refund().nextCheckAt()).isAfter(clock.instant());
+        org.mockito.Mockito.doReturn(RefundStore.Result.unknown("UNVERIFIED_RESPONSE")).when(gateway)
+            .queryRefund(org.mockito.ArgumentMatchers.any(),org.mockito.ArgumentMatchers.any());
+        assertThat(refunds.act(refund,"reconcile").attempts().getFirst().response()).isEqualTo("UNVERIFIED_RESPONSE");
+        assertThat(refunds.detail(refund).attempts()).hasSize(1);
+        clock.current=clock.current.plusSeconds(31);
+        org.mockito.Mockito.doReturn(new RefundStore.Result("FAILED","09","8833")).when(gateway)
+            .queryRefund(org.mockito.ArgumentMatchers.any(),org.mockito.ArgumentMatchers.any());
+        assertThat(refunds.act(refund,"reconcile").refund().canRetry()).isTrue();
+        org.mockito.Mockito.doReturn(new RefundStore.Result("SUCCEEDED","00","8834")).when(gateway)
+            .sendRefund(org.mockito.ArgumentMatchers.any(),org.mockito.ArgumentMatchers.any());
+        var completed=refunds.act(refund,"retry");
+        assertThat(completed.refund().status()).isEqualTo("SUCCEEDED");
+        assertThat(completed.refund().paymentStatus()).isEqualTo("SUCCEEDED");
+        assertThat(completed.attempts()).extracting(RefundStore.History::result).containsExactly("SUCCEEDED","FAILED");
+        assertThatThrownBy(()->refunds.act(refund,"retry")).isInstanceOf(Movies.Failure.class);
+        assertThat(payments.cancel(first,booking).succeededAt()).isEqualTo(completed.refund().succeededAt());
+        assertThat(jdbc.queryForList("SELECT VietnamDate FROM dbo.RevenueEvent WHERE PaymentAttemptID=? ORDER BY OccurredAt",
+            java.sql.Date.class,payment)).containsExactly(java.sql.Date.valueOf("2026-11-03"),java.sql.Date.valueOf("2026-11-04"));
+        assertThat(jdbc.queryForObject("SELECT SUM(Amount) FROM dbo.RevenueEvent WHERE PaymentAttemptID=?",BigDecimal.class,payment))
+            .isEqualByComparingTo(BigDecimal.ZERO);
+    }
+
+    @Test void expiredRefundQueryLeaseCannotOverwriteTheNextQueryResult() throws Exception {
+        jdbc.update("UPDATE dbo.Showtime SET StartAt=?,EndAt=? WHERE ShowtimeID=?",
+            utc(instant.plusSeconds(7200)),utc(instant.plusSeconds(12600)),show);
+        var hold=save(first,UUID.randomUUID(),holds.snapshot(first,show).seats().getFirst().id());
+        long booking=Long.parseLong(hold.id());
+        var checkout=payments.start(first,booking,new Payments.Request(hold.generation(),"0"),"127.0.0.1");
+        assertThat(payments.ipn(callback(checkout,hold.total()))).isEqualTo("00");
+        long refund=Long.parseLong(payments.cancel(first,booking).id());
+        refunds.runDue();
+        var tx=new org.springframework.transaction.support.TransactionTemplate(transactionManager);
+        clock.current=clock.current.plusSeconds(31);
+        var oldQuery=tx.execute(status->{
+            schedule.lockSchedule();
+            return refundStore.claim(refund,"reconcile",utc(clock.current));
+        });
+        assertThat(oldQuery).isNotNull();
+        clock.current=clock.current.plusSeconds(61);
+        var newQuery=tx.execute(status->{
+            schedule.lockSchedule();
+            return refundStore.claim(refund,"reconcile",utc(clock.current));
+        });
+        assertThat(newQuery).isNotNull();
+        tx.executeWithoutResult(status->{
+            schedule.lockSchedule();
+            refundStore.complete(oldQuery,new RefundStore.Result("SUCCEEDED","00","old"),utc(clock.current));
+        });
+        assertThat(refundStore.get(refund).status()).isEqualTo("UNKNOWN");
+        tx.executeWithoutResult(status->{
+            schedule.lockSchedule();
+            refundStore.complete(newQuery,new RefundStore.Result("SUCCEEDED","00","new"),utc(clock.current));
+            refundStore.complete(oldQuery,new RefundStore.Result("FAILED","09","old"),utc(clock.current));
+        });
+        assertThat(refundStore.get(refund).status()).isEqualTo("SUCCEEDED");
+        assertThat(refundStore.history(refund)).hasSize(1);
+        assertThat(refundStore.history(refund).getFirst().providerReference()).isEqualTo("new");
+    }
+
+    @Test void automaticPausePreservesFinancialStateWhilePayIpnAndManualActionsStillWork() throws Exception {
+        jdbc.update("UPDATE dbo.Showtime SET StartAt=?,EndAt=? WHERE ShowtimeID=?",
+            utc(instant.plusSeconds(7200)),utc(instant.plusSeconds(12600)),show);
+        org.mockito.Mockito.doReturn(false).when(gateway).automaticProcessingEnabled();
+        var hold=save(first,UUID.randomUUID(),holds.snapshot(first,show).seats().getFirst().id());
+        long booking=Long.parseLong(hold.id());
+        var checkout=payments.start(first,booking,new Payments.Request(hold.generation(),"0"),"127.0.0.1");
+        assertThat(checkout.url()).contains("vnp_Command=pay");
+        clock.current=clock.current.plusSeconds(61);
+        payments.reconcile();
+        refunds.runDue();
+        org.mockito.Mockito.verify(gateway,org.mockito.Mockito.never()).query(org.mockito.ArgumentMatchers.any(),org.mockito.ArgumentMatchers.any());
+        assertThat(jdbc.queryForObject("SELECT CheckCount FROM dbo.PaymentAttempt WHERE BookingID=?",Integer.class,booking)).isZero();
+        assertThat(jdbc.queryForObject("SELECT Status FROM dbo.PaymentAttempt WHERE BookingID=?",String.class,booking)).isEqualTo("PENDING");
+        assertThat(payments.view(first,booking).automaticProcessingEnabled()).isFalse();
+        assertThat(payments.ipn(callback(checkout,hold.total()))).isEqualTo("00");
+        long refund=Long.parseLong(payments.cancel(first,booking).id());
+        refunds.runDue();
+        assertThat(refunds.detail(refund).automaticProcessingEnabled()).isFalse();
+        assertThat(refundStore.get(refund).status()).isEqualTo("PENDING");
+        assertThat(refundStore.history(refund)).isEmpty();
+        org.mockito.Mockito.verify(gateway,org.mockito.Mockito.never()).sendRefund(org.mockito.ArgumentMatchers.any(),org.mockito.ArgumentMatchers.any());
+        org.mockito.Mockito.doReturn(true).when(gateway).automaticProcessingEnabled();
+        refunds.runDue();
+        assertThat(refundStore.get(refund).status()).isEqualTo("UNKNOWN");
+        assertThat(refundStore.history(refund)).hasSize(1);
+        var request=jdbc.queryForObject("SELECT RequestReference FROM dbo.RefundAttempt WHERE RefundID=?",String.class,refund);
+        org.mockito.Mockito.doReturn(false).when(gateway).automaticProcessingEnabled();
+        clock.current=clock.current.plusSeconds(301);
+        refunds.runDue();
+        org.mockito.Mockito.verify(gateway,org.mockito.Mockito.never()).queryRefund(org.mockito.ArgumentMatchers.any(),org.mockito.ArgumentMatchers.any());
+        assertThat(refunds.act(refund,"reconcile").refund().status()).isEqualTo("UNKNOWN");
+        assertThat(jdbc.queryForObject("SELECT RequestReference FROM dbo.RefundAttempt WHERE RefundID=?",String.class,refund)).isEqualTo(request);
+        assertThat(refundStore.history(refund)).hasSize(1);
+        assertThatThrownBy(()->refunds.act(refund,"retry")).isInstanceOf(Movies.Failure.class);
+        org.mockito.Mockito.verify(gateway,org.mockito.Mockito.times(1)).sendRefund(org.mockito.ArgumentMatchers.any(),org.mockito.ArgumentMatchers.any());
+    }
+
+    @Test void legacyFailedRefundWithoutPaySnapshotCannotAdvertiseOrCreateRetry() throws Exception {
+        jdbc.update("UPDATE dbo.Showtime SET StartAt=?,EndAt=? WHERE ShowtimeID=?",
+            utc(instant.plusSeconds(7200)),utc(instant.plusSeconds(12600)),show);
+        var hold=save(first,UUID.randomUUID(),holds.snapshot(first,show).seats().getFirst().id());
+        long booking=Long.parseLong(hold.id());
+        var checkout=payments.start(first,booking,new Payments.Request(hold.generation(),"0"),"127.0.0.1");
+        assertThat(payments.ipn(callback(checkout,hold.total()))).isEqualTo("00");
+        long refund=Long.parseLong(payments.cancel(first,booking).id());
+        org.mockito.Mockito.doReturn(new RefundStore.Result("FAILED","09","fixture-rejected"))
+            .when(gateway).sendRefund(org.mockito.ArgumentMatchers.any(),org.mockito.ArgumentMatchers.any());
+        refunds.runDue();
+        assertThat(refundStore.get(refund).canRetry()).isTrue();
+        jdbc.update("UPDATE dbo.PaymentAttempt SET PayTxnRef=NULL,PayCreateDate=NULL,PayTmnCode=NULL WHERE BookingID=?",booking);
+        assertThat(refundStore.get(refund).canRetry()).isFalse();
+        assertThatThrownBy(()->refunds.act(refund,"retry"))
+            .isInstanceOfSatisfying(Movies.Failure.class,error->assertThat(error.code).isEqualTo("refund_retry_unavailable"));
+        assertThat(refundStore.history(refund)).hasSize(1);
+        assertThat(refundStore.get(refund).status()).isEqualTo("FAILED");
+        org.mockito.Mockito.verify(gateway,org.mockito.Mockito.times(1)).sendRefund(org.mockito.ArgumentMatchers.any(),org.mockito.ArgumentMatchers.any());
+    }
+
+    @Test void refundAutomaticQueriesStopAtBudgetButManualReconciliationRemainsAvailable() throws Exception {
+        jdbc.update("UPDATE dbo.Showtime SET StartAt=?,EndAt=? WHERE ShowtimeID=?",
+            utc(instant.plusSeconds(7200)),utc(instant.plusSeconds(12600)),show);
+        var hold=save(first,UUID.randomUUID(),holds.snapshot(first,show).seats().getFirst().id());
+        long booking=Long.parseLong(hold.id());
+        var checkout=payments.start(first,booking,new Payments.Request(hold.generation(),"0"),"127.0.0.1");
+        assertThat(payments.ipn(callback(checkout,hold.total()))).isEqualTo("00");
+        long refund=Long.parseLong(payments.cancel(first,booking).id());
+        refunds.runDue();
+        org.mockito.Mockito.doReturn(RefundStore.Result.unknown("UNVERIFIED_PROVIDER_CODE_99"))
+            .when(gateway).queryRefund(org.mockito.ArgumentMatchers.any(),org.mockito.ArgumentMatchers.any());
+        for (int i=0;i<15;i++) {
+            clock.current=clock.current.plusSeconds(301);
+            refunds.runDue();
+        }
+        assertThat(jdbc.queryForObject("SELECT AutoQueryCount FROM dbo.Refund WHERE RefundID=?",Integer.class,refund)).isEqualTo(12);
+        assertThat(refundStore.due(utc(clock.current))).doesNotContain(refund);
+        assertThat(refundStore.get(refund).nextCheckAt()).isNull();
+        assertThat(refunds.act(refund,"reconcile").refund().status()).isEqualTo("UNKNOWN");
+        assertThat(refundStore.history(refund)).hasSize(1);
+        assertThatThrownBy(()->refunds.act(refund,"retry")).isInstanceOf(Movies.Failure.class);
     }
 
     @Test void latePaymentLeavesReallocatedSeatAlone() throws Exception {
@@ -171,14 +413,16 @@ class SeatHoldsIntegrationTests extends SqlServerIntegrationSupport {
         missing.put("vnp_TxnRef",UUID.randomUUID().toString().replace("-",""));
         sign(missing);
         assertThat(payments.ipn(missing)).isEqualTo("01");
-        jdbc.update("UPDATE dbo.PaymentAttempt SET NextCheckAt=? WHERE BookingID=?",utc(instant),booking);
+        clock.current=instant.plusSeconds(31);
         var queryStarted=new CountDownLatch(1);
         var gate=new CountDownLatch(1);
         org.mockito.Mockito.doAnswer(invocation->{ queryStarted.countDown(); gate.await(15,TimeUnit.SECONDS); return callback; })
             .when(gateway).query(org.mockito.ArgumentMatchers.any(),org.mockito.ArgumentMatchers.any());
         try(var pool=Executors.newFixedThreadPool(2)) {
-            var query=pool.submit(()->payments.reconcile());
+            var query=pool.submit(()->payments.reconcileOne(callback.get("vnp_TxnRef")));
             assertThat(queryStarted.await(15,TimeUnit.SECONDS)).isTrue();
+            assertThatThrownBy(()->payments.reconcileOne(callback.get("vnp_TxnRef")))
+                .isInstanceOfSatisfying(Movies.Failure.class,error->assertThat(error.code).isEqualTo("payment_checking"));
             assertThat(payments.ipn(callback)).isEqualTo("00");
             gate.countDown();
             query.get(15,TimeUnit.SECONDS);
@@ -206,7 +450,14 @@ class SeatHoldsIntegrationTests extends SqlServerIntegrationSupport {
         assertThat(payments.ipn(excess)).isEqualTo("00");
         assertThat(payments.ipn(excess)).isEqualTo("02");
         assertThat(payments.view(first,booking).tickets()).hasSize(1);
-        assertThat(jdbc.queryForObject("SELECT COUNT(*) FROM dbo.Refund r JOIN dbo.PaymentAttempt p ON p.PaymentAttemptID=r.PaymentAttemptID WHERE p.BookingID=? AND r.Reason='EXCESS_PAYMENT'",Integer.class,booking)).isEqualTo(1);
+        var refund=refunds.list(booking).getFirst();
+        assertThat(refund.reason()).isEqualTo("EXCESS_PAYMENT");
+        org.mockito.Mockito.doReturn(new RefundStore.Result("SUCCEEDED","00","8899")).when(gateway)
+            .sendRefund(org.mockito.ArgumentMatchers.any(),org.mockito.ArgumentMatchers.any());
+        refunds.runDue();
+        assertThat(refunds.detail(Long.parseLong(refund.id())).refund().status()).isEqualTo("SUCCEEDED");
+        assertThat(jdbc.queryForList("SELECT EventType FROM dbo.RevenueEvent WHERE PaymentAttemptID=?",String.class,
+            Long.parseLong(refund.payment()))).isEmpty();
     }
 
     private Map<String,String> callback(Payments.Checkout checkout,BigDecimal total) throws Exception {
