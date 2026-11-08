@@ -16,7 +16,6 @@ public interface PaymentStore {
         }
     }
     record Ticket(String code, String seat, String status) {}
-    record OrderCard(String id, String title, Instant startAt, String status) {}
     Attempt find(String reference);
     Attempt latest(long booking);
     void captureCheckout(long payment,String reference,String date,String merchant);
@@ -34,5 +33,4 @@ public interface PaymentStore {
     void refund(Attempt attempt, String reason);
     String refundState(long booking);
     List<Ticket> tickets(long booking);
-    List<OrderCard> orders(long owner);
 }

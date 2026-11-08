@@ -54,12 +54,15 @@ test('customer sees full refund amount, then a lost cancel response removes the 
       canCancel: !cancelled, canPay: false, ticketTotal: 80000, foodTotal: 35000, total: 115000,
       refundState: cancelled ? 'UNKNOWN' : null, cancellation: cancelled ? { id: '7', amount: 115000, status: 'UNKNOWN' } : null,
       tickets: [{ code: 'cinema-qr', seat: 'A1', status: cancelled ? 'VOID' : 'VALID' }],
+      presentation: { info: { id: '42', title: 'Cinema test', room: 'Phòng 01', startAt: '2026-11-06T12:00:00Z', bookingStatus: cancelled ? 'CANCELLED' : 'CONFIRMED', paymentStatus: 'SUCCEEDED' },
+        seats: [{ code: 'A1', type: 'Thường', price: 80000 }], foods: [{ name: 'Bắp', quantity: 1, price: 35000 }], ticketCount: 1, places: 1, showStarted: false,
+        electronicTicket: cancelled ? null : { code: 'CN-FIXTURE', payload: 'CINEMA\nMa ve: CN-FIXTURE\nGhe: A1' } },
     } })
     return route.fulfill({ status: 404, json: {} })
   })
   try {
     await page.goto(base + '/orders/42')
-    await page.locator('canvas[aria-label="Mã QR vé ghế A1"]').waitFor()
+    await page.locator('canvas[aria-label="Mã QR chung của đơn"]').waitFor()
     const openCancel = () => page.getByRole('button', { name: 'Hủy đơn', exact: true }).click()
     await openCancel()
     const popup = page.locator('.swal2-popup')

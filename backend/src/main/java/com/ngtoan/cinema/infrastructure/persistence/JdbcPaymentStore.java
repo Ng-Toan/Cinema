@@ -101,6 +101,12 @@ public class JdbcPaymentStore implements PaymentStore {
             """,now,hold.id(),hold.generation());
         jdbc.update("UPDATE dbo.Booking SET Status='CONFIRMED',ConfirmedAt=?,ConfirmingPaymentAttemptID=? WHERE BookingID=?",now,attempt.id(),hold.id());
         jdbc.update("""
+            UPDATE b SET MovieTitleSnapshot=m.Title,RoomNameSnapshot=r.Name
+            FROM dbo.Booking b JOIN dbo.Showtime s ON s.ShowtimeID=b.ShowtimeID
+            JOIN dbo.Movie m ON m.MovieID=s.MovieID JOIN dbo.Room r ON r.RoomID=s.RoomID
+            WHERE b.BookingID=?
+            """,hold.id());
+        jdbc.update("""
             INSERT dbo.OutboxEvent(EventID,EventType,AggregateType,AggregateReference,Payload,Status,AttemptCount,AvailableAt)
             VALUES(NEWID(),'PAYMENT_SEATS_SOLD','Showtime',?,?,'PENDING',0,?)
             """,Long.toString(hold.show()),"{\"showtime\":"+hold.show()+"}",now);
@@ -152,13 +158,6 @@ public class JdbcPaymentStore implements PaymentStore {
             SELECT t.TicketCode,bs.SeatCodeSnapshot,t.Status FROM dbo.Ticket t
             JOIN dbo.BookingSeat bs ON bs.BookingSeatID=t.BookingSeatID WHERE bs.BookingID=? ORDER BY bs.BookingSeatID
             """,(rs,i)->new Ticket(rs.getString(1),rs.getString(2),rs.getString(3)),booking);
-    }
-
-    public List<OrderCard> orders(long owner) {
-        return jdbc.query("""
-            SELECT TOP(100) b.BookingID,m.Title,s.StartAt,b.Status FROM dbo.Booking b JOIN dbo.Showtime s ON s.ShowtimeID=b.ShowtimeID
-            JOIN dbo.Movie m ON m.MovieID=s.MovieID WHERE b.AccountID=? ORDER BY b.BookingID DESC
-            """,(rs,i)->new OrderCard(rs.getString(1),rs.getString(2),rs.getObject(3,LocalDateTime.class).toInstant(ZoneOffset.UTC),rs.getString(4)),owner);
     }
 
     private static String uuid(String ref) {
