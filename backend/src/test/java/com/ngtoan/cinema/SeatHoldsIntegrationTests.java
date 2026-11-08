@@ -29,6 +29,7 @@ class SeatHoldsIntegrationTests extends SqlServerIntegrationSupport {
     @Autowired Rooms rooms;
     @Autowired Foods foods;
     @Autowired Payments payments;
+    @Autowired com.ngtoan.cinema.application.payment.Orders orders;
     @Autowired Refunds refunds;
     @Autowired com.ngtoan.cinema.application.payment.AdminTransactions transactions;
     @org.springframework.test.context.bean.override.mockito.MockitoSpyBean com.ngtoan.cinema.infrastructure.payment.Vnpay gateway;
@@ -70,6 +71,55 @@ class SeatHoldsIntegrationTests extends SqlServerIntegrationSupport {
             """, Long.class, movie, room, utc(instant.plusSeconds(1200)), utc(instant.plusSeconds(6600)));
         first = account();
         second = account();
+    }
+
+    @Test void commonTicketUsesSnapshotsAndLegacyCodeRemainsStableAcrossConcurrentReads() throws Exception {
+        var seat=holds.snapshot(first,show).seats().stream().filter(s->s.places()==2).findFirst().orElseThrow();
+        var hold=save(first,UUID.randomUUID(),seat.id());
+        long booking=Long.parseLong(hold.id());
+        var food=foods.read(first,booking);
+        var product=foods.menu(true).getFirst();
+        var priced=foods.change(first,booking,foodChange(food.revision(),hold.generation(),product.id(),"2",product.price().intValueExact())).order();
+        var checkout=payments.start(first,booking,new Payments.Request(hold.generation(),priced.revision()),"127.0.0.1");
+        assertThat(payments.view(first,booking).presentation().electronicTicket()).isNull();
+        assertThat(payments.ipn(callback(checkout,priced.total()))).isEqualTo("00");
+        var view=payments.view(first,booking).presentation();
+        assertThat(view.ticketCount()).isEqualTo(1);
+        assertThat(view.places()).isEqualTo(2);
+        assertThat(view.electronicTicket().payload()).contains("CINEMA\nMa ve: CN-","\nPhim: Hold test",product.name()+" x2");
+        assertThat(view.electronicTicket().payload()).doesNotContain("@example.test","SUCCEEDED","VALID");
+        jdbc.update("UPDATE dbo.Movie SET Title=N'Changed later' WHERE MovieID=?",movie);
+        assertThat(payments.view(first,booking).presentation().info().title()).isEqualTo("Hold test");
+        assertThatThrownBy(()->payments.view(second,booking)).isInstanceOf(Movies.Failure.class);
+        assertThat(orders.page(second,"ALL",0,8).items()).isEmpty();
+        // Simulate a pre-V15 confirmed booking without inventing historical metadata.
+        jdbc.update("UPDATE dbo.Booking SET MovieTitleSnapshot=NULL,RoomNameSnapshot=NULL WHERE BookingID=?",booking);
+        try(var pool=Executors.newFixedThreadPool(2)) {
+            var a=pool.submit(()->payments.view(first,booking).presentation());
+            var b=pool.submit(()->payments.view(first,booking).presentation());
+            assertThat(a.get(15,TimeUnit.SECONDS).electronicTicket().code()).isEqualTo(view.electronicTicket().code());
+            assertThat(b.get(15,TimeUnit.SECONDS).electronicTicket().code()).isEqualTo(view.electronicTicket().code());
+        }
+        assertThat(payments.view(first,booking).presentation().info().legacyMetadata()).isTrue();
+        assertThat(orders.page(first,"UPCOMING",0,8).items()).hasSize(1);
+        clock.current=instant.plusSeconds(1200);
+        assertThat(orders.page(first,"UPCOMING",0,8).items()).isEmpty();
+        assertThat(orders.page(first,"HISTORY",0,8).items()).hasSize(1);
+        assertThat(payments.view(first,booking).presentation().electronicTicket()).isNull();
+    }
+
+    @Test void ordersPaginationIsOwnedStableAndSeparatesCancelledFromUpcoming() {
+        var firstSeat=holds.snapshot(first,show).seats().stream().filter(s->s.places()==1).findFirst().orElseThrow();
+        var one=save(first,UUID.randomUUID(),firstSeat.id());
+        holds.release(first,Long.parseLong(one.id()),UUID.randomUUID(),one.generation());
+        var two=save(first,UUID.randomUUID(),firstSeat.id());
+        var page=orders.page(first,"ALL",0,1);
+        assertThat(page.total()).isEqualTo(2);
+        assertThat(page.items().getFirst().info().id()).isEqualTo(two.id());
+        assertThat(orders.page(first,"ALL",1,1).items().getFirst().info().id()).isEqualTo(one.id());
+        assertThat(orders.page(first,"HISTORY",0,8).items()).hasSize(1);
+        assertThat(orders.page(first,"UPCOMING",0,8).items()).isEmpty();
+        assertThatThrownBy(()->orders.page(first,"bad",0,8)).isInstanceOf(Movies.Failure.class);
     }
 
     private long account() {
@@ -179,6 +229,9 @@ class SeatHoldsIntegrationTests extends SqlServerIntegrationSupport {
             assertThat(two.get(15,TimeUnit.SECONDS).id()).isEqualTo(cancelled.id());
         }
         assertThat(cancelled.amount()).isEqualByComparingTo(priced.total());
+        assertThat(payments.view(first,booking).presentation().electronicTicket()).isNull();
+        assertThat(orders.page(first,"UPCOMING",0,8).items()).isEmpty();
+        assertThat(orders.page(first,"HISTORY",0,8).items()).hasSize(1);
         assertThat(payments.ipn(ipn)).isEqualTo("02");
         var view=payments.view(first,booking);
         assertThat(view.state()).isEqualTo("CANCELLED");

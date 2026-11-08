@@ -25,7 +25,7 @@ public class Payments {
     }
     public record View(String id,String title,Instant startAt,String state,boolean canPay,boolean paymentEnabled,
                        String refundState,boolean canCancel,Cancellation cancellation,int generation,String revision,BigDecimal ticketTotal,BigDecimal foodTotal,BigDecimal total,
-                       List<PaymentStore.Ticket> tickets,boolean automaticProcessingEnabled) {}
+                       List<PaymentStore.Ticket> tickets,boolean automaticProcessingEnabled,Orders.Presentation presentation) {}
     private final PaymentStore store;
     private final SeatHoldStore holds;
     private final FoodStore foods;
@@ -34,11 +34,12 @@ public class Payments {
     private final Clock clock;
     private final TransactionTemplate tx;
     private final ApplicationEventPublisher events;
+    private final Orders orders;
 
     public Payments(PaymentStore store, SeatHoldStore holds, FoodStore foods, ShowtimeStore schedule, PaymentGateway gateway,
-                    Clock clock,PlatformTransactionManager manager,ApplicationEventPublisher events) {
+                    Clock clock,PlatformTransactionManager manager,ApplicationEventPublisher events,Orders orders) {
         this.store=store; this.holds=holds; this.foods=foods; this.schedule=schedule; this.gateway=gateway;
-        this.clock=clock; this.tx=new TransactionTemplate(manager); this.events=events;
+        this.clock=clock; this.tx=new TransactionTemplate(manager); this.events=events;this.orders=orders;
     }
 
     public Checkout start(long owner,long booking,Request request,String ip) {
@@ -67,8 +68,6 @@ public class Payments {
         });
     }
 
-    public List<PaymentStore.OrderCard> list(long owner) { return store.orders(owner); }
-
     private Checkout checkout(PaymentStore.Attempt attempt,LocalDateTime expiry) {
         String url=gateway.link(attempt,expiry);
         var values=new HashMap<String,String>();
@@ -93,10 +92,11 @@ public class Payments {
                 attempt!=null && Set.of("UNKNOWN","PENDING").contains(attempt.status())?"CHECKING":
                 active(hold,now) && attempt==null?"READY":"FAILED";
             BigDecimal tickets=foods.ticketTotal(booking);
-            return new View(Long.toString(booking),show.title(),show.start().toInstant(ZoneOffset.UTC),state,
+            var presentation=orders.detail(owner,booking);
+            return new View(Long.toString(booking),presentation.info().title(),presentation.info().startAt(),state,
                 gateway.enabled() && active(hold,now) && !store.unresolved(booking),gateway.enabled(),
                 cancellation==null?refund:cancellation.status(),
-                canCancel(hold,show.start(),now),Cancellation.from(cancellation),hold.generation(),Long.toString(foods.revision(booking)),tickets,hold.total().subtract(tickets),hold.total(),store.tickets(booking),gateway.automaticProcessingEnabled());
+                canCancel(hold,show.start(),now),Cancellation.from(cancellation),hold.generation(),Long.toString(foods.revision(booking)),tickets,hold.total().subtract(tickets),hold.total(),store.tickets(booking),gateway.automaticProcessingEnabled(),presentation);
         });
     }
 

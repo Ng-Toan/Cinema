@@ -33,6 +33,14 @@ public class Booking {
     @Column(name = "BookingCode", nullable = false, columnDefinition = "uniqueidentifier")
     private UUID bookingCode;
 
+    @JdbcTypeCode(SqlTypes.NVARCHAR)
+    @Column(name = "MovieTitleSnapshot", columnDefinition = "nvarchar(255)", length = 255, insertable = false, updatable = false)
+    private String movieTitleSnapshot;
+
+    @JdbcTypeCode(SqlTypes.NVARCHAR)
+    @Column(name = "RoomNameSnapshot", columnDefinition = "nvarchar(100)", length = 100, insertable = false, updatable = false)
+    private String roomNameSnapshot;
+
     @Setter
     @Column(name = "AccountID", nullable = false, columnDefinition = "bigint")
     private Long accountId;
