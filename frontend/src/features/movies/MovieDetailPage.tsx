@@ -17,8 +17,8 @@ export default function MovieDetailPage() {
   const [trailer, setTrailer] = useState(false)
   const data = movie.data
   useEffect(() => {
-    if (!data || location.hash !== '#showtimes') return
-    const frame = requestAnimationFrame(() => document.getElementById('showtimes')?.scrollIntoView())
+    if (!data || !['#showtimes', '#audience-reviews'].includes(location.hash)) return
+    const frame = requestAnimationFrame(() => document.getElementById(location.hash.slice(1))?.scrollIntoView())
     return () => cancelAnimationFrame(frame)
   }, [data, location.hash])
   return <div className="movie-page">

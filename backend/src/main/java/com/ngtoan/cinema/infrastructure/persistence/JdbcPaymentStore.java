@@ -12,6 +12,7 @@ import org.springframework.stereotype.Repository;
 
 @Repository
 public class JdbcPaymentStore implements PaymentStore {
+ @org.springframework.beans.factory.annotation.Autowired private com.ngtoan.cinema.application.audit.Audits audits;
     private static final String COLUMNS = "PaymentAttemptID,BookingID,MerchantReference,Amount,Status,CreatedAt,RequestIp,CheckCount,CheckoutGeneration,CheckoutFoodRevision,PayTxnRef,PayCreateDate,PayTmnCode";
     private static final RowMapper<Attempt> MAPPER = (rs,i) -> new Attempt(rs.getLong(1),rs.getLong(2),
         rs.getString(11)!=null?rs.getString(11):rs.getString(3).replace("-", "").toLowerCase(java.util.Locale.ROOT),rs.getBigDecimal(4),rs.getString(5),
@@ -66,13 +67,17 @@ public class JdbcPaymentStore implements PaymentStore {
     }
 
     public void check(Attempt attempt,LocalDateTime now,LocalDateTime next) {
+        var before=audits.snapshot("PaymentAttempt",attempt.id());
         jdbc.update("UPDATE dbo.PaymentAttempt SET Status='UNKNOWN',LastCheckedAt=?,NextCheckAt=?,CheckCount=CheckCount+1 WHERE PaymentAttemptID=?",
             now,next,attempt.id());
+        audits.changed(null,"PAYMENT_UNKNOWN","PaymentAttempt",attempt.id(),before);
     }
 
     public void result(long id,boolean success,String providerRef,LocalDateTime now) {
+        var before=audits.snapshot("PaymentAttempt",id);
         jdbc.update("UPDATE dbo.PaymentAttempt SET Status=?,ProviderReference=?,SucceededAt=?,NextCheckAt=NULL WHERE PaymentAttemptID=?",
             success?"SUCCEEDED":"FAILED",providerRef,success?now:null,id);
+        audits.changed(null,success?"PAYMENT_SUCCEEDED":"PAYMENT_FAILED","PaymentAttempt",id,before);
     }
 
     public boolean seatsIntact(Hold hold,LocalDateTime now) {
@@ -89,6 +94,7 @@ public class JdbcPaymentStore implements PaymentStore {
     }
 
     public void confirm(Hold hold,Attempt attempt,LocalDateTime now) {
+        var before=audits.snapshot("Booking",hold.id());
         jdbc.update("""
             UPDATE ss SET Status='SOLD',CurrentBookingSeatID=bs.BookingSeatID,
                 CurrentHoldBookingID=NULL,CurrentHoldGeneration=NULL,HoldExpiresAt=NULL
@@ -110,6 +116,7 @@ public class JdbcPaymentStore implements PaymentStore {
             INSERT dbo.OutboxEvent(EventID,EventType,AggregateType,AggregateReference,Payload,Status,AttemptCount,AvailableAt)
             VALUES(NEWID(),'PAYMENT_SEATS_SOLD','Showtime',?,?,'PENDING',0,?)
             """,Long.toString(hold.show()),"{\"showtime\":"+hold.show()+"}",now);
+        audits.changed(null,"BOOKING_CONFIRMED","Booking",hold.id(),before);
     }
 
     public Attempt confirming(long booking) {
@@ -119,6 +126,7 @@ public class JdbcPaymentStore implements PaymentStore {
     }
 
     public void cancel(Hold hold,LocalDateTime now) {
+        var before=audits.snapshot("Booking",hold.id());
         jdbc.update("""
             UPDATE t SET Status='VOID',VoidedAt=?
             FROM dbo.Ticket t JOIN dbo.BookingSeat bs ON bs.BookingSeatID=t.BookingSeatID
@@ -131,6 +139,7 @@ public class JdbcPaymentStore implements PaymentStore {
             WHERE bs.BookingID=? AND ss.ShowtimeID=? AND ss.Status='SOLD'
             """,hold.id(),hold.show());
         jdbc.update("UPDATE dbo.Booking SET Status='CANCELLED',CancelledAt=? WHERE BookingID=?",now,hold.id());
+        audits.changed(hold.owner(),"BOOKING_CANCELLED","Booking",hold.id(),before);
     }
 
     public RefundStore.Refund cancellation(long booking) {
@@ -138,8 +147,9 @@ public class JdbcPaymentStore implements PaymentStore {
     }
 
     public void refund(Attempt attempt,String reason) {
-        jdbc.update("INSERT dbo.Refund(PaymentAttemptID,RefundCode,Reason,Amount,Currency,Status) VALUES(?,NEWID(),?,?,'VND','PENDING')",
+        Long refundId=jdbc.queryForObject("INSERT dbo.Refund(PaymentAttemptID,RefundCode,Reason,Amount,Currency,Status) OUTPUT inserted.RefundID VALUES(?,NEWID(),?,?,'VND','PENDING')",Long.class,
             attempt.id(),reason,attempt.amount());
+        audits.changed(null,"REFUND_CREATED","Refund",refundId,java.util.Map.of());
     }
 
     public String refundState(long booking) {

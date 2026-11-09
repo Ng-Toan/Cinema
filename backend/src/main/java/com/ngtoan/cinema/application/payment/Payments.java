@@ -16,6 +16,8 @@ import org.springframework.transaction.support.TransactionTemplate;
 
 @Service
 public class Payments {
+ @org.springframework.beans.factory.annotation.Autowired private com.ngtoan.cinema.application.audit.Audits audits;
+
     public record Request(Integer generation,String revision) {}
     public record Checkout(String url) {}
     public record Cancellation(String id,BigDecimal amount,String status,Instant succeededAt) {
@@ -35,11 +37,12 @@ public class Payments {
     private final TransactionTemplate tx;
     private final ApplicationEventPublisher events;
     private final Orders orders;
+    private final com.ngtoan.cinema.application.notifications.Notifications notifications;
 
     public Payments(PaymentStore store, SeatHoldStore holds, FoodStore foods, ShowtimeStore schedule, PaymentGateway gateway,
-                    Clock clock,PlatformTransactionManager manager,ApplicationEventPublisher events,Orders orders) {
+                    Clock clock,PlatformTransactionManager manager,ApplicationEventPublisher events,Orders orders,com.ngtoan.cinema.application.notifications.Notifications notifications) {
         this.store=store; this.holds=holds; this.foods=foods; this.schedule=schedule; this.gateway=gateway;
-        this.clock=clock; this.tx=new TransactionTemplate(manager); this.events=events;this.orders=orders;
+        this.clock=clock; this.tx=new TransactionTemplate(manager); this.events=events;this.orders=orders;this.notifications=notifications;
     }
 
     public Checkout start(long owner,long booking,Request request,String ip) {
@@ -100,23 +103,34 @@ public class Payments {
         });
     }
 
+    private record CancelDecision(Cancellation value,Movies.Failure rejected) {}
     public Cancellation cancel(long owner,long booking) {
-        return tx.execute(status->{
+        var decision=tx.execute(status->{
             schedule.lockSchedule();
             var hold=owned(owner,booking);
             var existing=store.cancellation(booking);
-            if (existing!=null && "CANCELLED".equals(hold.status())) return Cancellation.from(existing);
+            if (existing!=null && "CANCELLED".equals(hold.status())) return new CancelDecision(Cancellation.from(existing),null);
             var now=now();
-            if (!canCancel(hold,holds.show(hold.show()).start(),now))
-                throw failure(409,"cancel_unavailable","Chỉ có thể hủy đơn đã xác nhận trước giờ chiếu ít nhất 60 phút.");
+            if (!canCancel(hold,holds.show(hold.show()).start(),now)) {
+                var rejected=failure(409,"cancel_unavailable","Chỉ có thể hủy đơn đã xác nhận trước giờ chiếu ít nhất 60 phút.");
+                notifications.cancelRejected(booking,rejected.code,rejected.getMessage());
+                return new CancelDecision(null,rejected);
+            }
             var payment=store.confirming(booking);
-            if (payment==null || !"SUCCEEDED".equals(payment.status()) || payment.amount().compareTo(hold.total())!=0)
-                throw failure(409,"cancel_payment_missing","Không xác định được khoản thanh toán của đơn.");
+            if (payment==null || !"SUCCEEDED".equals(payment.status()) || payment.amount().compareTo(hold.total())!=0) {
+                var rejected=failure(409,"cancel_payment_missing","Không xác định được khoản thanh toán của đơn.");
+                notifications.cancelRejected(booking,rejected.code,rejected.getMessage());
+                return new CancelDecision(null,rejected);
+            }
             store.cancel(hold,now);
             store.refund(payment,"CUSTOMER_CANCEL");
+            notifications.cancelled(booking);
             events.publishEvent(new SeatHolds.Changed(hold.show()));
-            return Cancellation.from(store.cancellation(booking));
+            return new CancelDecision(Cancellation.from(store.cancellation(booking)),null);
         });
+        // The rejected decision and its inbox/outbox are durable; booking/tickets remain untouched.
+        if(decision.rejected()!=null)throw decision.rejected();
+        return decision.value();
     }
 
     private static boolean canCancel(SeatHoldStore.Hold hold,LocalDateTime start,LocalDateTime now) {
@@ -153,6 +167,7 @@ public class Payments {
             if (store.confirming(hold.id())!=null) store.refund(attempt,"EXCESS_PAYMENT");
             else if (active(hold,now) && hold.total().compareTo(attempt.amount())==0 && Objects.equals(hold.generation(),attempt.generation()) && Objects.equals(foods.revision(hold.id()),attempt.revision()) && store.seatsIntact(hold,now)) {
                 store.confirm(hold,attempt,now);
+                notifications.confirmed(hold.id());
             } else {
                 store.refund(attempt,"LATE_PAYMENT");
                 if ("PENDING_PAYMENT".equals(hold.status())) {
@@ -173,8 +188,12 @@ public class Payments {
             if (!Set.of("PENDING","UNKNOWN").contains(payment.status()))
                 throw failure(409,"payment_state","Giao dịch đã có kết quả.");
             var now=now();
+            var auditBefore=audits.snapshot("PaymentAttempt",payment.id());
             if (!store.claimManualCheck(payment.id(),now))
                 throw failure(409,"payment_checking","Giao dịch vừa được kiểm tra. Vui lòng thử lại sau.");
+            audits.requested("PAYMENT_QUERY_REQUESTED","PaymentAttempt",payment.id(),reference);
+            audits.changed(null,"PAYMENT_UNKNOWN","PaymentAttempt",payment.id(),auditBefore);
+            if (!"UNKNOWN".equals(payment.status())) notifications.paymentChecking(payment.id(),payment.booking(),payment.checks()+1);
             return payment;
         });
         try {
@@ -196,6 +215,7 @@ public class Payments {
             for (var attempt:due) {
                 int count=attempt.checks()+1;
                 store.check(attempt,now,count>=5?null:now.plusMinutes(1L<<count));
+                if (!"UNKNOWN".equals(attempt.status())) notifications.paymentChecking(attempt.id(),attempt.booking(),count);
             }
             return due;
         });

@@ -11,6 +11,8 @@ abstract class SqlServerIntegrationSupport {
     @DynamicPropertySource
     static void isolatedDatabase(DynamicPropertyRegistry registry) {
         AuthTestKeys.configure(registry);
+        // Cached test contexts have separate simple brokers; publish explicitly in notification tests.
+        registry.add("cinema.notifications.worker-delay-ms", () -> "86400000");
         String url = System.getenv("CINEMA_TEST_JDBC_URL");
         if (url == null || !url.matches("(?i)^jdbc:sqlserver://[^;\\r\\n]+;databaseName=QuanLiCinemaMappingTest;[^\\r\\n]*$")
                 || url.toLowerCase(java.util.Locale.ROOT).indexOf("databasename=") != url.toLowerCase(java.util.Locale.ROOT).lastIndexOf("databasename=")) {

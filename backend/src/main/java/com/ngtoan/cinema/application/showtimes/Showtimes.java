@@ -12,6 +12,8 @@ import java.util.List;
 @Service
 @Transactional
 public class Showtimes {
+ @org.springframework.beans.factory.annotation.Autowired private com.ngtoan.cinema.application.audit.Audits audits;
+
     public static final ZoneId VIETNAM = ZoneId.of("Asia/Ho_Chi_Minh");
     public static final int CLEANUP = 30;
     public record Input(long movieId, long roomId, LocalDateTime start, String version) {}
@@ -26,9 +28,10 @@ public class Showtimes {
     private final ShowtimeStore store;
     private final MovieStore movies;
     private final Clock clock;
+    private final com.ngtoan.cinema.application.notifications.Notifications notifications;
 
-    public Showtimes(ShowtimeStore store, MovieStore movies, Clock clock) {
-        this.store = store;
+    public Showtimes(ShowtimeStore store, MovieStore movies, Clock clock,com.ngtoan.cinema.application.notifications.Notifications notifications) {
+        this.store = store;this.notifications=notifications;
         this.movies = movies;
         this.clock = clock;
     }
@@ -68,6 +71,7 @@ public class Showtimes {
         if (occupiedUntil.getYear() > 9999) throw invalid("Giờ kết thúc không hợp lệ.");
         if (store.overlaps(input.roomId(), id, start, occupiedUntil))
             throw conflict("room_overlap", "Phòng đã có suất trùng giờ hoặc chưa đủ thời gian dọn phòng.");
+        var auditBefore=existing==null?java.util.Map.<String,String>of():audits.snapshot("Showtime",id);
         Showtime showtime = existing == null ? Showtime.builder().status(ShowtimeStatus.DRAFT).build() : existing;
         if (existing != null) checkFuture(existing.getStartAt());
         checkFuture(start);
@@ -78,6 +82,7 @@ public class Showtimes {
         showtime.setEndAt(end);
         showtime.setCleanupMinutes(CLEANUP);
         store.save(showtime);
+        audits.changed(audits.requester(),id==null?"SHOWTIME_CREATED":"SHOWTIME_UPDATED","Showtime",showtime.getShowtimeId(),auditBefore);
     }
 
     public void open(long id, Action action) {
@@ -87,8 +92,10 @@ public class Showtimes {
             throw conflict("invalid_state", "Chỉ mở được suất đang lên lịch.");
         eligible(showtime.getMovieId(), showtime.getRoomId());
         checkFuture(showtime.getStartAt());
+        var auditBefore=audits.snapshot("Showtime",id);
         showtime.setStatus(ShowtimeStatus.OPEN);
         store.save(showtime);
+        audits.changed(audits.requester(),"SHOWTIME_OPENED","Showtime",id,auditBefore);
     }
 
     public void cancel(long id, Action action) {
@@ -99,9 +106,12 @@ public class Showtimes {
         String reason = action.reason() == null ? "" : action.reason().strip();
         if (reason.isEmpty() || reason.length() > 1000)
             throw invalid("Nhập lý do hủy, tối đa 1.000 ký tự.");
+        var auditBefore=audits.snapshot("Showtime",id);
         showtime.setCancellationReason(reason);
         showtime.setStatus(ShowtimeStatus.CANCELLED);
         store.save(showtime);
+        notifications.showCancelled(id);
+        audits.changed(audits.requester(),"SHOWTIME_CANCELLED","Showtime",id,auditBefore);
     }
 
     private Showtime mutable(long id, String version) {

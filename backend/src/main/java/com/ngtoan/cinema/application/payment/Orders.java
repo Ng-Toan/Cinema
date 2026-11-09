@@ -11,7 +11,7 @@ import org.springframework.stereotype.Service;
 public class Orders {
     public record ElectronicTicket(String code,String payload) {}
     public record Presentation(OrderStore.Header info,List<OrderStore.Seat> seats,List<OrderStore.Food> foods,
-                               int ticketCount,int places,boolean showStarted,ElectronicTicket electronicTicket) {}
+                               int ticketCount,int places,boolean showStarted,boolean showEnded,ElectronicTicket electronicTicket) {}
     public record Card(OrderStore.Header info,List<OrderStore.Seat> seats,int ticketCount,int places,boolean showStarted) {}
     public record Page(List<Card> items,long total,int page,int size,String tab) {}
     private final OrderStore store;
@@ -38,12 +38,13 @@ public class Orders {
         store.seats(List.of(h.id()),lines);
         var seats=sorted(lines.getOrDefault(h.id(),List.of()));
         var foods=store.foods(booking);
-        boolean started=!h.startAt().isAfter(clock.instant());
+        var now=clock.instant();
+        boolean started=!h.startAt().isAfter(now),ended=!h.endAt().isAfter(now);
         // A single common ticket represents every physical seat, never a partially valid set.
-        boolean visible="CONFIRMED".equals(h.bookingStatus()) && !started && !seats.isEmpty()
+        boolean visible="CONFIRMED".equals(h.bookingStatus()) && !ended && !seats.isEmpty()
             && seats.stream().allMatch(s->"VALID".equals(s.ticketStatus()));
         String code=commonCode(h.bookingCode());
-        return new Presentation(h,seats,foods,ticketCount(seats),seats.size(),started,
+        return new Presentation(h,seats,foods,ticketCount(seats),seats.size(),started,ended,
             visible?new ElectronicTicket(code,payload(code,h,seats,foods)):null);
     }
 

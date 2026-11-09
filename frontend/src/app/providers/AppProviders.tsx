@@ -1,3 +1,4 @@
+import { NotificationRuntime } from '../../features/notifications/NotificationRuntime'
 import { AuthStatus } from '../../features/auth/AuthStatus'
 import { useEffect, type ReactNode } from 'react'
 import { customerService } from '../../features/customer/customerService'
@@ -15,7 +16,7 @@ export function AppProviders({ children }: { children: ReactNode }) {
   }, [])
   return (
     <QueryClientProvider client={queryClient}>
-      <AuthStatus />{children}
+      <AuthStatus /><NotificationRuntime />{children}
     </QueryClientProvider>
   )
 }

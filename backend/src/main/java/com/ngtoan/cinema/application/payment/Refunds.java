@@ -14,6 +14,8 @@ import org.springframework.web.client.ResourceAccessException;
 
 @Service
 public class Refunds {
+ @org.springframework.beans.factory.annotation.Autowired private com.ngtoan.cinema.application.audit.Audits audits;
+
     private static final org.slf4j.Logger LOG=org.slf4j.LoggerFactory.getLogger(Refunds.class);
     private final RefundStore store;
     private final PaymentStore payments;
@@ -21,10 +23,11 @@ public class Refunds {
     private final PaymentGateway gateway;
     private final Clock clock;
     private final TransactionTemplate tx;
+    private final com.ngtoan.cinema.application.notifications.Notifications notifications;
 
     public Refunds(RefundStore store, PaymentStore payments, ShowtimeStore schedule, PaymentGateway gateway, Clock clock,
-                   PlatformTransactionManager manager) {
-        this.store=store;
+                   PlatformTransactionManager manager,com.ngtoan.cinema.application.notifications.Notifications notifications) {
+        this.store=store;this.notifications=notifications;
         this.payments=payments;
         this.schedule=schedule;
         this.gateway=gateway;
@@ -63,7 +66,10 @@ public class Refunds {
     private boolean process(long id,String action) {
         var work=tx.execute(status->{
             schedule.lockSchedule();
-            return store.claim(id,action,now());
+            var before=store.get(id);var claimed=store.claim(id,action,now());
+            if(claimed!=null && !"auto".equals(action)) audits.requested("retry".equals(action)?"REFUND_RETRY_REQUESTED":"REFUND_QUERY_REQUESTED","Refund",id,claimed.request()==null?claimed.previousRequest():claimed.request());
+            if(claimed!=null && before!=null && "PROCESSING".equals(before.status()) && claimed.request()==null) notifications.refundState(id,"UNKNOWN",claimed.number());
+            return claimed;
         });
         if (work==null) return false;
         LOG.info("refund_claim refundId={} attempt={} action={} command={} requestId={} previousRequest={} lease={}",
@@ -81,8 +87,10 @@ public class Refunds {
         var verified=result;
         tx.executeWithoutResult(status->{
             schedule.lockSchedule();
+            var before=store.get(id);
             store.complete(work,verified,now());
             var current=store.get(id);
+            if(before!=null && current!=null && !before.status().equals(current.status())) notifications.refundState(id,current.status(),work.number());
             LOG.info("refund_complete refundId={} attempt={} result={} code={} persistedStatus={}",
                 id,work.number(),verified.status(),verified.code(),current==null?"MISSING":current.status());
         });

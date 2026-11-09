@@ -13,6 +13,8 @@ import org.springframework.transaction.support.TransactionTemplate;
 
 @Service
 public class Reviews {
+ @org.springframework.beans.factory.annotation.Autowired private com.ngtoan.cinema.application.audit.Audits audits;
+
     public record PublicReview(String id,String author,String avatarUrl,int rating,String comment,Instant createdAt,Instant editedAt) {}
     public record Summary(Double average,long total) {}
     public record Page(List<PublicReview> items,Summary summary,int page,int size) {}
@@ -22,8 +24,8 @@ public class Reviews {
     public record AdminPage(List<AdminReview> items,long total,int page,int size) {}
     public record Input(Number rating,String comment,String version) {}
     public record Moderation(String status,String reason,String version) {}
-    private final ReviewStore store;private final AuthStore auth;private final ShowtimeStore schedule;private final Clock clock;private final TransactionTemplate tx;
-    public Reviews(ReviewStore store,AuthStore auth,ShowtimeStore schedule,Clock clock,PlatformTransactionManager manager){this.store=store;this.auth=auth;this.schedule=schedule;this.clock=clock;tx=new TransactionTemplate(manager);}
+    private final com.ngtoan.cinema.application.notifications.Notifications notifications;private final ReviewStore store;private final AuthStore auth;private final ShowtimeStore schedule;private final Clock clock;private final TransactionTemplate tx;
+    public Reviews(ReviewStore store,AuthStore auth,ShowtimeStore schedule,Clock clock,PlatformTransactionManager manager,com.ngtoan.cinema.application.notifications.Notifications notifications){this.store=store;this.notifications=notifications;this.auth=auth;this.schedule=schedule;this.clock=clock;tx=new TransactionTemplate(manager);}
     private LocalDateTime now(){return LocalDateTime.ofInstant(clock.instant(),ZoneOffset.UTC).truncatedTo(java.time.temporal.ChronoUnit.MILLIS);}
     private void actor(Movies.Actor actor,boolean admin){
         if(actor==null)throw new AuthFailure(401);
@@ -43,17 +45,19 @@ public class Reviews {
         else{r=owned(actor.id(),movie,id);version(r,input.version());}
         String comment=comment(input.comment());if(input.rating()==null||!Set.of(Byte.class,Short.class,Integer.class,Long.class,java.math.BigInteger.class).contains(input.rating().getClass())||input.rating().doubleValue()<1||input.rating().doubleValue()>5)throw error(400,"review_rating","Chọn số sao nguyên từ 1 đến 5.");
         boolean changed=!Objects.equals(comment,r.getComment())||!Objects.equals(input.rating().shortValue(),r.getRating());
-        if(id==null||changed){r.setRating(input.rating().shortValue());r.setComment(comment);if(id!=null)r.setEditedAt(now());store.save(r);store.audit(actor.id(),r,id==null?"REVIEW_CREATED":"REVIEW_EDITED",now());}
+        if(id==null||changed){var auditBefore=id==null?java.util.Map.<String,String>of():audits.snapshot("Review",id);r.setRating(input.rating().shortValue());r.setComment(comment);if(id!=null)r.setEditedAt(now());store.save(r);audits.changed(actor.id(),id==null?"REVIEW_CREATED":"REVIEW_EDITED","Review",r.getReviewId(),auditBefore);notifyReview(r,id==null?"REVIEW_CREATED":"REVIEW_EDITED");}
         return own(r);
     });}
-    public void delete(Movies.Actor actor,long movie,long id,String version){tx.executeWithoutResult(t->{actor(actor,false);store.lock(true);var r=owned(actor.id(),movie,id);version(r,version);r.setStatus(ReviewStatus.DELETED);store.save(r);store.audit(actor.id(),r,"REVIEW_DELETED_BY_AUTHOR",now());});}
+    public void delete(Movies.Actor actor,long movie,long id,String version){tx.executeWithoutResult(t->{actor(actor,false);store.lock(true);var r=owned(actor.id(),movie,id);version(r,version);var auditBefore=audits.snapshot("Review",id);r.setStatus(ReviewStatus.DELETED);store.save(r);audits.changed(actor.id(),"REVIEW_DELETED_BY_AUTHOR","Review",id,auditBefore);notifyReview(r,"REVIEW_DELETED");});}
     public AdminPage admin(Movies.Actor actor,String search,String status,int page,int size){query(page,size);String term=Objects.toString(Movies.text(search,200),"");if(!Set.of("","VISIBLE","HIDDEN").contains(status))throw error(400,"review_query","Trạng thái lọc không hợp lệ.");return tx.execute(t->{actor(actor,true);store.lock(false);return new AdminPage(store.adminPage(term,status,page,size),store.adminCount(term,status),page,size);});}
     public AdminReview detail(Movies.Actor actor,long id){return tx.execute(t->{actor(actor,true);store.lock(false);return store.adminView(required(id));});}
     public AdminReview moderate(Movies.Actor actor,long id,Moderation input){return tx.execute(t->{actor(actor,true);store.lock(true);var r=required(id);version(r,input.version());
         if(!Set.of("VISIBLE","HIDDEN").contains(Objects.toString(input.status(),"")))throw error(400,"review_status","Chỉ được ẩn hoặc hiện lại đánh giá.");
         String reason=Movies.text(input.reason(),500);if(input.status().equals("HIDDEN")&&reason==null)throw error(400,"review_reason","Nhập lý do ẩn đánh giá (tối đa 500 ký tự).");
-        r.setStatus(ReviewStatus.valueOf(input.status()));r.setModerationReason(r.getStatus()==ReviewStatus.HIDDEN?reason:null);r.setModeratedAt(now());r.setModeratedBy(actor.id());store.save(r);store.audit(actor.id(),r,"REVIEW_"+input.status(),now());return store.adminView(r);
+        boolean notifyHidden="HIDDEN".equals(input.status()) && (r.getStatus()!=ReviewStatus.HIDDEN || !Objects.equals(reason,r.getModerationReason()));
+        var auditBefore=audits.snapshot("Review",id);r.setStatus(ReviewStatus.valueOf(input.status()));r.setModerationReason(r.getStatus()==ReviewStatus.HIDDEN?reason:null);r.setModeratedAt(now());r.setModeratedBy(actor.id());store.save(r);audits.changed(actor.id(),"REVIEW_"+input.status(),"Review",id,auditBefore);if(notifyHidden)notifications.hidden(r.getReviewId(),r.getMovieId(),r.getAccountId(),r.getVersion(),actor.id(),store.adminView(r).movieTitle(),reason);return store.adminView(r);
     });}
+    private void notifyReview(Review r,String kind){notifications.review(r.getReviewId(),r.getMovieId(),r.getAccountId(),r.getVersion(),kind,store.adminView(r).movieTitle(),r.getRating(),r.getComment());}
     private Review required(long id){var r=store.find(id);if(r==null||r.getStatus()==ReviewStatus.DELETED)throw error(404,"review_not_found","Đánh giá không tồn tại.");return r;}
     private Review owned(long account,long movie,long id){var r=required(id);if(r.getAccountId()!=account||r.getMovieId()!=movie)throw error(404,"review_not_found","Đánh giá không tồn tại.");return r;}
     private static void version(Review r,String version){if(!Long.toString(r.getVersion()).equals(version))throw error(409,"review_changed","Đánh giá đã thay đổi. Tải lại trước khi thao tác.");}

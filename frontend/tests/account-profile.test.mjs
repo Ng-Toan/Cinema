@@ -18,7 +18,7 @@ async function setup({hasPassword=true,googleLinked=false,mobile=false,role='CUS
   let active=true,outage=false,recent=recentGoogle,user={accountId:'9007199254740993',fullName:'Nguyễn Minh Anh',email:'anh@example.test',phone:'0912345678',dateOfBirth:'2000-02-29',emailVerified:true,role,hasPassword,googleLinked,avatarUrl:googleLinked?'https://lh3.googleusercontent.com/a/test':null,profileVersion:1},patches=0,changes=0
   let family='profile-family-initial',losePasswordResponse=false
   const credentials=()=>({accessToken:family==='profile-family-initial'?'profile-test-memory-token':'profile-test-replaced-token',expiresAt:new Date(Date.now()+900000).toISOString(),user,sessionFamily:family})
-  await context.route('**/api/**',async route=>{
+  await context.route('**://*/api/**',async route=>{
     const path=new URL(route.request().url()).pathname,method=route.request().method()
     if(path.endsWith('/csrf'))return route.fulfill({json:{token:'profile-test-csrf',headerName:'X-XSRF-TOKEN'}})
     if(path.endsWith('/refresh'))return route.fulfill({status:active?200:401,json:active?credentials():{}})

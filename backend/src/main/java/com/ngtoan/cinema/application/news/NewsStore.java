@@ -13,8 +13,7 @@ public interface NewsStore {
     NewsArticle find(long id);
     NewsArticle bySlug(String slug);
     boolean slugTaken(String slug,Long except);
-    void clearFeatured(Long except);
+    void clearFeatured(Long except,long actor);
     void save(NewsArticle article);
     void delete(NewsArticle article);
-    void audit(long actor,NewsArticle article,String action,LocalDateTime now);
 }

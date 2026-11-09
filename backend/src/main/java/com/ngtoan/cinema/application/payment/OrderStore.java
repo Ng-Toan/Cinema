@@ -6,7 +6,7 @@ import java.util.List;
 
 public interface OrderStore {
     record Header(String id,String bookingCode,String title,String posterUrl,String room,Instant startAt,
-                  String bookingStatus,String paymentStatus,String refundStatus,BigDecimal total,boolean legacyMetadata) {}
+                  String bookingStatus,String paymentStatus,String refundStatus,BigDecimal total,boolean legacyMetadata,Instant endAt) {}
     record Seat(String code,String type,BigDecimal price,String ticketStatus) {}
     record Food(String name,int quantity,BigDecimal price) {}
     record Slice(List<Header> items,long total) {}

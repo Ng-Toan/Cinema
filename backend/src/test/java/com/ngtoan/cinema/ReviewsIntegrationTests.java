@@ -22,6 +22,7 @@ class ReviewsIntegrationTests extends SqlServerIntegrationSupport {
     @Autowired Reviews reviews;@Autowired JdbcTemplate jdbc;@Autowired AuthService auth;@Autowired PasswordEncoder passwords;
     @Autowired org.springframework.test.web.servlet.MockMvc mvc;@Autowired org.springframework.security.oauth2.jwt.JwtEncoder encoder;
     @Autowired MutableClock clock;
+    @Autowired com.ngtoan.cinema.application.notifications.Notifications notifications;
     @org.springframework.boot.test.web.server.LocalServerPort int port;
     @org.springframework.test.context.DynamicPropertySource static void browserConfig(org.springframework.test.context.DynamicPropertyRegistry r){r.add("cinema.registration.frontend-origin",()->"http://127.0.0.1:4272");r.add("cinema.auth.local-http",()->"true");r.add("cinema.auth.cookie-secure",()->"false");}
     long movie,show,room,customer,second,admin;Movies.Actor one,two,moderator;AuthService.Session firstSession;String prefix;
@@ -50,6 +51,7 @@ class ReviewsIntegrationTests extends SqlServerIntegrationSupport {
         jdbc.update("INSERT dbo.Ticket(BookingSeatID,TicketCode,Status,IssuedAt) VALUES(?,NEWID(),'VALID',?)",bs,utc(clock.current.minusSeconds(6000)));return booking;
     }
     @AfterEach void cleanup(){
+        NotificationTestCleanup.remove(jdbc,customer,second,admin);
         jdbc.update("DELETE dbo.Review WHERE MovieID=?",movie);
         jdbc.update("DELETE t FROM dbo.Ticket t JOIN dbo.BookingSeat bs ON bs.BookingSeatID=t.BookingSeatID WHERE bs.ShowtimeID=?",show);
         jdbc.update("UPDATE dbo.ShowtimeSeat SET Status='AVAILABLE',CurrentBookingSeatID=NULL,CurrentHoldBookingID=NULL WHERE ShowtimeID=?",show);
@@ -115,6 +117,25 @@ class ReviewsIntegrationTests extends SqlServerIntegrationSupport {
         assertThat(reviews.list(movie,0,6).items()).noneMatch(r->r.id().equals(a.review().id()));assertThat(reviews.personal(two,movie).own().review().id()).isNotEqualTo(a.review().id());
         mvc.perform(get("/api/movies/"+movie+"/reviews/"+a.review().id())).andExpect(status().isUnauthorized());
     }
+    @Test void reviewNotificationsDistinguishRealEditsNoopAndHiddenCycles(){
+        ticket(customer);var created=create(one,4);long id=Long.parseLong(created.review().id());
+        var inbox=notifications.list(moderator,false,"REVIEWS",0,50);
+        assertThat(inbox.items()).anyMatch(n->n.kind().equals("REVIEW_CREATED")&&Long.toString(id).equals(n.targetReference()));
+        assertThat(notifications.summary(two).unread()).isZero();
+        long count=inbox.total();var noop=reviews.save(one,movie,id,input(4,created.review().comment(),created.version()));
+        assertThat(notifications.list(moderator,false,"REVIEWS",0,50).total()).isEqualTo(count);
+        var edit=reviews.save(one,movie,id,input(3,"Một cập nhật nhận xét thực sự.",noop.version()));
+        edit=reviews.save(one,movie,id,input(5,"Một cập nhật khác cho phim.",edit.version()));
+        assertThat(notifications.list(moderator,false,"REVIEWS",0,50).items().stream().filter(n->n.kind().equals("REVIEW_EDITED")).count()).isEqualTo(2);
+        var hidden=reviews.moderate(moderator,id,new Reviews.Moderation("HIDDEN","Lý do kiểm duyệt thật",edit.version()));
+        assertThat(notifications.list(one,false,"REVIEWS",0,50).items()).anyMatch(n->n.kind().equals("REVIEW_HIDDEN")&&n.content().contains("Lý do kiểm duyệt thật"));
+        long ownCount=notifications.summary(one).unread();
+        var editedHidden=reviews.save(one,movie,id,input(4,"Khách sửa nhưng bài vẫn bị ẩn.",hidden.version()));
+        assertThat(notifications.summary(one).unread()).isEqualTo(ownCount);
+        reviews.delete(one,movie,id,editedHidden.version());
+        assertThat(notifications.list(moderator,false,"REVIEWS",0,50).items()).anyMatch(n->n.kind().equals("REVIEW_DELETED")&&n.targetType()==null&&n.content().contains(prefix));
+    }
+
     @Test void optionalBrowserUsesRealReviewEndpoints()throws Exception{
         if(!"true".equals(System.getenv("CINEMA_REVIEWS_BROWSER")))return;
         ticket(customer);var adminSession=login(admin);

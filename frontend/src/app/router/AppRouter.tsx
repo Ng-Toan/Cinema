@@ -11,7 +11,7 @@ import { GoogleHandoffScreen, GoogleReturnCoordinator } from '../../features/aut
 const BookingPage = lazy(() => import('../../features/customer/BookingPage'))
 const OrdersPage = lazy(() => import('../../features/customer/OrdersPage'))
 const AccountPage = lazy(() => import('../../features/customer/AccountContentPages').then(m => ({ default: m.AccountPage })))
-const NotificationsPage = lazy(() => import('../../features/customer/AccountContentPages').then(m => ({ default: m.NotificationsPage })))
+const NotificationsPage = lazy(() => import('../../features/notifications/NotificationInbox'))
 const NewsPage = lazy(() => import('../../features/news/NewsRoute'))
 const InfoPage = lazy(() => import('../../features/information/InformationPage'))
 const HomePage = lazy(() => import('../../features/homepage/HomePage'))

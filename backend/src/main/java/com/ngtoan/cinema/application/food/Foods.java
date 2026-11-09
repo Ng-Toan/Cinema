@@ -12,6 +12,7 @@ import org.springframework.transaction.annotation.Transactional;
 @Service
 @Transactional
 public class Foods {
+
     public record Input(String name, String category, String description, String imageKey, BigDecimal price, Boolean available) {}
     public record Change(String revision, Integer generation, Map<String,BigDecimal> quantities, Map<String,BigDecimal> confirmedPrices) {}
     public record Quote(String productId, String name, int added, BigDecimal price) {}

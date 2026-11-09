@@ -8,7 +8,7 @@ public interface MovieStore {
  List<Genre> genres(boolean publicOnly); Map<Long,List<Genre>> genresFor(List<Long> ids);
  void replaceGenres(long id,List<Long> genres); boolean hasShowtime(long id); boolean startsBefore(long id, LocalDateTime boundary); boolean hasHistory(long id);
  Set<Long> withShowtimes(List<Long> ids); Set<Long> withHistory(List<Long> ids);
- Set<Long> serving(List<Long> ids,LocalDateTime now); void audit(AuditRecord record);
+ Set<Long> serving(List<Long> ids,LocalDateTime now);
  void addAsset(MovieAsset asset); MovieAsset asset(String key,boolean lock); boolean referenced(String key,boolean publicOnly);
  List<String> expiredAssets(LocalDateTime before); void deleteAsset(MovieAsset asset);
 }

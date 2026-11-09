@@ -32,10 +32,10 @@ public class JdbcOrderStore implements OrderStore {
              WHEN 'FAILED' THEN 2 WHEN 'SUCCEEDED' THEN 1 END)
              WHEN 5 THEN 'UNKNOWN' WHEN 4 THEN 'PROCESSING' WHEN 3 THEN 'PENDING' WHEN 2 THEN 'FAILED' WHEN 1 THEN 'SUCCEEDED' END
            FROM dbo.Refund r JOIN dbo.PaymentAttempt p ON p.PaymentAttemptID=r.PaymentAttemptID WHERE p.BookingID=b.BookingID),
-          b.TotalAmount,CASE WHEN b.MovieTitleSnapshot IS NULL OR b.RoomNameSnapshot IS NULL THEN 1 ELSE 0 END
+          b.TotalAmount,CASE WHEN b.MovieTitleSnapshot IS NULL OR b.RoomNameSnapshot IS NULL THEN 1 ELSE 0 END,s.EndAt
         """;
     private static final RowMapper<Header> HEADER=(r,i)->new Header(r.getString(1),r.getString(2),r.getString(3),r.getString(4),
-        r.getString(5),r.getObject(6,LocalDateTime.class).toInstant(ZoneOffset.UTC),r.getString(7),r.getString(8),r.getString(9),r.getBigDecimal(10),r.getBoolean(11));
+        r.getString(5),r.getObject(6,LocalDateTime.class).toInstant(ZoneOffset.UTC),r.getString(7),r.getString(8),r.getString(9),r.getBigDecimal(10),r.getBoolean(11),r.getObject(12,LocalDateTime.class).toInstant(ZoneOffset.UTC));
     public Header header(long owner,long booking) {
         return jdbc.query(SELECT+JOIN+" WHERE b.AccountID=? AND b.BookingID=?",HEADER,owner,booking).stream().findFirst().orElse(null);
     }

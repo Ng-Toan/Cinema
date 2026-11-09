@@ -25,7 +25,7 @@ test('all admin routes, refund navigation, popovers, reload, browser history and
   const page = await browser.newPage({ viewport: { width: 1440, height: 900 }, reducedMotion: 'reduce' })
   const errors = [], calls = []
   page.on('pageerror', e => errors.push(e.message))
-  await page.route('**/api/**', route => { calls.push(route.request().url()); return route.abort() })
+  await page.route('**://*/api/**', route => { calls.push(route.request().url()); return route.abort() })
   try {
     const routes = ['dashboard','reports','movies','showtimes','rooms','foods','bookings','tickets','payments','refunds','accounts','news','reviews','notifications','audit']
     for (const route of routes) {
