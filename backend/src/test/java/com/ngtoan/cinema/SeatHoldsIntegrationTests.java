@@ -108,18 +108,74 @@ class SeatHoldsIntegrationTests extends SqlServerIntegrationSupport {
         assertThat(payments.view(first,booking).presentation().electronicTicket()).isNull();
     }
 
-    @Test void ordersPaginationIsOwnedStableAndSeparatesCancelledFromUpcoming() {
+    @Test void unpaidOrdersStayOutOfEveryTabButOwnedPendingDetailRemainsAccessible() {
         var firstSeat=holds.snapshot(first,show).seats().stream().filter(s->s.places()==1).findFirst().orElseThrow();
         var one=save(first,UUID.randomUUID(),firstSeat.id());
         holds.release(first,Long.parseLong(one.id()),UUID.randomUUID(),one.generation());
         var two=save(first,UUID.randomUUID(),firstSeat.id());
         var page=orders.page(first,"ALL",0,1);
-        assertThat(page.total()).isEqualTo(2);
+        assertThat(page.total()).isZero();
+        assertThat(page.items()).isEmpty();
+        assertThat(orders.page(first,"HISTORY",0,8).items()).isEmpty();
+        assertThat(orders.page(first,"UPCOMING",0,8).items()).isEmpty();
+        assertThat(payments.view(first,Long.parseLong(two.id())).presentation().electronicTicket()).isNull();
+        assertThat(orders.detail(first,Long.parseLong(two.id())).info().id()).isEqualTo(two.id());
+        assertThatThrownBy(()->payments.view(second,Long.parseLong(two.id()))).isInstanceOf(Movies.Failure.class);
+        assertThatThrownBy(()->orders.detail(second,Long.parseLong(two.id()))).isInstanceOf(Movies.Failure.class);
+        assertThatThrownBy(()->orders.page(first,"bad",0,8)).isInstanceOf(Movies.Failure.class);
+    }
+
+    @Test void pendingFailedUnknownAndExpiredWithoutReceiptNeverEnterTheList() {
+        var hold=save(first,UUID.randomUUID(),holds.snapshot(first,show).seats().getFirst().id());
+        long booking=Long.parseLong(hold.id());
+        payments.start(first,booking,new Payments.Request(hold.generation(),"0"),"127.0.0.1");
+        for(String state:List.of("PENDING","FAILED","UNKNOWN")) {
+            jdbc.update("UPDATE dbo.PaymentAttempt SET Status=? WHERE BookingID=?",state,booking);
+            for(String tab:List.of("ALL","UPCOMING","HISTORY")) {
+                var page=orders.page(first,tab,0,1);assertThat(page.total()).isZero();assertThat(page.items()).isEmpty();
+            }
+            assertThat(payments.view(first,booking).presentation().electronicTicket()).isNull();
+        }
+        clock.current=hold.expiresAt();holds.expire();
+        assertThat(orders.page(first,"ALL",0,8).items()).isEmpty();
+        assertThat(jdbc.queryForObject("SELECT Status FROM dbo.PaymentAttempt WHERE BookingID=?",String.class,booking)).isEqualTo("UNKNOWN");
+        assertThat(payments.view(first,booking).presentation().electronicTicket()).isNull();
+    }
+
+    @Test void paidOrdersAreFilteredBeforePagingAndPartitionedAcrossUpcomingAndHistory() throws Exception {
+        jdbc.update("UPDATE dbo.Showtime SET StartAt=?,EndAt=? WHERE ShowtimeID=?",utc(instant.plusSeconds(10800)),utc(instant.plusSeconds(16200)),show);
+        var one=save(first,UUID.randomUUID(),holds.snapshot(first,show).seats().stream().filter(s->s.places()==1).findFirst().orElseThrow().id());
+        var checkout=payments.start(first,Long.parseLong(one.id()),new Payments.Request(one.generation(),"0"),"127.0.0.1");
+        assertThat(payments.ipn(callback(checkout,one.total()))).isEqualTo("00");
+        var two=save(first,UUID.randomUUID(),holds.snapshot(first,show).seats().stream().filter(s->s.places()==1&&s.status().equals("AVAILABLE")).findFirst().orElseThrow().id());
+        checkout=payments.start(first,Long.parseLong(two.id()),new Payments.Request(two.generation(),"0"),"127.0.0.1");
+        var secondReceipt=callback(checkout,two.total());secondReceipt.put("vnp_TransactionNo","123457");sign(secondReceipt);
+        assertThat(payments.ipn(secondReceipt)).isEqualTo("00");
+        // The newest row is unpaid: filtering after OFFSET would leave the first page empty.
+        var unpaid=save(first,UUID.randomUUID(),holds.snapshot(first,show).seats().stream().filter(s->s.places()==1&&s.status().equals("AVAILABLE")).findFirst().orElseThrow().id());
+        var page=orders.page(first,"ALL",0,1);assertThat(page.total()).isEqualTo(2);assertThat(page.items()).hasSize(1);
         assertThat(page.items().getFirst().info().id()).isEqualTo(two.id());
         assertThat(orders.page(first,"ALL",1,1).items().getFirst().info().id()).isEqualTo(one.id());
-        assertThat(orders.page(first,"HISTORY",0,8).items()).hasSize(1);
-        assertThat(orders.page(first,"UPCOMING",0,8).items()).isEmpty();
-        assertThatThrownBy(()->orders.page(first,"bad",0,8)).isInstanceOf(Movies.Failure.class);
+        assertThat(orders.page(second,"ALL",0,8).total()).isZero();
+        assertThat(orders.page(first,"UPCOMING",0,8).total()).isEqualTo(2);assertThat(orders.page(first,"HISTORY",0,8).total()).isZero();
+        clock.current=instant.plusSeconds(10800);
+        assertThat(orders.page(first,"UPCOMING",0,8).total()).isZero();assertThat(orders.page(first,"HISTORY",0,8).total()).isEqualTo(2);
+        clock.current=instant;
+        payments.cancel(first,Long.parseLong(one.id()));
+        for(String state:List.of("PENDING","PROCESSING","UNKNOWN","FAILED","SUCCEEDED")) {
+            // Isolated refund fixtures only: list membership must not depend on refund progress.
+            jdbc.update("UPDATE r SET Status=?,SucceededAt=CASE WHEN ?='SUCCEEDED' THEN ? ELSE NULL END FROM dbo.Refund r JOIN dbo.PaymentAttempt p ON p.PaymentAttemptID=r.PaymentAttemptID WHERE p.BookingID=?",state,state,utc(clock.current),Long.parseLong(one.id()));
+            assertThat(orders.page(first,"ALL",0,8).total()).isEqualTo(2);
+            assertThat(orders.page(first,"HISTORY",0,8).items()).extracting(c->c.info().id()).containsExactly(one.id());
+        }
+        // A historical receipt still counts if a future integration changes the current payment status.
+        jdbc.update("UPDATE dbo.PaymentAttempt SET Status='UNKNOWN' WHERE BookingID=?",Long.parseLong(one.id()));
+        assertThat(orders.page(first,"HISTORY",0,8).total()).isEqualTo(1);
+        // A paid future booking without a valid ticket must not disappear from both tabs.
+        jdbc.update("UPDATE t SET Status='VOID',VoidedAt=? FROM dbo.Ticket t JOIN dbo.BookingSeat bs ON bs.BookingSeatID=t.BookingSeatID WHERE bs.BookingID=?",utc(clock.current),Long.parseLong(two.id()));
+        assertThat(orders.page(first,"UPCOMING",0,8).total()).isZero();assertThat(orders.page(first,"HISTORY",0,8).total()).isEqualTo(2);
+        assertThat(payments.view(first,Long.parseLong(two.id())).presentation().electronicTicket()).isNull();
+        assertThat(orders.page(first,"ALL",0,8).items()).noneMatch(c->c.info().id().equals(unpaid.id()));
     }
 
     private long account() {
@@ -424,12 +480,17 @@ class SeatHoldsIntegrationTests extends SqlServerIntegrationSupport {
         clock.current=hold.expiresAt();
         holds.expire();
         var replacement=save(second,UUID.randomUUID(),seat.id());
+        assertThat(orders.page(first,"ALL",0,8).items()).isEmpty();
         var fields=callback(checkout,hold.total());
         assertThat(payments.ipn(fields)).isEqualTo("00");
         assertThat(payments.ipn(fields)).isEqualTo("02");
         assertThat(payments.view(first,booking).state()).isEqualTo("LATE_PAYMENT");
         assertThat(payments.view(first,booking).refundState()).isEqualTo("PENDING");
         assertThat(payments.view(first,booking).tickets()).isEmpty();
+        assertThat(orders.page(first,"ALL",0,8).items()).extracting(c->c.info().id()).containsExactly(hold.id());
+        assertThat(orders.page(first,"HISTORY",0,8).total()).isEqualTo(1);
+        assertThat(orders.page(first,"UPCOMING",0,8).items()).isEmpty();
+        assertThat(payments.view(first,booking).presentation().electronicTicket()).isNull();
         assertThat(holds.snapshot(second,show).order()).isEqualTo(replacement);
     }
 
@@ -505,6 +566,8 @@ class SeatHoldsIntegrationTests extends SqlServerIntegrationSupport {
         assertThat(payments.view(first,booking).tickets()).hasSize(1);
         var refund=refunds.list(booking).getFirst();
         assertThat(refund.reason()).isEqualTo("EXCESS_PAYMENT");
+        assertThat(orders.page(first,"ALL",0,1).total()).isEqualTo(1);
+        assertThat(orders.page(first,"ALL",0,1).items()).extracting(c->c.info().id()).containsExactly(hold.id());
         org.mockito.Mockito.doReturn(new RefundStore.Result("SUCCEEDED","00","8899")).when(gateway)
             .sendRefund(org.mockito.ArgumentMatchers.any(),org.mockito.ArgumentMatchers.any());
         refunds.runDue();

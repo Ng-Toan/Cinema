@@ -129,7 +129,13 @@ test('list error can retry and empty filter has no fabricated orders', async () 
     await page.getByRole('button', { name: 'Thử lại', exact: true }).waitFor({ timeout: 20000 })
     failed = false
     await page.getByRole('button', { name: 'Thử lại', exact: true }).click()
-    await page.getByText('Không có đơn trong mục này.', { exact: true }).waitFor()
+    await page.getByText('Bạn chưa có đơn đã thanh toán.', { exact: false }).waitFor()
+    assert.equal(await page.getByRole('link', { name: 'Xem lịch chiếu', exact: true }).getAttribute('href'), '/showtimes')
+    assert.equal(await page.getByRole('navigation', { name: 'Lọc đơn', exact: true }).getByRole('button').count(), 3)
+    for (const tab of ['Sắp xem', 'Lịch sử']) {
+      await page.getByRole('button', { name: tab, exact: true }).click()
+      await page.getByText('Không có đơn đã thanh toán trong mục này.', { exact: false }).waitFor()
+    }
     assert.equal(await page.locator('.orders-card').count(), 0)
   } finally { await context.close() }
 })

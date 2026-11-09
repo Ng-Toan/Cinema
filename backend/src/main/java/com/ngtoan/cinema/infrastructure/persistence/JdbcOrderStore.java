@@ -15,7 +15,13 @@ public class JdbcOrderStore implements OrderStore {
         FROM dbo.Booking b JOIN dbo.Showtime s ON s.ShowtimeID=b.ShowtimeID
         JOIN dbo.Movie m ON m.MovieID=s.MovieID JOIN dbo.Room room ON room.RoomID=s.RoomID
         """;
-    private static final String START="s.StartAt";
+    // SucceededAt records a verified receipt, including late/excess payments. Refunds do not erase it.
+    private static final String PAID="EXISTS (SELECT 1 FROM dbo.PaymentAttempt paid WHERE paid.BookingID=b.BookingID AND paid.SucceededAt IS NOT NULL)";
+    private static final String UPCOMING="""
+        b.Status='CONFIRMED' AND s.StartAt>? AND EXISTS (
+          SELECT 1 FROM dbo.Ticket t JOIN dbo.BookingSeat bs ON bs.BookingSeatID=t.BookingSeatID
+          WHERE bs.BookingID=b.BookingID AND bs.HoldGeneration=b.HoldGeneration AND t.Status='VALID')
+        """;
     private static final String SELECT="""
         SELECT b.BookingID,b.BookingCode,COALESCE(b.MovieTitleSnapshot,m.Title),
           CASE WHEN m.Status='PUBLISHED' AND m.PosterUrl IS NOT NULL THEN CONCAT('/api/movie-assets/',m.PosterUrl) END,
@@ -35,11 +41,11 @@ public class JdbcOrderStore implements OrderStore {
     }
     public Slice page(long owner,String tab,int page,int size,Instant now) {
         String filter=switch(tab) {
-            case "UPCOMING"->" AND b.Status='CONFIRMED' AND "+START+">? AND EXISTS (SELECT 1 FROM dbo.Ticket t JOIN dbo.BookingSeat bs ON bs.BookingSeatID=t.BookingSeatID WHERE bs.BookingID=b.BookingID AND t.Status='VALID')";
-            case "HISTORY"->" AND (b.Status IN ('CANCELLED','EXPIRED') OR "+START+"<=?)";
+            case "UPCOMING"->" AND ("+UPCOMING+")";
+            case "HISTORY"->" AND NOT ("+UPCOMING+")";
             default->"";
         };
-        String where=" WHERE b.AccountID=?"+filter;
+        String where=" WHERE b.AccountID=? AND "+PAID+filter;
         var args=new ArrayList<Object>();args.add(owner);
         if(!"ALL".equals(tab)) args.add(LocalDateTime.ofInstant(now,ZoneOffset.UTC));
         long total=jdbc.queryForObject("SELECT COUNT_BIG(*) "+JOIN+where,Long.class,args.toArray());

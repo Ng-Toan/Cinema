@@ -93,7 +93,7 @@ function OrderList() {
         {order.info.paymentStatus && order.info.bookingStatus === 'PENDING_PAYMENT' && <small>{paymentLabels[order.info.paymentStatus]}</small>}
         {order.info.refundStatus && <small>Hoàn tiền · {refundLabels[order.info.refundStatus]}</small>}<strong>{money(order.info.total)}</strong></div>
       <Link className="orders-detail-link" to={'/orders/' + order.info.id + search}>Xem chi tiết <ArrowRight size={17} /></Link>
-    </li>)}</ul> : <p className="orders-empty">Không có đơn trong mục này.</p>)}
+    </li>)}</ul> : <p className="orders-empty">{tab === 'ALL' ? 'Bạn chưa có đơn đã thanh toán.' : 'Không có đơn đã thanh toán trong mục này.'} <Link to="/showtimes">Xem lịch chiếu</Link></p>)}
     {query.data && query.data.total > 0 && <nav className="orders-pagination" aria-label="Phân trang đơn">
       <button disabled={page === 0} onClick={() => setParams({ tab, page: String(page - 1) })}>Trang trước</button>
       <span>Trang {page + 1} · {query.data.total} đơn</span><button disabled={(page + 1) * query.data.size >= query.data.total} onClick={() => setParams({ tab, page: String(page + 1) })}>Trang sau</button></nav>}
