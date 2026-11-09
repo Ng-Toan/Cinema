@@ -17,5 +17,4 @@ public interface ReviewStore {
     Reviews.PublicReview publicView(Review review);
     Reviews.AdminReview adminView(Review review);
     void save(Review review);
-    void audit(long actor,Review review,String action,LocalDateTime now);
 }

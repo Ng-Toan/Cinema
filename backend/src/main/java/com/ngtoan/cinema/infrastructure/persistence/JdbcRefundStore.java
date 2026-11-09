@@ -11,6 +11,7 @@ import org.springframework.stereotype.Repository;
 
 @Repository
 public class JdbcRefundStore implements RefundStore {
+ @org.springframework.beans.factory.annotation.Autowired private com.ngtoan.cinema.application.audit.Audits audits;
     private static final String FROM = """
         FROM dbo.Refund r JOIN dbo.PaymentAttempt p ON p.PaymentAttemptID=r.PaymentAttemptID
         JOIN dbo.Booking b ON b.BookingID=p.BookingID
@@ -76,6 +77,7 @@ public class JdbcRefundStore implements RefundStore {
 
     public Work claim(long id,String action,LocalDateTime now) {
         var refund=get(id);
+        var auditBefore=audits.snapshot("Refund",id);
         if (refund==null) return null;
         boolean send="retry".equals(action) && refund.canRetry()
             || "auto".equals(action) && "PENDING".equals(refund.status());
@@ -111,10 +113,12 @@ public class JdbcRefundStore implements RefundStore {
         }
         jdbc.update("UPDATE dbo.Refund SET Status=?,NextCheckAt=?,ProcessingUntil=?,LastCheckedAt=?,AutoQueryCount=CASE WHEN ?=1 THEN 0 ELSE AutoQueryCount+? END WHERE RefundID=?",
             send?"PROCESSING":"UNKNOWN",work.leaseUntil(),work.leaseUntil(),now,send?1:0,!send && "auto".equals(action)?1:0,id);
+        audits.changed(null,send?"REFUND_PROCESSING":"REFUND_UNKNOWN","Refund",id,auditBefore);
         return work;
     }
 
     public void complete(Work work,Result result,LocalDateTime now) {
+        var auditBefore=audits.snapshot("Refund",work.id());
         int updated=jdbc.update("""
             UPDATE a SET Result=?,ResponseCode=COALESCE(?,a.ResponseCode),ProviderReference=CASE WHEN ?='UNKNOWN' THEN COALESCE(a.ProviderReference,?) ELSE COALESCE(?,a.ProviderReference) END
             FROM dbo.RefundAttempt a JOIN dbo.Refund r ON r.RefundID=a.RefundID
@@ -128,6 +132,7 @@ public class JdbcRefundStore implements RefundStore {
                 result.status(),"SUCCEEDED".equals(result.status())?now:null,
                 "UNKNOWN".equals(result.status())?now.plusMinutes(5):null,work.id());
         }
+        audits.changed(null,"REFUND_"+result.status(),"Refund",work.id(),auditBefore);
     }
 
     private static Refund map(ResultSet rs,int row) throws SQLException {

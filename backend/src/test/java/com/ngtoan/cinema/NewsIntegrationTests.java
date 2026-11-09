@@ -33,7 +33,7 @@ class NewsIntegrationTests extends SqlServerIntegrationSupport {
         jdbc.update("INSERT dbo.Account(FullName,Email,NormalizedEmail,Role,Status,PasswordHash,EmailVerified) VALUES(?,?,?,'ADMIN','ACTIVE',?,1)",prefix,email,email.toUpperCase(Locale.ROOT),passwords.encode("News test 12345"));
         account=jdbc.queryForObject("SELECT AccountID FROM dbo.Account WHERE Email=?",Long.class,email);session=auth.login(email,"News test 12345",prefix);actor=new Movies.Actor(account,session.family);
     }
-    @AfterEach void cleanup(){var owned=new HashSet<>(articles);owned.addAll(jdbc.queryForList("SELECT TargetReference FROM dbo.AuditRecord WHERE TargetType='NewsArticle' AND ActorAccountID IN (?,?)",String.class,account,otherAccount).stream().map(Long::valueOf).toList());for(long id:owned)jdbc.update("DELETE dbo.NewsArticle WHERE NewsArticleID=?",id);
+    @AfterEach void cleanup(){var owned=new HashSet<>(articles);owned.addAll(jdbc.queryForList("SELECT TargetReference FROM dbo.AuditRecord WHERE TargetType='NewsArticle' AND Action='NEWS_CREATED' AND ActorAccountID IN (?,?)",String.class,account,otherAccount).stream().map(Long::valueOf).toList());for(long id:owned)jdbc.update("DELETE dbo.NewsArticle WHERE NewsArticleID=?",id);
         if(originalFeatured!=null)jdbc.update("UPDATE dbo.NewsArticle SET IsFeatured=1 WHERE NewsArticleID=?",originalFeatured);
         jdbc.update("DELETE dbo.MovieAsset WHERE OwnerAccountID=?",account);jdbc.update("DELETE dbo.AuditRecord WHERE ActorAccountID=?",account);jdbc.update("DELETE dbo.AuthSession WHERE AccountID=?",account);jdbc.update("DELETE dbo.Account WHERE AccountID=?",account);
         if(otherAccount>0){jdbc.update("DELETE dbo.AuditRecord WHERE ActorAccountID=?",otherAccount);jdbc.update("DELETE dbo.AuthSession WHERE AccountID=?",otherAccount);jdbc.update("DELETE dbo.Account WHERE AccountID=?",otherAccount);}
@@ -81,6 +81,20 @@ class NewsIntegrationTests extends SqlServerIntegrationSupport {
         var featured=page.featured().getFirst();var d=news.detail(actor,Long.parseLong(featured.id()));
         news.save(actor,Long.valueOf(featured.id()),input(d.article().slug(),"HIDDEN",true,d.article().version()));
         assertThat(news.page(null,"MOVIES","","",0,6,true).featured()).noneMatch(c->c.id().equals(featured.id()));
+    }
+    @Test void featuredSwapPreservesExistingWindowsNewlinesAndRejectsOtherControls() {
+        var first=create("PUBLISHED",true);var second=create("PUBLISHED",false);
+        long id=Long.parseLong(second.article().id());
+        String content="## Bài viết có sẵn\r\n\r\nNội dung tiếng Việt.\rĐoạn tiếp theo.";
+        jdbc.update("UPDATE dbo.NewsArticle SET Content=? WHERE NewsArticleID=?",content,id);
+        var existing=news.detail(actor,id);var card=existing.article();
+        var saved=news.save(actor,id,new News.Input(card.title(),card.slug(),card.category(),card.summary(),existing.imageKey(),existing.content(),card.status(),true,card.version()));
+        assertThat(saved.content()).isEqualTo(content.replace("\r\n","\n").replace('\r','\n'));
+        assertThat(saved.article().featured()).isTrue();
+        assertThat(news.detail(actor,Long.parseLong(first.article().id())).article().featured()).isFalse();
+        assertThat(jdbc.queryForObject("SELECT COUNT(*) FROM dbo.NewsArticle WHERE IsFeatured=1",Integer.class)).isEqualTo(1);
+        assertThatThrownBy(()->news.save(actor,id,new News.Input(card.title(),card.slug(),card.category(),card.summary(),existing.imageKey(),"Nội dung\u0000không hợp lệ",card.status(),false,saved.article().version()))).isInstanceOf(Movies.Failure.class);
+        assertThat(news.detail(actor,id).article().featured()).isTrue();
     }
     @Test void seedReplayDoesNotOverwriteEditedArticleOrDuplicate() {
         new TransactionTemplate(manager).executeWithoutResult(tx->{

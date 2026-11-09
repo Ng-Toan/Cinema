@@ -53,6 +53,19 @@ public class AuditRecord {
     @Column(name = "TraceCode", nullable = true, columnDefinition = "varchar(100)", length = 100)
     private String traceCode;
 
+    @JdbcTypeCode(SqlTypes.NVARCHAR) @Column(name="ActorNameSnapshot",columnDefinition="nvarchar(200)",length=200)
+    private String actorNameSnapshot;
+    @JdbcTypeCode(SqlTypes.VARCHAR) @Column(name="ActorKind",columnDefinition="varchar(16)",length=16)
+    private String actorKind;
+    @JdbcTypeCode(SqlTypes.NVARCHAR) @Column(name="TargetNameSnapshot",columnDefinition="nvarchar(200)",length=200)
+    private String targetNameSnapshot;
+    @JdbcTypeCode(SqlTypes.VARCHAR) @Column(name="FunctionGroup",columnDefinition="varchar(32)",length=32)
+    private String functionGroup;
+    @JdbcTypeCode(SqlTypes.VARCHAR) @Column(name="Outcome",columnDefinition="varchar(16)",length=16)
+    private String outcome;
+    @JdbcTypeCode(SqlTypes.NVARCHAR) @Column(name="Changes",columnDefinition="nvarchar(max)",length=2147483647)
+    private String changes;
+
     @Setter
     @Column(name = "OccurredAt", nullable = false, columnDefinition = "datetime2(3)")
     private LocalDateTime occurredAt;

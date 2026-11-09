@@ -36,6 +36,7 @@ class SeatHoldsIntegrationTests extends SqlServerIntegrationSupport {
     @Autowired Showtimes showtimes;
     @Autowired TestClock clock;
     @Autowired RefundStore refundStore;
+    @Autowired com.ngtoan.cinema.application.notifications.Notifications notifications;
     @Autowired org.springframework.transaction.PlatformTransactionManager transactionManager;
     @Autowired com.ngtoan.cinema.application.showtimes.ShowtimeStore schedule;
     private long show, movie, first, second, room;
@@ -82,7 +83,9 @@ class SeatHoldsIntegrationTests extends SqlServerIntegrationSupport {
         var priced=foods.change(first,booking,foodChange(food.revision(),hold.generation(),product.id(),"2",product.price().intValueExact())).order();
         var checkout=payments.start(first,booking,new Payments.Request(hold.generation(),priced.revision()),"127.0.0.1");
         assertThat(payments.view(first,booking).presentation().electronicTicket()).isNull();
+        assertThat(jdbc.queryForObject("SELECT COUNT(*) FROM dbo.Notification WHERE AccountID=? AND BookingID=? AND Kind='PAYMENT_CONFIRMED'",Integer.class,first,booking)).isZero();
         assertThat(payments.ipn(callback(checkout,priced.total()))).isEqualTo("00");
+        assertThat(jdbc.queryForObject("SELECT COUNT(*) FROM dbo.Notification WHERE AccountID=? AND BookingID=? AND Kind='PAYMENT_CONFIRMED'",Integer.class,first,booking)).isEqualTo(1);
         var view=payments.view(first,booking).presentation();
         assertThat(view.ticketCount()).isEqualTo(1);
         assertThat(view.places()).isEqualTo(2);
@@ -105,6 +108,13 @@ class SeatHoldsIntegrationTests extends SqlServerIntegrationSupport {
         clock.current=instant.plusSeconds(1200);
         assertThat(orders.page(first,"UPCOMING",0,8).items()).isEmpty();
         assertThat(orders.page(first,"HISTORY",0,8).items()).hasSize(1);
+        assertThat(payments.view(first,booking).presentation().electronicTicket()).isNotNull();
+        var end=jdbc.queryForObject("SELECT EndAt FROM dbo.Showtime WHERE ShowtimeID=?",java.time.LocalDateTime.class,show).toInstant(java.time.ZoneOffset.UTC);
+        clock.current=end.minusMillis(1);
+        assertThat(payments.view(first,booking).presentation().showEnded()).isFalse();
+        assertThat(payments.view(first,booking).presentation().electronicTicket()).isNotNull();
+        clock.current=end;
+        assertThat(payments.view(first,booking).presentation().showEnded()).isTrue();
         assertThat(payments.view(first,booking).presentation().electronicTicket()).isNull();
     }
 
@@ -187,6 +197,7 @@ class SeatHoldsIntegrationTests extends SqlServerIntegrationSupport {
     }
 
     @AfterEach void cleanup() {
+        NotificationTestCleanup.remove(jdbc,first,second);
         jdbc.update("DELETE dbo.OutboxEvent WHERE EventType='PAYMENT_SEATS_SOLD' AND AggregateReference=?",Long.toString(show));
         jdbc.update("DELETE t FROM dbo.Ticket t JOIN dbo.BookingSeat bs ON bs.BookingSeatID=t.BookingSeatID WHERE bs.ShowtimeID=?", show);
         jdbc.update("""
@@ -210,6 +221,37 @@ class SeatHoldsIntegrationTests extends SqlServerIntegrationSupport {
         jdbc.update("DELETE dbo.Showtime WHERE ShowtimeID=?", show);
         jdbc.update("DELETE dbo.Movie WHERE MovieID=?", movie);
         jdbc.update("DELETE dbo.Account WHERE AccountID IN (?,?)", first, second);
+    }
+
+    @Test void cancelledShowNotificationIsPerAffectedOrderAndDoesNotEnablePaidShowCancellation() throws Exception {
+        var snapshot=holds.snapshot(first,show);var couple=snapshot.seats().stream().filter(s->s.places()==2).findFirst().orElseThrow();
+        var paid=save(first,UUID.randomUUID(),couple.id());long booking=Long.parseLong(paid.id());
+        var checkout=payments.start(first,booking,new Payments.Request(paid.generation(),"0"),"127.0.0.1");assertThat(payments.ipn(callback(checkout,paid.total()))).isEqualTo("00");
+        save(second,UUID.randomUUID(),holds.snapshot(second,show).seats().stream().filter(s->s.status().equals("AVAILABLE")&&s.places()==1).findFirst().orElseThrow().id());
+        assertThatThrownBy(()->showtimes.cancel(show,new Showtimes.Action(adminShow().version(),"Test fixture"))).isInstanceOf(Movies.Failure.class);
+        assertThat(jdbc.queryForObject("SELECT COUNT(*) FROM dbo.Notification WHERE BookingID=? AND Kind='SHOW_CANCELLED'",Integer.class,booking)).isZero();
+        // Notification handler fixture only; production still blocks cancelling a paid show above.
+        jdbc.update("UPDATE dbo.Showtime SET Status='CANCELLED',CancellationReason=N'Lý do rạp hủy trong fixture' WHERE ShowtimeID=?",show);
+        new org.springframework.transaction.support.TransactionTemplate(transactionManager).executeWithoutResult(t->{notifications.showCancelled(show);notifications.showCancelled(show);});
+        assertThat(jdbc.queryForObject("SELECT COUNT(*) FROM dbo.Notification WHERE AccountID=? AND BookingID=? AND Kind='SHOW_CANCELLED'",Integer.class,first,booking)).isEqualTo(1);
+        assertThat(jdbc.queryForObject("SELECT COUNT(*) FROM dbo.Notification WHERE AccountID=? AND Kind='SHOW_CANCELLED'",Integer.class,second)).isZero();
+    }
+
+    @Test void notificationOutboxRollsBackWithPaymentAndRepeatedChecksDoNotSpam() throws Exception {
+        var hold=save(first,UUID.randomUUID(),holds.snapshot(first,show).seats().getFirst().id());long booking=Long.parseLong(hold.id());
+        var checkout=payments.start(first,booking,new Payments.Request(hold.generation(),"0"),"127.0.0.1");var fields=callback(checkout,hold.total());
+        new org.springframework.transaction.support.TransactionTemplate(transactionManager).executeWithoutResult(t->{assertThat(payments.ipn(fields)).isEqualTo("00");t.setRollbackOnly();});
+        assertThat(jdbc.queryForObject("SELECT COUNT(*) FROM dbo.Notification WHERE BookingID=?",Integer.class,booking)).isZero();
+        assertThat(jdbc.queryForObject("SELECT COUNT(*) FROM dbo.AuditRecord WHERE TargetType='Booking' AND TargetReference=?",Integer.class,Long.toString(booking))).isZero();
+        assertThat(payments.view(first,booking).presentation().electronicTicket()).isNull();
+        clock.current=instant.plusSeconds(61);payments.reconcile();
+        long alerts=jdbc.queryForObject("SELECT COUNT(*) FROM dbo.Notification WHERE BookingID=? AND Kind='PAYMENT_CHECKING'",Long.class,booking);assertThat(alerts).isPositive();
+        clock.current=clock.current.plusSeconds(31);String ref=jdbc.queryForObject("SELECT CONVERT(varchar(36),MerchantReference) FROM dbo.PaymentAttempt WHERE BookingID=?",String.class,booking).replace("-","").toLowerCase(Locale.ROOT);payments.reconcileOne(ref);
+        assertThat(jdbc.queryForObject("SELECT COUNT(*) FROM dbo.Notification WHERE BookingID=? AND Kind='PAYMENT_CHECKING'",Long.class,booking)).isEqualTo(alerts);
+        assertThat(payments.ipn(fields)).isEqualTo("00");assertThat(payments.ipn(fields)).isEqualTo("02");
+        assertThat(jdbc.queryForObject("SELECT COUNT(*) FROM dbo.AuditRecord WHERE TargetType='Booking' AND TargetReference=? AND Action='BOOKING_CONFIRMED' AND ActorKind='SYSTEM'",Integer.class,Long.toString(booking))).isEqualTo(1);
+        assertThat(jdbc.queryForObject("SELECT COUNT(*) FROM dbo.AuditRecord WHERE TargetType='PaymentAttempt' AND Action='PAYMENT_SUCCEEDED' AND TargetReference IN (SELECT CONVERT(varchar(20),PaymentAttemptID) FROM dbo.PaymentAttempt WHERE BookingID=?)",Integer.class,booking)).isEqualTo(1);
+        assertThat(jdbc.queryForObject("SELECT COUNT(*) FROM dbo.Notification WHERE AccountID=? AND BookingID=? AND Kind='PAYMENT_CONFIRMED'",Integer.class,first,booking)).isEqualTo(1);
     }
 
     @Test void signedPaymentConfirmsCoupleAndIssuesBothTicketsOnce() throws Exception {
@@ -276,6 +318,8 @@ class SeatHoldsIntegrationTests extends SqlServerIntegrationSupport {
         clock.current=start.minusSeconds(3600).plusMillis(1);
         assertThatThrownBy(()->payments.cancel(first,booking))
             .isInstanceOfSatisfying(Movies.Failure.class,error->assertThat(error.code).isEqualTo("cancel_unavailable"));
+        assertThatThrownBy(()->payments.cancel(first,booking)).isInstanceOf(Movies.Failure.class);
+        assertThat(jdbc.queryForObject("SELECT COUNT(*) FROM dbo.Notification WHERE AccountID=? AND BookingID=? AND Kind='CANCEL_REJECTED'",Integer.class,first,booking)).isEqualTo(1);
         clock.current=start.minusSeconds(3600);
         Payments.Cancellation cancelled;
         try (var pool=Executors.newFixedThreadPool(2)) {
@@ -325,6 +369,7 @@ class SeatHoldsIntegrationTests extends SqlServerIntegrationSupport {
             worker.get(15,TimeUnit.SECONDS);
         }
         assertThat(refunds.detail(refund).refund().status()).isEqualTo("UNKNOWN");
+        assertThat(jdbc.queryForObject("SELECT COUNT(*) FROM dbo.Notification WHERE AccountID=? AND BookingID=? AND Kind='REFUND_SUCCEEDED'",Integer.class,first,booking)).isZero();
         assertThat(refunds.detail(refund).attempts().getFirst().response()).isEqualTo("PROVIDER_UNREACHABLE");
         assertThatThrownBy(()->refunds.act(refund,"retry")).isInstanceOf(Movies.Failure.class);
         assertThatThrownBy(()->refunds.act(refund,"reconcile")).isInstanceOf(Movies.Failure.class);
@@ -342,6 +387,8 @@ class SeatHoldsIntegrationTests extends SqlServerIntegrationSupport {
             .sendRefund(org.mockito.ArgumentMatchers.any(),org.mockito.ArgumentMatchers.any());
         var completed=refunds.act(refund,"retry");
         assertThat(completed.refund().status()).isEqualTo("SUCCEEDED");
+        assertThat(jdbc.queryForObject("SELECT COUNT(*) FROM dbo.Notification WHERE AccountID=? AND BookingID=? AND Kind='CANCEL_APPROVED'",Integer.class,first,booking)).isEqualTo(1);
+        assertThat(jdbc.queryForObject("SELECT COUNT(*) FROM dbo.Notification WHERE AccountID=? AND BookingID=? AND Kind='REFUND_SUCCEEDED'",Integer.class,first,booking)).isEqualTo(1);
         assertThat(completed.refund().paymentStatus()).isEqualTo("SUCCEEDED");
         assertThat(completed.attempts()).extracting(RefundStore.History::result).containsExactly("SUCCEEDED","FAILED");
         assertThatThrownBy(()->refunds.act(refund,"retry")).isInstanceOf(Movies.Failure.class);
@@ -487,6 +534,7 @@ class SeatHoldsIntegrationTests extends SqlServerIntegrationSupport {
         assertThat(payments.view(first,booking).state()).isEqualTo("LATE_PAYMENT");
         assertThat(payments.view(first,booking).refundState()).isEqualTo("PENDING");
         assertThat(payments.view(first,booking).tickets()).isEmpty();
+        assertThat(jdbc.queryForObject("SELECT COUNT(*) FROM dbo.Notification WHERE BookingID=? AND Kind='PAYMENT_CONFIRMED'",Integer.class,booking)).isZero();
         assertThat(orders.page(first,"ALL",0,8).items()).extracting(c->c.info().id()).containsExactly(hold.id());
         assertThat(orders.page(first,"HISTORY",0,8).total()).isEqualTo(1);
         assertThat(orders.page(first,"UPCOMING",0,8).items()).isEmpty();

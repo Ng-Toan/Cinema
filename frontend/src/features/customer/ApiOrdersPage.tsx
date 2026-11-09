@@ -15,7 +15,7 @@ import './api-orders.css'
 type Seat = { code: string; type: string; price: number; ticketStatus: string | null }
 type Food = { name: string; quantity: number; price: number }
 type Info = { id: string; title: string; posterUrl: string | null; room: string; startAt: string; bookingStatus: string; paymentStatus: string | null; refundStatus: string | null; total: number; legacyMetadata: boolean }
-type Presentation = { info: Info; seats: Seat[]; foods: Food[]; ticketCount: number; places: number; showStarted: boolean; electronicTicket: { code: string; payload: string } | null }
+type Presentation = { info: Info; seats: Seat[]; foods: Food[]; ticketCount: number; places: number; showStarted: boolean; showEnded: boolean; electronicTicket: { code: string; payload: string } | null }
 type Order = {
   id: string; title: string; startAt: string; state: string; canPay: boolean; paymentEnabled: boolean
   automaticProcessingEnabled: boolean
@@ -169,7 +169,7 @@ function OrderDetail({ id }: { id: string }) {
     <p role="status">Đơn · <span className={'orders-badge status-' + p?.info.bookingStatus}>{p ? bookingLabels[p.info.bookingStatus] : labels[order.state]}</span></p>
     <p>Thanh toán · <strong>{p?.info.paymentStatus ? paymentLabels[p.info.paymentStatus] : 'Chưa thanh toán'}</strong></p>
     </div></div>
-    {p?.showStarted && <p className="orders-notice">Suất đã bắt đầu. Đây là thông tin lịch sử; hệ thống chưa xác nhận việc vào rạp.</p>}
+    {p?.showStarted && <p className="orders-notice">Suất đã bắt đầu; hệ thống chưa xác nhận việc vào rạp. QR của vé hợp lệ được hiển thị đến khi suất kết thúc.</p>}
     {p?.info.legacyMetadata && <p className="orders-notice">Đơn cũ chưa lưu tên phim/phòng tại lúc mua; hai thông tin này lấy từ lịch hiện có. Giá vé và món dùng dữ liệu đã lưu của đơn.</p>}
     {order.state === 'CHECKING' && <p>Trạng thái sẽ cập nhật khi có kết quả từ VNPAY. Bạn có thể quay lại đơn này sau.</p>}
     {order.automaticProcessingEnabled === false && (order.state === 'CHECKING' || order.refundState) &&
@@ -186,7 +186,7 @@ function OrderDetail({ id }: { id: string }) {
     </section><section className="orders-electronic" aria-label="Vé điện tử"><h2><Ticket size={25} />Vé điện tử</h2>
       {p?.electronicTicket && !cancelling && !query.isError ? <><TicketQr ticket={p.electronicTicket} /><p className="orders-code-label">Mã vé</p><strong className="orders-common-code">{p.electronicTicket.code}</strong>
         <p>{p.ticketCount} vé · {p.places} chỗ · {p.seats.map(s => s.code).join(', ')}</p><p className="orders-ticket-note">QR chứa thông tin đơn. Quét bằng ứng dụng ngoài chỉ đọc nội dung, không xác nhận vào rạp.</p></> :
-        <p className="orders-no-ticket">{order.state === 'CANCELLED' ? 'Vé đã hủy' : p?.showStarted ? 'Suất đã bắt đầu · Không còn QR xuất trình' : 'Chưa có vé điện tử để xuất trình'}</p>}
+        <p className="orders-no-ticket">{order.state === 'CANCELLED' ? 'Vé đã hủy' : p?.showEnded ? 'Suất đã kết thúc · Không còn QR xuất trình' : 'Chưa có vé điện tử để xuất trình'}</p>}
     </section></div></>
 }
 

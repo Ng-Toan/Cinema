@@ -43,5 +43,4 @@ public class JpaReviewStore implements ReviewStore {
     public long adminCount(String search,String status){return bind(em.createQuery("select count(r)"+JOINS+where(search,status),Long.class),search,status).getSingleResult();}
     public Reviews.AdminReview adminView(Review review){return adminRow(em.createQuery("select "+ADMIN+JOINS+" where r.reviewId=:id",Object[].class).setParameter("id",review.getReviewId()).getSingleResult());}
     public void save(Review review){if(review.getReviewId()==null)em.persist(review);em.flush();em.refresh(review);}
-    public void audit(long actor,Review review,String action,LocalDateTime now){em.persist(AuditRecord.builder().actorAccountId(actor).action(action).targetType("Review").targetReference(review.getReviewId().toString()).occurredAt(now).build());em.flush();}
 }

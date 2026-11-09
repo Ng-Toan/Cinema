@@ -1,11 +1,11 @@
 @scope (.cinema-reviews) {
- :scope { width:88%; max-width:1120px; box-sizing:border-box; margin:48px auto; padding:32px 0; border-top:1px solid #d7c8b7; min-width:0; color:#282019; }
+ :scope { width:88%; max-width:1120px; box-sizing:border-box; margin:48px auto; padding:32px; border:1px solid #d7c8b7; border-radius:20px; background:#fffdf8; box-shadow:0 8px 28px rgb(70 45 22 / 7%); min-width:0; color:#282019; }
  h2 { font:600 clamp(30px,4vw,42px)/1.15 'Barlow Condensed',sans-serif; margin:8px 0 20px; }
  .reviews-heading { display:flex; justify-content:space-between; gap:20px; flex-wrap:wrap; align-items:center; }
  .review-score { display:flex; align-items:baseline; gap:10px; }
  .review-score strong { color:#b83220; font-size:36px; }
  .review-personal { border:1px solid #d9cab9; padding:22px; border-radius:12px; background:#f8f3ea; margin:20px 0; }
- .review-card { padding:20px 0; border-bottom:1px solid #ded3c5; min-width:0; }
+ .review-card { margin-top:16px; padding:20px; border:1px solid #e4d9cb; border-radius:12px; background:#f8f3ea; min-width:0; }
  .review-card header { display:flex; align-items:center; flex-wrap:wrap; gap:12px; }
  .review-card strong,.review-comment { overflow-wrap:anywhere; }
  .account-avatar { width:36px; height:36px; background:#e9e0d4; color:#7f6250; }
@@ -27,5 +27,5 @@
  button[type=submit] { background:#b83220; color:white; border-color:#b83220; }
  button:disabled { opacity:.55; cursor:default; }
  :focus-visible { outline:3px solid #bd3a25; outline-offset:3px; }
- @media(max-width:600px) { .review-personal { padding:16px; } .review-stars { margin-left:0; } }
+ @media(max-width:600px) { :scope { width:calc(100% - 32px); margin:32px auto; padding:20px 16px; border-radius:16px; } .review-personal,.review-card { padding:16px; } .review-stars { margin-left:0; } }
 }

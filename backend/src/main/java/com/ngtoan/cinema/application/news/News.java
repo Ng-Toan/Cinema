@@ -12,6 +12,8 @@ import org.springframework.transaction.support.TransactionTemplate;
 
 @Service
 public class News {
+ @org.springframework.beans.factory.annotation.Autowired private com.ngtoan.cinema.application.audit.Audits audits;
+
     public record Card(String id,String title,String slug,String category,String summary,String imageUrl,String status,
                        Instant publishedAt,Instant updatedAt,boolean featured,String version) {}
     public record Page(List<Card> featured,List<Card> items,long total,int page,int size) {}
@@ -49,7 +51,7 @@ public class News {
     public Detail save(Movies.Actor actor,Long id,Input input) {
         return tx.execute(t->{actor(actor);store.lock(true);var a=id==null?NewsArticle.builder().status(NewsArticleStatus.DRAFT).build():required(id);
             if(id!=null&&!Long.toString(a.getVersion()).equals(input.version()))throw error(409,"news_changed","Bài viết đã thay đổi. Tải lại trước khi sửa.");
-            String title=requiredText(input.title(),200),slug=requiredText(input.slug(),160),summary=requiredText(input.summary(),500),content=requiredText(input.content(),60000);
+            String title=requiredText(input.title(),200),slug=requiredText(input.slug(),160),summary=requiredText(input.summary(),500),content=requiredText(input.content()==null?null:input.content().replace("\r\n","\n").replace('\r','\n'),60000);
             if(!slug.matches("[a-z0-9]+(?:-[a-z0-9]+)*"))throw error(400,"news_slug","Slug chỉ gồm chữ thường không dấu, số và dấu gạch nối.");
             if(store.slugTaken(slug,id))throw error(409,"news_slug_taken","Slug đã được sử dụng.");
             if(!CATEGORIES.contains(Objects.toString(input.category(),"")))throw error(400,"news_category","Danh mục không hợp lệ.");
@@ -57,17 +59,18 @@ public class News {
             NewsArticleStatus after;try{after=NewsArticleStatus.valueOf(input.status());}catch(Exception e){throw error(400,"news_status","Trạng thái không hợp lệ.");}
             var before=a.getStatus();boolean allowed=before==after||before==NewsArticleStatus.DRAFT&&after==NewsArticleStatus.PUBLISHED||before==NewsArticleStatus.PUBLISHED&&after==NewsArticleStatus.HIDDEN||before==NewsArticleStatus.HIDDEN&&after==NewsArticleStatus.PUBLISHED;
             if(!allowed||id==null&&after==NewsArticleStatus.HIDDEN)throw error(409,"news_transition","Bài đã công bố chỉ được ẩn hoặc công bố lại, không chuyển về nháp.");
-            if(input.featured())store.clearFeatured(id);
+            var auditBefore=id==null?Map.<String,String>of():audits.snapshot("NewsArticle",id);
+            if(input.featured())store.clearFeatured(id,actor.id());
             a.setTitle(title);a.setSlug(slug);a.setCategory(input.category());a.setSummary(summary);a.setContent(content);a.setImageUrl(image);a.setStatus(after);a.setFeatured(input.featured());
             if(after==NewsArticleStatus.PUBLISHED&&a.getPublishedAt()==null)a.setPublishedAt(now());
-            store.save(a);store.audit(actor.id(),a,id==null?"NEWS_CREATED":"NEWS_UPDATED",now());
+            store.save(a);audits.changed(actor.id(),id==null?"NEWS_CREATED":!Objects.equals(auditBefore.get("status"),after.name())?"NEWS_"+after.name():"NEWS_UPDATED","NewsArticle",a.getNewsArticleId(),auditBefore);
             return new Detail(card(a),a.getContent(),a.getImageUrl(),List.of());
         });
     }
     public void delete(Movies.Actor actor,long id,String version) {tx.executeWithoutResult(t->{actor(actor);store.lock(true);var a=required(id);
         if(!Long.toString(a.getVersion()).equals(version))throw error(409,"news_changed","Bài viết đã thay đổi.");
         if(a.getStatus()!=NewsArticleStatus.DRAFT||a.getPublishedAt()!=null)throw error(409,"news_not_draft","Chỉ xóa bài nháp chưa từng công bố.");
-        store.audit(actor.id(),a,"NEWS_DELETED",now());store.delete(a);});}
+        var auditBefore=audits.snapshot("NewsArticle",id);store.delete(a);audits.changed(actor.id(),"NEWS_DELETED","NewsArticle",id,auditBefore);});}
     private String image(String key) {
         if(key!=null&&key.startsWith("seed:")&&SEED_IMAGES.contains(key.substring(5)))return key;
         if(key==null||!key.matches("[a-f0-9-]{36}")||assets.asset(key,true)==null||!images.exists(key))throw error(400,"news_image","Chọn ảnh bìa đã tải lên hợp lệ.");

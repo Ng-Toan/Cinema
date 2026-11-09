@@ -48,6 +48,22 @@ async function capture(page, name) {
   await page.screenshot({ path: path.join(process.env.CINEMA_QA_DIR, name + '.png'), fullPage: true })
 }
 
+test('valid QR remains during the show and disappears only after backend confirms the show ended', async () => {
+  let ended = false
+  const { page, context } = await open({ width: 390, height: 844 }, (route, url) => {
+    if (url.pathname === '/api/orders/42') return route.fulfill({ json: { ...order, canCancel: false, presentation: { ...order.presentation, showStarted: true, showEnded: ended, electronicTicket: ended ? null : order.presentation.electronicTicket } } })
+    return route.fulfill({ status: 404, json: {} })
+  })
+  try {
+    await page.goto(base + '/orders/42')
+    await page.getByLabel('Mã QR chung của đơn').waitFor()
+    ended = true
+    await page.reload()
+    await page.getByText('Suất đã kết thúc · Không còn QR xuất trình', { exact: true }).waitFor()
+    assert.equal(await page.getByLabel('Mã QR chung của đơn').count(), 0)
+  } finally { await context.close() }
+})
+
 test('API tabs and pagination survive detail/back, with independent booking/refund labels', async () => {
   const requests = []
   const { page, context } = await open({ width: 1440, height: 1000 }, (route, url) => {

@@ -9,7 +9,7 @@ import static org.assertj.core.api.Assertions.*;
 class OrdersTests {
     @Test void unicodeLongPayloadIsCompleteSingleLinePerLabelAndNaturallySorted() {
         var h=new OrderStore.Header("1","00000000-0000-0000-0000-000000000001","Phim Việt\r\nNam – 海",null,"Phòng 01",
-            Instant.parse("2026-11-08T11:05:00Z"),"CONFIRMED","SUCCEEDED",null,BigDecimal.TEN,false);
+            Instant.parse("2026-11-08T11:05:00Z"),"CONFIRMED","SUCCEEDED",null,BigDecimal.TEN,false,Instant.parse("2026-11-08T13:05:00Z"));
         var seats=Orders.sorted(List.of(seat("F10"),seat("F2"),seat("F1"),seat("F11"),seat("A9"),seat("A10"),seat("B1"),seat("B2")));
         var foods=new ArrayList<OrderStore.Food>();
         for(int i=0;i<10;i++) foods.add(new OrderStore.Food("Combo tiếng Việt – 海 "+i+"\u2028Đặc biệt",1,BigDecimal.TEN));

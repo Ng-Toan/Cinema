@@ -11,6 +11,7 @@ import org.springframework.stereotype.Repository;
 @Repository
 public class JpaNewsStore implements NewsStore {
     @PersistenceContext private EntityManager em;
+    @org.springframework.beans.factory.annotation.Autowired private com.ngtoan.cinema.application.audit.Audits audits;
     public void lock(boolean write) {
         // Like the session lock: access a table first to begin SQL Server's transaction on a lazy JPA connection.
         em.createNativeQuery("SELECT TOP (1) NewsArticleID FROM dbo.NewsArticle").getResultList();
@@ -44,11 +45,13 @@ public class JpaNewsStore implements NewsStore {
     public NewsArticle find(long id){return em.find(NewsArticle.class,id);}
     public NewsArticle bySlug(String slug){return em.createQuery("select n from NewsArticle n where n.slug=:slug",NewsArticle.class).setParameter("slug",slug).getResultList().stream().findFirst().orElse(null);}
     public boolean slugTaken(String slug,Long except){var q=em.createQuery("select count(n) from NewsArticle n where n.slug=:slug"+(except==null?"":" and n.newsArticleId<>:id"),Long.class).setParameter("slug",slug);if(except!=null)q.setParameter("id",except);return q.getSingleResult()>0;}
-    public void clearFeatured(Long except) {
+    public void clearFeatured(Long except,long actor) {
+        var previous=em.createQuery("select n.newsArticleId from NewsArticle n where n.featured=true",Long.class).getResultList().stream().filter(id->!Objects.equals(id,except)).toList();
+        var before=new HashMap<Long,Map<String,String>>();for(long id:previous)before.put(id,audits.snapshot("NewsArticle",id));
         var q=em.createQuery("update NewsArticle n set n.featured=false,n.version=n.version+1 where n.featured=true"+(except==null?"":" and n.newsArticleId<>:id"));
         if(except!=null)q.setParameter("id",except);q.executeUpdate();
+        for(long id:previous)audits.changed(actor,"NEWS_FEATURED_REPLACED","NewsArticle",id,before.get(id));
     }
     public void save(NewsArticle article){if(article.getNewsArticleId()==null)em.persist(article);em.flush();em.refresh(article);}
     public void delete(NewsArticle article){em.remove(article);em.flush();}
-    public void audit(long actor,NewsArticle article,String action,LocalDateTime now){em.persist(AuditRecord.builder().actorAccountId(actor).action(action).targetType("NewsArticle").targetReference(article.getNewsArticleId().toString()).occurredAt(now).build());em.flush();}
 }
