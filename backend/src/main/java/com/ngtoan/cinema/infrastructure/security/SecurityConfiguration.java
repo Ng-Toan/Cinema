@@ -35,7 +35,7 @@ public class SecurityConfiguration {
                 .requestMatchers("/actuator/health","/ws/seats","/api/auth/csrf","/api/auth/google/capability").permitAll()
                 .requestMatchers(org.springframework.http.HttpMethod.POST,"/api/auth/password-reset/otp","/api/auth/password-reset/verify","/api/auth/password-reset/complete").permitAll()
                 .requestMatchers(org.springframework.http.HttpMethod.POST,"/api/auth/login","/api/auth/refresh","/api/auth/logout","/api/auth/google/start","/api/auth/google/complete","/api/auth/google/cancel","/api/auth/google/finish","/api/auth/registration/otp","/api/auth/registration/otp/verify","/api/auth/register").permitAll()
-                .requestMatchers(org.springframework.http.HttpMethod.GET,"/api/movies","/api/movies/*","/api/genres","/api/movie-assets/*","/api/showtimes","/api/payments/vnpay/ipn").permitAll()
+                .requestMatchers(org.springframework.http.HttpMethod.GET,"/api/movies/*/reviews","/api/news","/api/news/*","/api/news-assets/*","/api/movies","/api/movies/*","/api/genres","/api/movie-assets/*","/api/showtimes","/api/payments/vnpay/ipn").permitAll()
                 .requestMatchers("/api/auth/me").authenticated()
                 .requestMatchers("/api/admin/**").hasRole("ADMIN")
                 .anyRequest().hasRole("CUSTOMER"))

@@ -54,6 +54,22 @@ public class Review {
     @Column(name = "ModerationReason", nullable = true, columnDefinition = "nvarchar(500)", length = 500)
     private String moderationReason;
 
+    @Setter
+    @Column(name = "EditedAt", columnDefinition = "datetime2(3)")
+    private LocalDateTime editedAt;
+
+    @Setter
+    @Column(name = "ModeratedAt", columnDefinition = "datetime2(3)")
+    private LocalDateTime moderatedAt;
+
+    @Setter
+    @Column(name = "ModeratedBy", columnDefinition = "bigint")
+    private Long moderatedBy;
+
+    @Version
+    @Column(name = "Version", nullable = false, columnDefinition = "bigint")
+    private long version;
+
     @Column(name = "CreatedAt", nullable = false, columnDefinition = "datetime2(3)", insertable = false, updatable = false)
     private LocalDateTime createdAt;
 

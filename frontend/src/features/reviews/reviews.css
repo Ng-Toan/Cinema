@@ -1,0 +1,31 @@
+@scope (.cinema-reviews) {
+ :scope { width:88%; max-width:1120px; box-sizing:border-box; margin:48px auto; padding:32px 0; border-top:1px solid #d7c8b7; min-width:0; color:#282019; }
+ h2 { font:600 clamp(30px,4vw,42px)/1.15 'Barlow Condensed',sans-serif; margin:8px 0 20px; }
+ .reviews-heading { display:flex; justify-content:space-between; gap:20px; flex-wrap:wrap; align-items:center; }
+ .review-score { display:flex; align-items:baseline; gap:10px; }
+ .review-score strong { color:#b83220; font-size:36px; }
+ .review-personal { border:1px solid #d9cab9; padding:22px; border-radius:12px; background:#f8f3ea; margin:20px 0; }
+ .review-card { padding:20px 0; border-bottom:1px solid #ded3c5; min-width:0; }
+ .review-card header { display:flex; align-items:center; flex-wrap:wrap; gap:12px; }
+ .review-card strong,.review-comment { overflow-wrap:anywhere; }
+ .account-avatar { width:36px; height:36px; background:#e9e0d4; color:#7f6250; }
+ .review-stars { color:#ae311f; margin-left:auto; }
+ .review-comment { white-space:pre-wrap; line-height:1.85; }
+ small { color:#6b5d4f; }
+ .review-hidden { border-left:3px solid #b83220; padding-left:12px; overflow-wrap:anywhere; }
+ .review-form { margin-top:20px; }
+ fieldset { border:0; padding:0; min-width:0; }
+ legend { font-weight:600; margin-bottom:12px; }
+ label { display:block; }
+ textarea { width:100%; box-sizing:border-box; padding:12px; border:1px solid #cdbda9; border-radius:8px; font:inherit; background:#fffdf8; color:inherit; resize:vertical; }
+ .review-rating { display:flex; gap:10px; flex-wrap:wrap; margin-bottom:16px; }
+ .review-rating label { cursor:pointer; display:flex; gap:4px; align-items:center; padding:6px; }
+ .review-rating label span { white-space:nowrap; }
+ .review-rating input { accent-color:#b83220; }
+ .review-form small { display:block; margin:10px 0; }
+ button { margin:10px 10px 0 0; padding:10px 15px; border:1px solid #bda68a; border-radius:7px; background:#f8f3ea; color:#762616; cursor:pointer; font:inherit; }
+ button[type=submit] { background:#b83220; color:white; border-color:#b83220; }
+ button:disabled { opacity:.55; cursor:default; }
+ :focus-visible { outline:3px solid #bd3a25; outline-offset:3px; }
+ @media(max-width:600px) { .review-personal { padding:16px; } .review-stars { margin-left:0; } }
+}
