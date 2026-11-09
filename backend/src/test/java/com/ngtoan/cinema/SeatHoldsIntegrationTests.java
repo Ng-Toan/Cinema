@@ -39,7 +39,7 @@ class SeatHoldsIntegrationTests extends SqlServerIntegrationSupport {
     @Autowired com.ngtoan.cinema.application.notifications.Notifications notifications;
     @Autowired org.springframework.transaction.PlatformTransactionManager transactionManager;
     @Autowired com.ngtoan.cinema.application.showtimes.ShowtimeStore schedule;
-    private long show, movie, first, second, room;
+    private long show, movie, first, second, admin, room;
     private Instant instant;
     private static final String TEST_SECRET="isolated-vnpay-fixture";
 
@@ -72,6 +72,9 @@ class SeatHoldsIntegrationTests extends SqlServerIntegrationSupport {
             """, Long.class, movie, room, utc(instant.plusSeconds(1200)), utc(instant.plusSeconds(6600)));
         first = account();
         second = account();
+        // Admin-only alerts must have a recipient even in a freshly bootstrapped CI database.
+        admin = account();
+        jdbc.update("UPDATE dbo.Account SET Role='ADMIN' WHERE AccountID=?",admin);
     }
 
     @Test void commonTicketUsesSnapshotsAndLegacyCodeRemainsStableAcrossConcurrentReads() throws Exception {
@@ -197,7 +200,7 @@ class SeatHoldsIntegrationTests extends SqlServerIntegrationSupport {
     }
 
     @AfterEach void cleanup() {
-        NotificationTestCleanup.remove(jdbc,first,second);
+        NotificationTestCleanup.remove(jdbc,first,second,admin);
         jdbc.update("DELETE dbo.OutboxEvent WHERE EventType='PAYMENT_SEATS_SOLD' AND AggregateReference=?",Long.toString(show));
         jdbc.update("DELETE t FROM dbo.Ticket t JOIN dbo.BookingSeat bs ON bs.BookingSeatID=t.BookingSeatID WHERE bs.ShowtimeID=?", show);
         jdbc.update("""
@@ -220,7 +223,7 @@ class SeatHoldsIntegrationTests extends SqlServerIntegrationSupport {
         jdbc.update("DELETE dbo.ShowtimePrice WHERE ShowtimeID=?", show);
         jdbc.update("DELETE dbo.Showtime WHERE ShowtimeID=?", show);
         jdbc.update("DELETE dbo.Movie WHERE MovieID=?", movie);
-        jdbc.update("DELETE dbo.Account WHERE AccountID IN (?,?)", first, second);
+        jdbc.update("DELETE dbo.Account WHERE AccountID IN (?,?,?)", first, second,admin);
     }
 
     @Test void cancelledShowNotificationIsPerAffectedOrderAndDoesNotEnablePaidShowCancellation() throws Exception {
@@ -245,9 +248,9 @@ class SeatHoldsIntegrationTests extends SqlServerIntegrationSupport {
         assertThat(jdbc.queryForObject("SELECT COUNT(*) FROM dbo.AuditRecord WHERE TargetType='Booking' AND TargetReference=?",Integer.class,Long.toString(booking))).isZero();
         assertThat(payments.view(first,booking).presentation().electronicTicket()).isNull();
         clock.current=instant.plusSeconds(61);payments.reconcile();
-        long alerts=jdbc.queryForObject("SELECT COUNT(*) FROM dbo.Notification WHERE BookingID=? AND Kind='PAYMENT_CHECKING'",Long.class,booking);assertThat(alerts).isPositive();
+        long alerts=jdbc.queryForObject("SELECT COUNT(*) FROM dbo.Notification WHERE BookingID=? AND AccountID=? AND Kind='PAYMENT_CHECKING'",Long.class,booking,admin);assertThat(alerts).isEqualTo(1);
         clock.current=clock.current.plusSeconds(31);String ref=jdbc.queryForObject("SELECT CONVERT(varchar(36),MerchantReference) FROM dbo.PaymentAttempt WHERE BookingID=?",String.class,booking).replace("-","").toLowerCase(Locale.ROOT);payments.reconcileOne(ref);
-        assertThat(jdbc.queryForObject("SELECT COUNT(*) FROM dbo.Notification WHERE BookingID=? AND Kind='PAYMENT_CHECKING'",Long.class,booking)).isEqualTo(alerts);
+        assertThat(jdbc.queryForObject("SELECT COUNT(*) FROM dbo.Notification WHERE BookingID=? AND AccountID=? AND Kind='PAYMENT_CHECKING'",Long.class,booking,admin)).isEqualTo(alerts);
         assertThat(payments.ipn(fields)).isEqualTo("00");assertThat(payments.ipn(fields)).isEqualTo("02");
         assertThat(jdbc.queryForObject("SELECT COUNT(*) FROM dbo.AuditRecord WHERE TargetType='Booking' AND TargetReference=? AND Action='BOOKING_CONFIRMED' AND ActorKind='SYSTEM'",Integer.class,Long.toString(booking))).isEqualTo(1);
         assertThat(jdbc.queryForObject("SELECT COUNT(*) FROM dbo.AuditRecord WHERE TargetType='PaymentAttempt' AND Action='PAYMENT_SUCCEEDED' AND TargetReference IN (SELECT CONVERT(varchar(20),PaymentAttemptID) FROM dbo.PaymentAttempt WHERE BookingID=?)",Integer.class,booking)).isEqualTo(1);
