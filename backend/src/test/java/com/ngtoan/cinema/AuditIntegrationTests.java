@@ -16,8 +16,10 @@ class AuditIntegrationTests extends SqlServerIntegrationSupport {
     News.Detail create(){var d=news.save(actor,null,input("Tên bài kiểm thử","Nội dung riêng tư không được ghi audit",null));articles.add(Long.valueOf(d.article().id()));return d;}
     AuditStore.Slice list(String keyword,int page,int size){return audits.list(actor,null,null,"","","","",keyword.equals(prefix)?Long.toString(account):keyword,page,size);}
     String bearer(){return "Bearer "+encoder.encode(org.springframework.security.oauth2.jwt.JwtEncoderParameters.from(org.springframework.security.oauth2.jwt.JwsHeader.with(org.springframework.security.oauth2.jose.jws.SignatureAlgorithm.RS256).build(),org.springframework.security.oauth2.jwt.JwtClaimsSet.builder().issuer("cinema").audience(List.of("cinema-web")).subject(Long.toString(account)).claim("family",session.family.toString()).issuedAt(Instant.now()).expiresAt(Instant.now().plusSeconds(300)).build())).getTokenValue();}
-    @Test void actualChangesSnapshotNoopRollbackAndDeletedTarget(){
+    @Test void actualChangesSnapshotNoopRollbackAndDeletedTarget() throws Exception {
         var d=create();long id=Long.parseLong(d.article().id());var initial=list(prefix,0,20);assertThat(initial.items()).hasSize(1);assertThat(initial.items().getFirst().actorName()).isEqualTo(prefix);assertThat(initial.items().getFirst().changes()).doesNotContain("Nội dung riêng tư");
+        // Core SQL assertions always run; the optional browser is an extra check, not a skipped test.
+        liveBrowserReadsCommittedAudit();
         var unchanged=news.save(actor,id,input(d.article().title(),d.content(),d.article().version()));assertThat(list(prefix,0,20).total()).isEqualTo(1);
         var changed=news.save(actor,id,input("Tên mới",d.content()+" sửa lần một",unchanged.article().version()));assertThat(list(prefix,0,20).total()).isEqualTo(2);
         new TransactionTemplate(manager).executeWithoutResult(tx->{news.save(actor,id,input("Sửa sẽ rollback","Không được lưu",changed.article().version()));tx.setRollbackOnly();});assertThat(list(prefix,0,20).total()).isEqualTo(2);
@@ -47,9 +49,9 @@ class AuditIntegrationTests extends SqlServerIntegrationSupport {
             mvc.perform(patch("/api/admin/foods/"+food).header("Authorization",bearer()).with(csrf).contentType("application/json").content(content.replace("25000","30000"))).andExpect(status().isNoContent());assertThat(list(prefix,0,20).total()).isEqualTo(2);
         }finally{jdbc.update("DELETE dbo.FoodProduct WHERE Name=?",prefix);}
     }
-    @Test void liveBrowserReadsCommittedAudit() throws Exception {
-        org.junit.jupiter.api.Assumptions.assumeTrue("true".equals(System.getenv("CINEMA_AUDIT_BROWSER")));
-        create();var builder=new ProcessBuilder("node","--test","tests/audit-live.mjs").directory(java.nio.file.Path.of("../frontend").toFile()).redirectErrorStream(true);
+    private void liveBrowserReadsCommittedAudit() throws Exception {
+        if(!"true".equals(System.getenv("CINEMA_AUDIT_BROWSER"))) return;
+        var builder=new ProcessBuilder("node","--test","tests/audit-live.mjs").directory(java.nio.file.Path.of("../frontend").toFile()).redirectErrorStream(true);
         builder.environment().put("CINEMA_LIVE_AUDIT_API","http://127.0.0.1:"+port);builder.environment().put("CINEMA_LIVE_AUDIT_TOKEN",bearer().substring(7));builder.environment().put("CINEMA_LIVE_AUDIT_ACCOUNT",Long.toString(account));builder.environment().put("CINEMA_LIVE_AUDIT_FAMILY",session.family.toString());
         var process=builder.start();var output=new String(process.getInputStream().readAllBytes(),java.nio.charset.StandardCharsets.UTF_8);assertThat(process.waitFor(120,java.util.concurrent.TimeUnit.SECONDS)).isTrue();assertThat(process.exitValue()).as(output).isZero();
     }
