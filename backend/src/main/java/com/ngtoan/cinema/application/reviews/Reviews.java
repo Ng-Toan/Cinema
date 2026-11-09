@@ -20,7 +20,7 @@ public class Reviews {
     public record Personal(String eligibility,Instant eligibleAt,Own own) {}
     public record AdminReview(PublicReview review,String movieId,String movieTitle,String status,String moderationReason,String moderator,Instant moderatedAt,String version) {}
     public record AdminPage(List<AdminReview> items,long total,int page,int size) {}
-    public record Input(Integer rating,String comment,String version) {}
+    public record Input(Number rating,String comment,String version) {}
     public record Moderation(String status,String reason,String version) {}
     private final ReviewStore store;private final AuthStore auth;private final ShowtimeStore schedule;private final Clock clock;private final TransactionTemplate tx;
     public Reviews(ReviewStore store,AuthStore auth,ShowtimeStore schedule,Clock clock,PlatformTransactionManager manager){this.store=store;this.auth=auth;this.schedule=schedule;this.clock=clock;tx=new TransactionTemplate(manager);}
@@ -41,7 +41,7 @@ public class Reviews {
         actor(actor,false);schedule.lockSchedule();store.lock(true);movie(movie,id==null);eligible(actor.id(),movie);
         Review r;if(id==null){if(store.active(actor.id(),movie)!=null)throw error(409,"review_exists","Bạn đã có đánh giá cho phim này. Hãy tải lại để sửa.");r=Review.builder().accountId(actor.id()).movieId(movie).status(ReviewStatus.VISIBLE).build();}
         else{r=owned(actor.id(),movie,id);version(r,input.version());}
-        String comment=comment(input.comment());if(input.rating()==null||input.rating()<1||input.rating()>5)throw error(400,"review_rating","Chọn số sao nguyên từ 1 đến 5.");
+        String comment=comment(input.comment());if(input.rating()==null||!Set.of(Byte.class,Short.class,Integer.class,Long.class,java.math.BigInteger.class).contains(input.rating().getClass())||input.rating().doubleValue()<1||input.rating().doubleValue()>5)throw error(400,"review_rating","Chọn số sao nguyên từ 1 đến 5.");
         boolean changed=!Objects.equals(comment,r.getComment())||!Objects.equals(input.rating().shortValue(),r.getRating());
         if(id==null||changed){r.setRating(input.rating().shortValue());r.setComment(comment);if(id!=null)r.setEditedAt(now());store.save(r);store.audit(actor.id(),r,id==null?"REVIEW_CREATED":"REVIEW_EDITED",now());}
         return own(r);
@@ -57,7 +57,7 @@ public class Reviews {
     private Review required(long id){var r=store.find(id);if(r==null||r.getStatus()==ReviewStatus.DELETED)throw error(404,"review_not_found","Đánh giá không tồn tại.");return r;}
     private Review owned(long account,long movie,long id){var r=required(id);if(r.getAccountId()!=account||r.getMovieId()!=movie)throw error(404,"review_not_found","Đánh giá không tồn tại.");return r;}
     private static void version(Review r,String version){if(!Long.toString(r.getVersion()).equals(version))throw error(409,"review_changed","Đánh giá đã thay đổi. Tải lại trước khi thao tác.");}
-    public static String comment(String text){String value=Movies.text(text,1000);if(value==null||value.length()<10)throw error(400,"review_comment","Nhận xét cần 10–1.000 ký tự sau khi bỏ khoảng trắng đầu/cuối.");return value;}
+    public static String comment(String text){String normalized=text==null?null:text.replace("\r\n","\n").replace("\r","\n").replaceAll("^[\\s\\p{Z}\\uFEFF]+|[\\s\\p{Z}\\uFEFF]+$","");String value=Movies.text(normalized,1000);if(value==null||value.length()<10)throw error(400,"review_comment","Nhận xét cần 10–1.000 ký tự sau khi bỏ khoảng trắng đầu/cuối.");return value;}
     private static void query(int page,int size){if(page<0||page>1000000||size<1||size>50)throw error(400,"review_query","Trang không hợp lệ.");}
     public static Instant instant(LocalDateTime time){return time==null?null:time.toInstant(ZoneOffset.UTC);}
     private static Movies.Failure error(int status,String code,String message){return new Movies.Failure(status,code,message);}
