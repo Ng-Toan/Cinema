@@ -40,6 +40,20 @@ public class NewsArticle {
     @Column(name = "ImageUrl", nullable = true, columnDefinition = "nvarchar(1000)", length = 1000)
     private String imageUrl;
 
+    @Setter @JdbcTypeCode(SqlTypes.VARCHAR)
+    @Column(name="Slug",nullable=false,columnDefinition="varchar(160)",length=160)
+    private String slug;
+    @Setter @JdbcTypeCode(SqlTypes.VARCHAR)
+    @Column(name="Category",nullable=false,columnDefinition="varchar(20)",length=20)
+    private String category;
+    @Setter @JdbcTypeCode(SqlTypes.NVARCHAR)
+    @Column(name="Summary",nullable=false,columnDefinition="nvarchar(500)",length=500)
+    private String summary;
+    @Setter @Column(name="IsFeatured",nullable=false,columnDefinition="bit")
+    private boolean featured;
+    @Version @Column(name="Version",nullable=false,columnDefinition="bigint")
+    private long version;
+
     @Setter
     @Enumerated(EnumType.STRING)
     @JdbcTypeCode(SqlTypes.VARCHAR)
