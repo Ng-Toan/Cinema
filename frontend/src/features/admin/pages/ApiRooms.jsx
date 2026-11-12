@@ -3,7 +3,7 @@ import { useQuery } from '@tanstack/react-query';
 import { Armchair } from 'lucide-react';
 import { apiClient } from '../../../shared/api/client';
 import { authenticatedPost } from '../../auth/realSession';
-import { Tabs } from '../components/AdminUi.jsx';
+import { RefreshButton, Tabs } from '../components/AdminUi.jsx';
 import { confirmAction } from '../services/adminAlerts';
 import './api-room-seat-map.css';
 
@@ -49,8 +49,8 @@ export default function ApiRooms() {
   }
 
   return <>
-    <div className="page-title"><div><h1>Phòng & sơ đồ ghế</h1><p>Một rạp, nhiều phòng. Quản lý trạng thái phòng và ghế.</p></div>
-      <button className="button" onClick={() => void query.refetch()}>Tải lại</button>
+    <div className="page-title"><div><h1>Phòng & sơ đồ ghế</h1></div>
+      <RefreshButton busy={query.isFetching} onRefresh={() => void query.refetch()} />
     </div>
     <Tabs items={tabs} value={tab} onChange={setTab} />
     {query.isPending && <p role="status">Đang tải danh sách phòng…</p>}

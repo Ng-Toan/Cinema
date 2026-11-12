@@ -1,14 +1,14 @@
-import {useState,useEffect,useMemo,useRef,useContext} from 'react';
-import {Search,X,ArrowDownToLine,ArrowUpDown,SlidersHorizontal,ChevronLeft,ChevronRight,Plus,RefreshCw,Trash2} from 'lucide-react';
+import {useState,useEffect,useMemo,useRef} from 'react';
+import {Search,X,ArrowDownToLine,ArrowUpDown,SlidersHorizontal,ChevronLeft,ChevronRight,Plus,Trash2} from 'lucide-react';
 import {localDay} from '../services/mockAdminData.js';
 import {closeDialogAlerts} from '../services/adminAlerts.js';
 import {friendly,exportCSV} from '../services/adminFormatting.js';
-import {PageRefreshContext} from '../services/adminRefresh.js';
+export {RefreshButton} from './RefreshButton';
 export function Badge({value,children}){const tone=['ACTIVE','PUBLISHED','CONFIRMED','SUCCEEDED','VISIBLE','VALID','VERIFIED'].includes(value)?'green':['PENDING','PENDING_PAYMENT','PROCESSING','SENDING'].includes(value)?'amber':['UNKNOWN','FAILED','LOCKED','CANCELLED','VOID','BLOCKED'].includes(value)?'red':['OPEN','AVAILABLE'].includes(value)?'blue':'muted';return <span className={'badge '+tone}><i/>{children||friendly(value)}</span>;}
 export function IconButton({icon:Icon,label,onClick,...props}){return <button type="button" className="icon-button" aria-label={label} title={label} onClick={onClick} {...props}><Icon size={17} strokeWidth={1.6}/></button>;}
 export function Tabs({items,value,onChange}){return <div className="tabs" role="tablist">{items.map(([k,t])=><button role="tab" tabIndex={value===k?0:-1} aria-selected={value===k} onKeyDown={e=>{const i=items.findIndex(x=>x[0]===k);const next=e.key==="ArrowRight"?(i+1)%items.length:e.key==="ArrowLeft"?(i-1+items.length)%items.length:e.key==="Home"?0:e.key==="End"?items.length-1:-1;if(next>=0){e.preventDefault();onChange(items[next][0]);e.currentTarget.parentElement.children[next].focus();}}} className={value===k?'active':''} key={k} onClick={()=>onChange(k)}>{t}</button>)}</div>;}
 export function Empty({onReset,text='Không có dữ liệu phù hợp'}){return <div className="empty"><Search size={28} strokeWidth={1}/><h3>{text}</h3><p>Thử thay đổi từ khóa hoặc bộ lọc.</p>{onReset&&<button className="button" onClick={onReset}>Xóa bộ lọc</button>}</div>;}
-export function Sheet({ title, onClose, children, wide = false, subtitle, footer, eyebrow = 'CINEMA / BẢN THỬ' }) {
+export function Sheet({ title, onClose, children, wide = false, subtitle, footer, eyebrow }) {
  const ref = useRef(null);
  const outsidePress = useRef(false);
 
@@ -57,7 +57,7 @@ export function Sheet({ title, onClose, children, wide = false, subtitle, footer
    if (close) onClose();
   }}>
   <header>
-   <div><span className="eyebrow">{eyebrow}</span><h2>{title}</h2>{subtitle && <p>{subtitle}</p>}</div>
+   <div>{eyebrow && <span className="eyebrow">{eyebrow}</span>}<h2>{title}</h2>{subtitle && <p>{subtitle}</p>}</div>
    <IconButton icon={X} label="Đóng bảng chi tiết" onClick={onClose} />
   </header>
   <div className="sheet-body">{children}</div>
@@ -66,7 +66,6 @@ export function Sheet({ title, onClose, children, wide = false, subtitle, footer
 }
 export function KV({items}){return <dl className="details-grid">{items.map(([k,v])=><div key={k}><dt>{k}</dt><dd>{v??'—'}</dd></div>)}</dl>;}
 
-export function RefreshButton(){const {refresh,refreshing}=useContext(PageRefreshContext);return <button type="button" className="icon-button page-refresh" aria-label="Tải lại dữ liệu trang" title="Tải lại dữ liệu trang" disabled={refreshing} onClick={refresh}><RefreshCw size={17} strokeWidth={1.7} className={refreshing?'is-refreshing':''}/></button>;}
 export function DataTable({rows,columns,onOpen,onEdit,onDelete,deleteBlockedReason,onCreate,createLabel='Thêm mới',name='data',selectable=false,statusKey='status',filters,searchPlaceholder='Tìm kiếm...',exportLabel='Xuất danh sách demo CSV',extraFilters}){
  const [query,setQueryState]=useState(''),[status,setStatusState]=useState('ALL'),[from,setFromState]=useState(''),[to,setToState]=useState(''),[showFilter,setShowFilter]=useState(false),[sort,setSort]=useState(null),[page,setPage]=useState(1),[selected,setSelected]=useState([]);
  const reset=()=>{setPage(1);setSelected([]);};

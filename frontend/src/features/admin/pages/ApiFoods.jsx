@@ -3,7 +3,7 @@ import { useQuery } from '@tanstack/react-query'
 import { CupSoda, Popcorn } from 'lucide-react'
 import { apiClient } from '../../../shared/api/client'
 import { authenticatedPost } from '../../auth/realSession'
-import { Sheet } from '../components/AdminUi.jsx'
+import { RefreshButton, Sheet } from '../components/AdminUi.jsx'
 import { adminMoviesApi } from '../services/adminMoviesApi'
 import { MovieImage } from './ApiMovies.jsx'
 
@@ -48,7 +48,9 @@ export default function ApiFoods() {
 
   return <>
     <header className="page-title"><div><h1>Bắp &amp; nước</h1><p>Quản lý menu và trạng thái bán.</p></div>
-      <button className="button primary" onClick={() => edit(blank)}>Thêm món</button>
+      <div className="page-title-tools"><button className="button primary" onClick={() => edit(blank)}>Thêm món</button>
+        <RefreshButton busy={menu.isFetching} onRefresh={() => void menu.refetch()} />
+      </div>
     </header>
     {menu.isPending && <p role="status">Đang tải menu…</p>}
     {menu.isError && <p role="alert">Không tải được menu. <button onClick={() => void menu.refetch()}>Thử lại</button></p>}

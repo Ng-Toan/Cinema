@@ -1,10 +1,10 @@
 import { useEffect, useId, useState } from 'react';
 import { useQuery } from '@tanstack/react-query';
-import { Link } from 'react-router-dom';
+import { Link, useSearchParams } from 'react-router-dom';
 import { apiClient } from '../../../shared/api/client';
 import { authenticatedPost } from '../../auth/realSession';
 import { calendarDay, vietnamToday } from '../../movies/cinemaSchedule';
-import { Sheet } from '../components/AdminUi.jsx';
+import { RefreshButton, Sheet } from '../components/AdminUi.jsx';
 import { confirmAction } from '../services/adminAlerts';
 import './showtime-editor.css';
 
@@ -14,12 +14,13 @@ const hour = 3600000;
 const local = value => new Date((typeof value === 'number' ? value : Date.parse(value)) + 7 * hour).toISOString().slice(0, 16);
 
 export default function RoomSchedule() {
-  const [date, setDate] = useState(vietnamToday);
-  const [room, setRoom] = useState('');
-  const [movie, setMovie] = useState('');
+  const [params, setParams] = useSearchParams();
+  const [date, setDate] = useState(() => /^\d{4}-\d{2}-\d{2}$/.test(params.get('date') || '') ? params.get('date') : vietnamToday());
+  const [room, setRoom] = useState(() => params.get('room') || '');
+  const [movie, setMovie] = useState(() => params.get('movie') || '');
   const [status, setStatus] = useState('');
   const [view, setView] = useState('timeline');
-  const [editing, setEditing] = useState(null);
+  const [editor, setEditing] = useState(null);
   const [now, setNow] = useState(Date.now);
   useEffect(() => {
     const timer = setInterval(() => setNow(Date.now()), 1000);
@@ -36,6 +37,10 @@ export default function RoomSchedule() {
     } })).data,
     refetchInterval: 5000,
   });
+  const selected = params.get('id');
+  const linkedRow = selected && list.data?.find(r => r.id === selected);
+  const editing = editor ?? (linkedRow ? { row: linkedRow, mode: 'view' } : null);
+  const closeEditor = () => { setEditing(null); if (selected) setParams(p => { const n = new URLSearchParams(p); n.delete('id'); return n; }); };
   const rooms = options.data?.rooms || [];
   const activeRooms = rooms.filter(item => item.active);
   const rows = list.data || [];
@@ -53,8 +58,10 @@ export default function RoomSchedule() {
   const open = row => setEditing({ row, mode: 'view' });
   return <>
     <div className="page-title"><div><h1>Lịch chiếu</h1><p>Sắp xếp suất chiếu theo phòng và giờ Việt Nam.</p></div>
-      <div className="page-title-tools"><button className="button" onClick={() => { void options.refetch(); void list.refetch(); }}>Tải lại</button>
-        <button className="button primary" disabled={!options.isSuccess} onClick={() => setEditing({ mode: 'create' })}>Tạo suất chiếu</button></div>
+      <div className="page-title-tools">
+        <button className="button primary" disabled={!options.isSuccess} onClick={() => setEditing({ mode: 'create' })}>Tạo suất chiếu</button>
+        <RefreshButton busy={list.isFetching || options.isFetching} onRefresh={() => { void options.refetch(); void list.refetch(); }} />
+      </div>
     </div>
     <div className="schedule-controls">
       <div className="date-picker">
@@ -118,7 +125,7 @@ export default function RoomSchedule() {
       row={editorRow}
       date={date} now={now} rooms={activeRooms} movies={options.data?.movies || []}
       onMode={mode => setEditing({ row: editorRow, mode })}
-      onClose={() => setEditing(null)} onSaved={() => { setEditing(null); void list.refetch(); }} />}
+      onClose={closeEditor} onSaved={() => { setEditing(null); void list.refetch(); }} />}
   </>;
 }
 

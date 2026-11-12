@@ -1,6 +1,6 @@
 package com.ngtoan.cinema.api.controller;
 import com.ngtoan.cinema.application.movies.Movies;import com.ngtoan.cinema.application.auth.AuthFailure;import org.springframework.web.bind.annotation.*;import org.springframework.http.*;import java.util.*;
-@RestControllerAdvice(assignableTypes={AuditsController.class,NotificationsController.class,ReviewsController.class,NewsController.class,MoviesController.class,ShowtimesController.class,RoomsController.class,SeatHoldsController.class,FoodsController.class,PaymentsController.class,AdminRefundsController.class,AdminTransactionsController.class}) public class MoviesErrors {
+@RestControllerAdvice(assignableTypes={ReportsController.class,AuditsController.class,NotificationsController.class,ReviewsController.class,NewsController.class,MoviesController.class,ShowtimesController.class,RoomsController.class,SeatHoldsController.class,FoodsController.class,PaymentsController.class,AdminRefundsController.class,AdminTransactionsController.class}) public class MoviesErrors {
  private ResponseEntity<?> error(int status,String code,String message){return ResponseEntity.status(status).cacheControl(CacheControl.noStore()).body(Map.of("code",code,"message",message));}
  @ExceptionHandler(Movies.Failure.class) ResponseEntity<?> business(Movies.Failure e){return error(e.status,e.code,e.getMessage());}
  @ExceptionHandler(AuthFailure.class) ResponseEntity<?> auth(AuthFailure e){return error(e.status,"session_invalid","Phiên không hợp lệ.");}
