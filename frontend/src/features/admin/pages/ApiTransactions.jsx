@@ -1,10 +1,10 @@
 import { useState } from 'react';
 import { Link, useSearchParams } from 'react-router-dom';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
-import { ArrowRight, RefreshCw } from 'lucide-react';
+import { ArrowRight } from 'lucide-react';
 import { apiClient } from '../../../shared/api/client';
 import { authenticatedPost } from '../../auth/realSession';
-import { Badge, DataTable, IconButton, KV, Sheet, Tabs } from '../components/AdminUi.jsx';
+import { Badge, DataTable, RefreshButton, KV, Sheet, Tabs } from '../components/AdminUi.jsx';
 import { transactionCode, friendly } from '../services/adminFormatting.js';
 import { dateVN, money, timeVN } from '../services/mockAdminData.js';
 
@@ -55,8 +55,8 @@ export default function ApiTransactions({ entity }) {
 
   return <>
     <div className="page-title"><div><h1>{title}</h1><p>{caption}</p></div>
-      <div className="page-title-tools"><span className="page-count">Dữ liệu API</span>
-        <IconButton icon={RefreshCw} label="Tải lại dữ liệu trang" disabled={list.isFetching} onClick={() => void list.refetch()} />
+      <div className="page-title-tools">
+        <RefreshButton busy={list.isFetching} onRefresh={() => void list.refetch()} />
       </div>
     </div>
     <div className="summary-strip">{statuses.slice(0,3).map(value => <div key={value}>

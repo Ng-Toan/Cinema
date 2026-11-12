@@ -69,6 +69,15 @@ public class Showtime {
     @Column(name = "CancellationReason", columnDefinition = "nvarchar(1000)", length = 1000)
     private String cancellationReason;
 
+    @Column(name="SalesCapacitySnapshot",columnDefinition="int",insertable=false,updatable=false)
+    private Integer salesCapacitySnapshot;
+    @Column(name="CapacityCapturedAt",columnDefinition="datetime2(3)",insertable=false,updatable=false)
+    private LocalDateTime capacityCapturedAt;
+    @Column(name="CapacityRoomID",columnDefinition="bigint",insertable=false,updatable=false)
+    private Long capacityRoomId;
+    @Column(name="CapacityGeneration",nullable=false,columnDefinition="int",insertable=false,updatable=false)
+    private Integer capacityGeneration;
+
     @Builder
     public Showtime(Long movieId, Long roomId, LocalDateTime startAt, LocalDateTime endAt, Integer cleanupMinutes, ShowtimeStatus status) {
         this.movieId = movieId;

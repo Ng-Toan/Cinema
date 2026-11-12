@@ -117,7 +117,7 @@ test('admin can reconcile UNKNOWN, then retry a verified failed refund', async (
     await page.setViewportSize({ width: 1440, height: 900 })
     await page.getByRole('button', { name: 'Xem chi tiết 7', exact: true }).click()
     await page.getByRole('dialog').getByText('void-ticket', { exact: true }).waitFor()
-    await page.getByRole('dialog').getByText(/Xử lý VNPAY tự động đang tạm dừng/).waitFor()
+    await page.getByRole('dialog').getByText(/Đang tạm dừng xử lý tự động/).waitFor()
     if (evidence) await page.screenshot({ path: evidence + '/refund-details.png' })
     assert.equal(await page.getByRole('button', { name: 'Thử hoàn lại' }).count(), 0)
     await page.getByRole('button', { name: 'Đối soát', exact: true }).click()

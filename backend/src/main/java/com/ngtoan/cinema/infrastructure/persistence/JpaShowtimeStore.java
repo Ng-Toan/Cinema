@@ -12,6 +12,7 @@ import java.util.stream.Collectors;
 
 @Repository
 public class JpaShowtimeStore implements ShowtimeStore {
+    @org.springframework.beans.factory.annotation.Autowired private java.time.Clock reportingClock;
     private static final String BLOCKING_BOOKINGS = """
         (
             EXISTS (SELECT 1 FROM dbo.Booking b WHERE b.ShowtimeID=s.ShowtimeID AND
@@ -62,6 +63,11 @@ public class JpaShowtimeStore implements ShowtimeStore {
         em.flush();
         inventory.prices(showtime.getShowtimeId(), null);
         inventory.inventory(showtime.getShowtimeId());
+        if(showtime.getStatus()==ShowtimeStatus.OPEN && showtime.getStartAt().isAfter(LocalDateTime.ofInstant(reportingClock.instant(),java.time.ZoneOffset.UTC))) {
+            int capacity=inventory.seats(showtime.getShowtimeId()).stream().filter(seat->!"BLOCKED".equals(seat.status())).mapToInt(seat->seat.second()==null?1:2).sum();
+            em.createNativeQuery("UPDATE dbo.Showtime SET SalesCapacitySnapshot=:capacity,CapacityCapturedAt=:capturedAt,CapacityRoomID=RoomID,CapacityGeneration=CapacityGeneration+1 WHERE ShowtimeID=:id")
+                .setParameter("capacity",capacity).setParameter("capturedAt",LocalDateTime.ofInstant(reportingClock.instant(),java.time.ZoneOffset.UTC)).setParameter("id",showtime.getShowtimeId()).executeUpdate();
+        }
     }
 
     public List<Showtimes.View> list(LocalDateTime from, LocalDateTime to, LocalDateTime now,

@@ -4,8 +4,7 @@ import { useQuery, useQueryClient } from '@tanstack/react-query'
 import axios from 'axios'
 import { apiClient } from '../../../shared/api/client'
 import { authenticatedPost } from '../../auth/realSession'
-import { RefreshCw } from 'lucide-react'
-import { Badge, DataTable, IconButton, KV, Sheet } from '../components/AdminUi.jsx'
+import { Badge, DataTable, RefreshButton, KV, Sheet } from '../components/AdminUi.jsx'
 import { transactionCode, friendly } from '../services/adminFormatting.js'
 import { dateVN, money, timeVN } from '../services/mockAdminData.js'
 
@@ -17,7 +16,7 @@ function checkReason(code) {
     RESPONSE_MISMATCH: 'Phản hồi VNPAY chưa khớp thông tin khoản hoàn.',
     RESPONSE_INCOMPLETE: 'Phản hồi VNPAY chưa đủ thông tin để xác nhận khoản hoàn.',
     RESPONSE_UNREADABLE: 'Không đọc được định dạng phản hồi từ VNPAY.',
-    PAY_REQUEST_UNVERIFIED: 'Chưa có snapshot PAY gốc đủ tin cậy. Chưa gửi yêu cầu hoàn; cần xác minh dữ liệu giao dịch gốc.',
+    PAY_REQUEST_UNVERIFIED: 'Cần xác minh giao dịch gốc trước khi gửi yêu cầu hoàn.',
     PAY_MERCHANT_MISMATCH: 'Merchant đang cấu hình khác merchant đã dùng trong PAY. Cần kiểm tra cấu hình trước khi xử lý.',
     PROVIDER_UNREACHABLE: 'Không kết nối được VNPAY hoặc đã quá thời gian chờ.',
     REFUND_STATUS_05: 'VNPAY đang xử lý yêu cầu hoàn.',
@@ -114,9 +113,7 @@ export default function ApiRefunds() {
     <div className="page-title">
       <div><h1>Hoàn tiền</h1><p>Tiến trình hoàn tiền, độc lập với trạng thái hủy đơn.</p></div>
       <div className="page-title-tools">
-        <span className="page-count">Dữ liệu API</span>
-        <IconButton icon={RefreshCw} label="Tải lại dữ liệu trang" className="icon-button page-refresh"
-          disabled={list.isFetching || busy} onClick={() => void list.refetch()} />
+        <RefreshButton busy={list.isFetching || busy} onRefresh={() => void list.refetch()} />
       </div>
     </div>
     <div className="summary-strip">
@@ -145,7 +142,7 @@ export default function ApiRefunds() {
       eyebrow="CINEMA / HOÀN TIỀN" onClose={close}>
       {detail.isPending && <p role="status">Đang tải chi tiết…</p>}
       {detail.isError && <p role="alert">Không tải được chi tiết hoàn tiền. <button className="button"
-        onClick={() => void detail.refetch()}>Tải lại</button></p>}
+        onClick={() => void detail.refetch()}>Thử lại</button></p>}
       {refund && <>
         <h3>Yêu cầu hoàn tiền</h3>
         <KV items={[
@@ -157,7 +154,7 @@ export default function ApiRefunds() {
           ['Mã giao dịch', refund.paymentReference],
         ]} />
         {detail.data?.automaticProcessingEnabled === false && <p className="inline-note" role="status">
-          Xử lý VNPAY tự động đang tạm dừng theo cấu hình. Trạng thái được giữ nguyên; thao tác đối soát thủ công vẫn khả dụng.
+          Đang tạm dừng xử lý tự động. Bạn có thể đối soát thủ công.
         </p>}
         {['PROCESSING', 'UNKNOWN'].includes(refund.status) && <div className="inline-note" role="status">
           {waitSeconds > 0 ? 'Có thể đối soát lại sau ' + waitSeconds + ' giây.' : 'Có thể bấm Đối soát để kiểm tra lại với VNPAY.'}

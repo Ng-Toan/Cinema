@@ -8,6 +8,7 @@ import java.util.List;
 
 @Repository
 public class JdbcRoomStore implements RoomStore {
+    @org.springframework.beans.factory.annotation.Autowired private java.time.Clock reportingClock;
     private final JdbcTemplate jdbc;
     public JdbcRoomStore(JdbcTemplate jdbc) { this.jdbc = jdbc; }
 
@@ -59,7 +60,8 @@ public class JdbcRoomStore implements RoomStore {
     }
 
     public void changeSeats(long first, Long second, boolean active) {
-        jdbc.update("UPDATE dbo.Seat SET Status=? WHERE SeatID IN (?,?)", active ? "ACTIVE" : "INACTIVE",
-            first, second == null ? first : second);
+        String status=active?"ACTIVE":"INACTIVE";
+        int changed=jdbc.update("UPDATE dbo.Seat SET Status=? WHERE SeatID IN (?,?) AND Status<>?",status,first,second==null?first:second,status);
+        if(changed>0)jdbc.update("UPDATE dbo.Showtime SET SalesCapacitySnapshot=NULL,CapacityCapturedAt=NULL,CapacityGeneration=CapacityGeneration+1 WHERE EndAt>? AND RoomID IN (SELECT RoomID FROM dbo.Seat WHERE SeatID=?)",java.time.LocalDateTime.ofInstant(reportingClock.instant(),java.time.ZoneOffset.UTC),first);
     }
 }

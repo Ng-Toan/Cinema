@@ -1,0 +1,205 @@
+.cinema-admin .api-report{min-width:0}.cinema-admin .api-report>.chart-card,.cinema-admin .api-report>.metrics-grid,.cinema-admin .report-overview-grid,.cinema-admin .report-two-grid{margin-top:24px}.cinema-admin .report-overview-grid{display:grid;grid-template-columns:minmax(0,1fr)}.cinema-admin .report-two-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:24px}.cinema-admin .report-table-scroll{overflow:auto;max-width:100%}.cinema-admin .api-report table{width:100%;min-width:550px}.cinema-admin .api-report td{vertical-align:top;max-width:260px;overflow-wrap:anywhere}.cinema-admin .api-report td small{display:block;color:var(--secondary);margin-top:6px}.cinema-admin .report-toggle,.cinema-admin .report-tabs{display:flex;flex-wrap:wrap;gap:8px;margin:20px 0}.cinema-admin .report-toggle [aria-pressed=true],.cinema-admin .report-tabs [aria-selected=true]{background:var(--text);color:var(--surface)}.cinema-admin .report-pagination{display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap;padding-top:18px;font-size:12px}.cinema-admin .report-note,.cinema-admin .report-warning{font-size:12px;line-height:1.8;color:var(--secondary);margin:16px 0}.cinema-admin .report-warning{background:var(--card);padding:12px;border:1px solid var(--line);border-radius:8px;color:var(--text)}.cinema-admin .report-attention a{display:flex;justify-content:space-between;gap:18px;padding:14px 0;border-bottom:1px solid var(--line);font-size:12px}.cinema-admin .report-reviews>a{display:flex;gap:12px;padding:16px 0;border-bottom:1px solid var(--line);font-size:12px}.cinema-admin .report-reviews>a>div{min-width:0}.cinema-admin .report-reviews span,.cinema-admin .report-reviews small{display:block;color:var(--secondary);margin-top:5px}.cinema-admin .report-reviews p{display:-webkit-box;-webkit-line-clamp:3;-webkit-box-orient:vertical;overflow:hidden;line-height:1.7}.cinema-admin .report-reviews .account-avatar{width:34px;height:34px;flex-shrink:0}.cinema-admin .report-filters{display:flex;flex-wrap:wrap;gap:12px;align-items:flex-end;padding:18px;background:var(--card);border:1px solid var(--line);border-radius:12px}.cinema-admin .report-filters label{display:flex;flex-direction:column;gap:7px;font-size:12px}.cinema-admin .report-filters input,.cinema-admin .report-filters select{max-width:220px;min-height:36px;padding:8px;border:1px solid var(--line);border-radius:6px;background:var(--surface);color:var(--text);font:inherit}.cinema-admin .report-cash-metrics{grid-template-columns:repeat(3,minmax(0,1fr))}.cinema-admin .report-composition{display:flex;gap:20px;flex-wrap:wrap;font-size:12px;padding:10px 0 20px}.cinema-admin .report-empty{padding:16px}.cinema-admin .api-report .chart-card header{gap:16px;flex-wrap:wrap}.cinema-admin .api-report .text-link{display:inline-flex;align-items:center;gap:6px}@media(max-width:900px){.cinema-admin .report-two-grid{grid-template-columns:minmax(0,1fr)}}@media(max-width:680px){.cinema-admin .report-cash-metrics{grid-template-columns:minmax(0,1fr)}.cinema-admin .report-filters label{min-width:130px;flex:1}.cinema-admin .report-filters input,.cinema-admin .report-filters select{width:100%;max-width:100%}.cinema-admin .api-report .page-title{gap:16px;flex-wrap:wrap}}
+.cinema-admin .api-report{display:flex;flex-direction:column;gap:24px}.cinema-admin .api-report>.chart-card,.cinema-admin .api-report>.metrics-grid,.cinema-admin .report-overview-grid,.cinema-admin .report-two-grid{margin-top:0}.cinema-admin .api-report>.date-caption{margin:0;line-height:1.7;flex-wrap:wrap}.cinema-admin .api-report>.report-note,.cinema-admin .api-report>.report-tabs,.cinema-admin .api-report>.report-toggle{margin:0}.cinema-admin .api-report .report-numeric,.cinema-admin .api-report td:first-child{white-space:nowrap}.cinema-admin .report-table-scroll a{overflow-wrap:normal}
+
+.cinema-admin .report-feature-grid {
+  display: grid;
+  grid-template-columns: minmax(0, 2.45fr) minmax(270px, 1fr);
+  gap: 24px;
+}
+
+.cinema-admin :is(.report-feature-grid, .report-visual-grid) > .chart-card {
+  --report-chart-track: #dfe4e8;
+  background: #f4f6f8;
+  border-radius: 18px;
+  padding: 24px;
+}
+
+.cinema-admin[data-admin-theme=dark] :is(.report-feature-grid, .report-visual-grid) > .chart-card {
+  --report-chart-track: #414146;
+  background: var(--card);
+}
+
+.cinema-admin :is(.report-feature-grid, .report-visual-grid) > .chart-card h2 {
+  font-size: 16px;
+  font-weight: 600;
+}
+
+.cinema-admin :is(.report-feature-grid, .report-visual-grid) > .chart-card header p {
+  color: var(--secondary);
+  font-size: 12px;
+  line-height: 1.55;
+}
+
+.cinema-admin .report-chart-toolbar,
+.cinema-admin .report-chart-switch,
+.cinema-admin .report-chart-legend {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px 16px;
+}
+
+.cinema-admin .report-chart-toolbar { margin: 0 0 12px; }
+
+.cinema-admin .report-chart-switch {
+  border-right: 1px solid var(--report-chart-track);
+  padding-right: 16px;
+}
+
+.cinema-admin .report-chart-switch button {
+  min-height: 34px;
+  border-bottom: 2px solid transparent;
+  padding: 4px 1px;
+  color: var(--secondary);
+  font-size: 13px;
+}
+
+.cinema-admin .report-chart-switch button[aria-pressed=true] {
+  border-bottom-color: var(--text);
+  color: var(--text);
+  font-weight: 600;
+}
+
+.cinema-admin :is(.report-chart-legend, .report-ring-legend, .report-ranked-bars) {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+
+.cinema-admin .report-chart-legend li {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  font-size: 12px;
+}
+
+.cinema-admin .report-chart-dot {
+  flex: 0 0 8px;
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+}
+
+.cinema-admin .api-report .metric .report-kpi-detail {
+  display: block;
+  margin-top: 6px;
+  font-weight: 600;
+}
+
+.cinema-admin .report-plot {
+  position: relative;
+  min-width: 0;
+  height: 228px;
+  margin-top: 10px;
+}
+
+.cinema-admin .report-plot-trend { height: 268px; }
+
+.cinema-admin .report-ring {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex-wrap: wrap;
+  gap: 12px 24px;
+  min-height: 230px;
+}
+
+.cinema-admin .report-plot-ring {
+  width: clamp(132px, 38%, 185px);
+  height: auto;
+  aspect-ratio: 1;
+  margin: 0;
+}
+
+.cinema-admin .report-ring-legend {
+  flex: 1 1 170px;
+  min-width: 0;
+  display: grid;
+  gap: 13px;
+}
+
+.cinema-admin .report-ring-legend li {
+  display: grid;
+  grid-template-columns: 8px minmax(0, 1fr) auto;
+  align-items: start;
+  gap: 8px;
+  font-size: 12px;
+}
+
+.cinema-admin .report-ring-legend .report-chart-dot { margin-top: 5px; }
+.cinema-admin .report-ring-legend small { display: block; color: var(--secondary); margin-top: 2px; }
+
+.cinema-admin .report-chart-empty {
+  display: grid;
+  align-content: center;
+  min-height: 138px;
+  color: var(--secondary);
+  text-align: center;
+}
+
+.cinema-admin .report-ranked-bars { display: grid; gap: 13px; }
+
+.cinema-admin .report-ranked-bars li > div {
+  display: flex;
+  justify-content: space-between;
+  align-items: baseline;
+  gap: 10px;
+  font-size: 12px;
+  overflow-wrap: anywhere;
+}
+
+.cinema-admin .report-ranked-bars strong { flex-shrink: 0; }
+
+.cinema-admin .report-attention-chart a {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(38px, 23%) auto;
+  align-items: center;
+  gap: 8px;
+  padding: 12px 0;
+  border: 0;
+}
+
+.cinema-admin .report-attention-chart strong { grid-column: 3; grid-row: 1; white-space: nowrap; }
+
+.cinema-admin :is(.report-ranked-bars, .report-attention-chart) meter {
+  appearance: none;
+  display: block;
+  width: 100%;
+  height: 7px;
+  border: 0;
+  border-radius: 6px;
+  background: var(--report-chart-track);
+}
+
+.cinema-admin .report-ranked-bars meter { margin-top: 5px; }
+.cinema-admin .report-attention-chart meter {
+  --report-rank-color: var(--text);
+  grid-column: 2;
+  grid-row: 1;
+}
+
+.cinema-admin :is(.report-ranked-bars, .report-attention-chart) meter::-webkit-meter-bar {
+  border: 0;
+  border-radius: 6px;
+  background: var(--report-chart-track);
+}
+
+.cinema-admin :is(.report-ranked-bars, .report-attention-chart) meter::-webkit-meter-optimum-value {
+  border-radius: 6px;
+  background: var(--report-rank-color);
+}
+
+.cinema-admin :is(.report-ranked-bars, .report-attention-chart) meter::-moz-meter-bar {
+  border-radius: 6px;
+  background: var(--report-rank-color);
+}
+
+@media (max-width: 1050px) {
+  .cinema-admin .report-feature-grid { grid-template-columns: minmax(0, 1fr); }
+}
+
+@media (max-width: 680px) {
+  .cinema-admin :is(.report-feature-grid, .report-visual-grid) > .chart-card { padding: 18px; }
+  .cinema-admin .report-chart-switch { border: 0; padding-right: 0; }
+  .cinema-admin .report-plot:not(.report-plot-ring) { height: 210px; }
+}
