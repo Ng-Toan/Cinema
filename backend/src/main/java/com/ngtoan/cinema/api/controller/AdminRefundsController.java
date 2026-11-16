@@ -3,6 +3,8 @@ package com.ngtoan.cinema.api.controller;
 import com.ngtoan.cinema.application.payment.Refunds;
 import org.springframework.http.CacheControl;
 import org.springframework.http.ResponseEntity;
+import org.springframework.security.core.annotation.AuthenticationPrincipal;
+import org.springframework.security.oauth2.jwt.Jwt;
 import org.springframework.web.bind.annotation.*;
 
 @RestController
@@ -24,6 +26,11 @@ public class AdminRefundsController {
 
     @PostMapping("/{id}/retry")
     ResponseEntity<?> retry(@PathVariable long id) { return response(refunds.act(id,"retry")); }
+
+    @PostMapping("/{id}/confirm")
+    ResponseEntity<?> confirm(@PathVariable long id, @AuthenticationPrincipal Jwt jwt) {
+        return response(refunds.confirmManually(id,Long.parseLong(jwt.getSubject())));
+    }
 
     private static ResponseEntity<?> response(Object body) {
         return ResponseEntity.ok().cacheControl(CacheControl.noStore()).body(body);

@@ -25,7 +25,7 @@ type Order = {
 }
 type Card = Omit<Presentation, 'foods' | 'electronicTicket'>
 type OrderPage = { items: Card[]; total: number; page: number; size: number; tab: string }
-const refundLabels: Record<string, string> = { PENDING: 'Đang hoàn', PROCESSING: 'Đang hoàn', UNKNOWN: 'Đang đối soát', FAILED: 'Chưa hoàn được', SUCCEEDED: 'Đã hoàn' }
+const refundLabels: Record<string, string> = { PENDING: 'Chờ xác nhận', PROCESSING: 'Đang xử lý', UNKNOWN: 'Chờ xác nhận', FAILED: 'Chưa hoàn được', SUCCEEDED: 'Đã hoàn' }
 const bookingLabels: Record<string, string> = { CONFIRMED: 'Đã xác nhận', CANCELLED: 'Đã hủy', EXPIRED: 'Đã hết hạn', PENDING_PAYMENT: 'Chờ thanh toán' }
 const paymentLabels: Record<string, string> = { SUCCEEDED: 'Đã thanh toán', PENDING: 'Đang kiểm tra', UNKNOWN: 'Đang đối soát', FAILED: 'Thanh toán thất bại' }
 const bookingCode = (id: string) => 'DON-' + id.padStart(3, '0')
@@ -116,7 +116,7 @@ function OrderDetail({ id }: { id: string }) {
     queryKey: ['api-order', id], gcTime: 0, retry: false,
     queryFn: async ({ signal }) => (await apiClient.get<Order>('/api/orders/' + id, { signal })).data,
     refetchInterval: query => query.state.data?.state === 'CHECKING' ||
-      ['PENDING', 'PROCESSING', 'UNKNOWN'].includes(query.state.data?.refundState ?? '') ? 4000 :
+      ['PENDING', 'PROCESSING', 'UNKNOWN', 'FAILED'].includes(query.state.data?.refundState ?? '') ? 4000 :
       query.state.data?.presentation?.electronicTicket ? 30000 : false,
   })
   const order = query.data
@@ -172,8 +172,8 @@ function OrderDetail({ id }: { id: string }) {
     {p?.showStarted && <p className="orders-notice">Suất đã bắt đầu; hệ thống chưa xác nhận việc vào rạp. QR của vé hợp lệ được hiển thị đến khi suất kết thúc.</p>}
     {p?.info.legacyMetadata && <p className="orders-notice">Đơn cũ chưa lưu tên phim/phòng tại lúc mua; hai thông tin này lấy từ lịch hiện có. Giá vé và món dùng dữ liệu đã lưu của đơn.</p>}
     {order.state === 'CHECKING' && <p>Trạng thái sẽ cập nhật khi có kết quả từ VNPAY. Bạn có thể quay lại đơn này sau.</p>}
-    {order.automaticProcessingEnabled === false && (order.state === 'CHECKING' || order.refundState) &&
-      <p role="status">Đối soát tự động đang tạm dừng. Khoản thanh toán hoặc hoàn tiền chưa xác nhận sẽ giữ nguyên trạng thái.</p>}
+    {order.automaticProcessingEnabled === false && order.state === 'CHECKING' &&
+      <p role="status">Đối soát thanh toán tự động đang tạm dừng.</p>}
     {order.refundState && <p role="status">Hoàn tiền · {refundLabels[order.refundState]}
       {order.cancellation && ' · ' + money(order.cancellation.amount)}
       {order.cancellation?.succeededAt && ' · ' + showTime(order.cancellation.succeededAt)}

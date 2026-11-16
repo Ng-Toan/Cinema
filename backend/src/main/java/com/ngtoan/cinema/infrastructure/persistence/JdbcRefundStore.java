@@ -65,6 +65,18 @@ public class JdbcRefundStore implements RefundStore {
             """,(rs,i)->new History(rs.getInt(1),rs.getString(2),instant(rs,3),rs.getString(4),rs.getString(5)),id);
     }
 
+    @Override
+    public boolean confirmManually(long id, LocalDateTime now) {
+        return jdbc.update("""
+            UPDATE r SET Status='SUCCEEDED',SucceededAt=?,NextCheckAt=NULL,ProcessingUntil=NULL
+            FROM dbo.Refund r JOIN dbo.PaymentAttempt p ON p.PaymentAttemptID=r.PaymentAttemptID
+            WHERE r.RefundID=? AND r.Status IN ('PENDING','PROCESSING','UNKNOWN','FAILED')
+              AND (r.ProcessingUntil IS NULL OR r.ProcessingUntil<=?)
+              AND p.Status='SUCCEEDED' AND p.SucceededAt IS NOT NULL
+              AND r.Amount=p.Amount AND r.Currency=p.Currency
+            """, now, id, now) == 1;
+    }
+
     public List<Long> due(LocalDateTime now) {
         return jdbc.queryForList("""
             SELECT TOP(10) RefundID FROM dbo.Refund

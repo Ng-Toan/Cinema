@@ -12,7 +12,8 @@ before(async () => {
   server = spawn(process.execPath, ['--preserve-symlinks', 'scripts/vite.mjs', 'dev', '--host', '127.0.0.1', '--port', '4263', '--strictPort'], {
     stdio: 'ignore',
     env: { ...process.env, ...testEnvironment, VITE_CINEMA_AUTH_SOURCE: 'api', VITE_CINEMA_CATALOGUE_SOURCE: 'api',
-      VITE_API_BASE_URL: base, CINEMA_VITE_CACHE_DIR: 'node_modules/.tmp/refunds-4263' },
+      VITE_API_BASE_URL: base, VITE_CINEMA_VNPAY_REFUND_ACTIONS_ENABLED: 'true',
+      CINEMA_VITE_CACHE_DIR: 'node_modules/.tmp/refunds-4263' },
   })
   for (let i = 0; i < 150; i++) {
     try { if ((await fetch(base)).ok) break } catch { /* starting */ }
@@ -73,7 +74,47 @@ test('customer sees full refund amount, then a lost cancel response removes the 
     await popup.getByRole('button', { name: 'Xác nhận hủy đơn', exact: true }).click()
     await page.getByText('Vé đã hủy', { exact: true }).waitFor()
     assert.equal(await page.locator('canvas').count(), 0)
-    await page.getByText(/Hoàn tiền · Đang đối soát/).waitFor()
+    await page.getByText(/Hoàn tiền · Chờ xác nhận/).waitFor()
+  } finally { await context.close() }
+})
+
+test('admin records a manual refund even when the frontend provider controls are enabled', async () => {
+  let status = 'UNKNOWN'
+  let confirmations = 0
+  const row = () => ({
+    id: '7', booking: '42', payment: '8', reason: 'CUSTOMER_CANCEL', status, customer: 'Nguyễn Văn An',
+    createdAt: '2026-11-05T09:00:00Z', amount: 115000, bookingStatus: 'CANCELLED', paymentStatus: 'SUCCEEDED',
+  })
+  const detail = () => ({ refund: row(), manualConfirmationEnabled: true, automaticProcessingEnabled: false,
+    attempts: [{ number: 1, result: 'UNKNOWN', response: 'UNVERIFIED_RESPONSE' }], tickets: [] })
+  const { page, context } = await open('ADMIN', (route, path) => {
+    if (path === '/api/admin/refunds') return route.fulfill({ json: [row()] })
+    if (path === '/api/admin/refunds/7') return route.fulfill({ json: detail() })
+    if (path === '/api/admin/refunds/7/confirm') {
+      assert.equal(route.request().method(), 'POST')
+      assert.equal(route.request().headers()['x-xsrf-token'], 'fixture')
+      confirmations++
+      status = 'SUCCEEDED'
+      return route.fulfill({ json: detail() })
+    }
+    return route.fulfill({ status: 404, json: {} })
+  })
+  try {
+    await page.goto(base + '/admin/refunds?id=7')
+    const confirm = page.getByRole('button', { name: 'Xác nhận hoàn tiền', exact: true })
+    await confirm.waitFor()
+    assert.equal(await page.getByRole('button', { name: 'Đối soát', exact: true }).count(), 0)
+    assert.equal(await page.getByText('Lịch sử xử lý', { exact: true }).count(), 0)
+    await confirm.click()
+    const popup = page.locator('.swal2-popup')
+    await popup.getByText(/115[.,]000.*DON-042/).waitFor()
+    await popup.getByRole('button', { name: 'Hủy', exact: true }).click()
+    assert.equal(confirmations, 0)
+    await confirm.click()
+    await popup.getByRole('button', { name: 'Xác nhận đã hoàn' }).click()
+    await page.getByText('Đã ghi nhận hoàn tiền thành công.').waitFor()
+    assert.equal(await confirm.count(), 0)
+    assert.equal(confirmations, 1)
   } finally { await context.close() }
 })
 

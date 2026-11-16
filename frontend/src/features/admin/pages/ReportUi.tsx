@@ -50,7 +50,7 @@ const attentionItems = [
 export function Attention({ operations: o, enabled, chart = false }: { operations: Row; enabled: boolean; chart?: boolean }) {
   const max = Math.max(1, ...attentionItems.map(([, , key]) => Number(o[key] ?? 0)))
   return <ReportCard title="Cần kiểm tra">
-    {!enabled && <p className="report-warning">Đang tạm dừng đối soát và hoàn tiền tự động.</p>}
+    {!enabled && <p className="report-warning">Đang tạm dừng đối soát thanh toán tự động.</p>}
     <div className={'report-attention' + (chart ? ' report-attention-chart' : '')}>
       {attentionItems.map(([type, status, key, label]) => <Link key={key} to={'/admin/reports?tab=cash&attention=' + type + '&status=' + status}>
         <span>{label}</span><strong>{count(o[key])} →</strong>
