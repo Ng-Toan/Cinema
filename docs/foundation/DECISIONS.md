@@ -352,3 +352,16 @@ Chỉ thêm khi chủ dự án đã chốt một thay đổi và task cho phép 
 - Đếm một lần mỗi Booking CANCELLED có ConfirmedAt hợp lệ theo CancelledAt. Vé vô hiệu do hủy dùng Ticket VOID của lần giữ đã xác nhận, VoidedAt trùng CancelledAt do transaction hủy ghi, và IssuedAt không muộn hơn VoidedAt. Vé thương mại dùng UnitPriceSnapshot > 0, mỗi dòng vé vật lý là một chỗ. Couple có một dòng giá dương và một dòng giá 0. Dữ liệu lịch sử thiếu mốc hoặc không khớp bằng chứng hủy nằm ngoài chỉ số mới.
 - Suất hủy theo Showtime.Status=CANCELLED và StartAt. Chỗ bán còn hiệu lực theo vé VALID của Booking CONFIRMED và generation hiện tại. Kỳ sự kiện theo giờ Việt Nam, lọc UTC nửa mở và có mốc asOf. Dữ liệu hiện có đáp ứng truy vấn. Quy tắc tiền, hủy, giữ ghế và cấp vé tiếp tục theo các quyết định hiện hành.
 - Kiểm chứng SQL Server test 37/37, gồm hai ca báo cáo mới, trình duyệt nối backend test và đối chiếu ô số trong Excel. Frontend Chromium HTTP mô phỏng 5/5, lint/build đạt. Chi tiết và bước thử tay lưu ngoài repo tại admin-cancellation-metrics-20261112.
+
+## 2026-11-16 — Ẩn thao tác VNPay trên màn hoàn tiền Admin
+
+- Theo yêu cầu chủ dự án, cập nhật phần giao diện Admin tại mục 11 và các quyết định 05/11, 08/11 về đối soát hoàn tiền. Trong lúc chờ quyền query/refund Sandbox, mặc định ẩn nút Đối soát và Thử hoàn lại. Có thể hiện lại qua `VITE_CINEMA_VNPAY_REFUND_ACTIONS_ENABLED=true` khi chạy hoặc build frontend.
+- Endpoint đối soát và thử lại, worker, cờ xử lý tự động backend, cùng luồng PAY/IPN tiếp tục dùng cấu hình hiện hành. Thay đổi này chỉ áp dụng cho thao tác trên màn Hoàn tiền. Quy tắc ghi nhận xác nhận thủ công sẽ được ghi riêng sau khi chủ dự án chốt ý nghĩa của thao tác.
+
+## 2026-11-16 — Admin xác nhận hoàn tiền thủ công
+
+- Chủ dự án chọn xác nhận thủ công làm quy trình mặc định trong lúc chờ VNPay cấp quyền query/refund. Thay bước xác nhận kết quả hoàn qua provider ở mục 11 và cập nhật cách vận hành ở mục 10, 12, 14. Cinema ghi nhận đã hoàn dựa trên thao tác của Admin. Số tiền lấy từ khoản hoàn đã lập và giao dịch đã thu.
+- Backend mặc định dùng xác nhận thủ công. `CINEMA_VNPAY_REFUND_ENABLED=true` chuyển sang xử lý theo nền VNPay hiện có, cùng cờ worker hiện hành. Màn Admin dùng `VITE_CINEMA_VNPAY_REFUND_ACTIONS_ENABLED=true` để hiện thao tác VNPay khi backend ở chế độ đó. PAY/IPN và đối soát thanh toán tiếp tục theo cấu hình riêng.
+- Khi Admin xác nhận, backend khóa theo cơ chế xử lý khoản hoàn hiện có, kiểm tra số tiền và lease, ghi `Refund.SUCCEEDED` và `SucceededAt`, lưu nhật ký Admin và gửi thông báo cho khách trong cùng transaction. Xác nhận lại trả trạng thái hiện tại. Khoản cũ chưa hoàn có thể xác nhận sau khi lease đang xử lý kết thúc. Giữ lịch sử các lần gọi VNPay để truy vết.
+- Tổng quan, Báo cáo và Excel dùng ngày xác nhận theo giờ Việt Nam. Số đã hoàn tăng, nghĩa vụ hoàn và thu ròng giảm theo số tiền xác nhận. Dùng schema và quy tắc báo cáo hiện có.
+- Kiểm chứng frontend qua lint, typecheck, build và 9 ca Chromium dùng API mô phỏng. Ca tích hợp xác nhận, nhật ký và số liệu đã được biên dịch, còn chờ chạy trên SQL Server test. Môi trường hiện tại chặn loopback và Docker chưa kết nối.

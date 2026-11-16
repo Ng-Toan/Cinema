@@ -46,6 +46,7 @@ class SeatHoldsIntegrationTests extends SqlServerIntegrationSupport {
     @DynamicPropertySource
     static void sandboxFixture(DynamicPropertyRegistry registry) {
         registry.add("CINEMA_VNPAY_MODE",()->"sandbox");
+        registry.add("CINEMA_VNPAY_REFUND_ENABLED",()->"true");
         registry.add("CINEMA_VNPAY_AUTO_PROCESSING_ENABLED",()->"true");
         registry.add("cinema.refunds.worker-delay-ms",()->"86400000");
         registry.add("cinema.payments.worker-delay-ms",()->"86400000");

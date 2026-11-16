@@ -4,6 +4,7 @@ import com.ngtoan.cinema.application.movies.Movies;
 import com.ngtoan.cinema.application.showtimes.ShowtimeStore;
 import java.time.*;
 import java.util.List;
+import org.springframework.beans.factory.annotation.Value;
 import org.springframework.scheduling.annotation.Scheduled;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.PlatformTransactionManager;
@@ -24,29 +25,52 @@ public class Refunds {
     private final Clock clock;
     private final TransactionTemplate tx;
     private final com.ngtoan.cinema.application.notifications.Notifications notifications;
+    private final boolean vnpayRefundEnabled;
 
     public Refunds(RefundStore store, PaymentStore payments, ShowtimeStore schedule, PaymentGateway gateway, Clock clock,
-                   PlatformTransactionManager manager,com.ngtoan.cinema.application.notifications.Notifications notifications) {
+                   PlatformTransactionManager manager,com.ngtoan.cinema.application.notifications.Notifications notifications,
+                   @Value("${CINEMA_VNPAY_REFUND_ENABLED:false}") boolean vnpayRefundEnabled) {
         this.store=store;this.notifications=notifications;
         this.payments=payments;
         this.schedule=schedule;
         this.gateway=gateway;
         this.clock=clock;
         this.tx=new TransactionTemplate(manager);
+        this.vnpayRefundEnabled=vnpayRefundEnabled;
     }
 
     public List<RefundStore.Refund> list(Long booking) { return store.list(booking); }
     public List<RefundStore.Refund> list(Long booking,Long account,Long before) { return store.list(booking,account,before); }
     public record Detail(RefundStore.Refund refund, List<RefundStore.History> attempts, List<PaymentStore.Ticket> tickets,
-                         Instant serverNow,boolean automaticProcessingEnabled) {}
+                         Instant serverNow,boolean automaticProcessingEnabled,boolean manualConfirmationEnabled) {}
     public Detail detail(long id) {
         var refund=store.get(id);
         if (refund==null) throw new Movies.Failure(404,"refund_missing","Không tìm thấy khoản hoàn.");
-        return new Detail(refund,store.history(id),payments.tickets(Long.parseLong(refund.booking())),clock.instant(),gateway.automaticProcessingEnabled());
+        return new Detail(refund,store.history(id),payments.tickets(Long.parseLong(refund.booking())),clock.instant(),
+            vnpayRefundEnabled && gateway.automaticProcessingEnabled(), !vnpayRefundEnabled);
+    }
+
+    public Detail confirmManually(long id, long adminId) {
+        if (vnpayRefundEnabled) throw new Movies.Failure(409,"refund_manual_disabled",
+            "Xác nhận thủ công đang tắt vì Cinema đang dùng chế độ hoàn tiền qua VNPAY.");
+        tx.executeWithoutResult(status -> {
+            schedule.lockSchedule();
+            var refund=store.get(id);
+            if (refund==null) throw new Movies.Failure(404,"refund_missing","Không tìm thấy khoản hoàn.");
+            if ("SUCCEEDED".equals(refund.status())) return;
+            var auditBefore=audits.snapshot("Refund",id);
+            if (!store.confirmManually(id,now())) throw new Movies.Failure(409,"refund_manual_unavailable",
+                "Khoản hoàn đang được xử lý hoặc thông tin khoản thu không khớp. Vui lòng kiểm tra lại.");
+            audits.changed(adminId,"REFUND_MANUALLY_CONFIRMED","Refund",id,auditBefore);
+            notifications.refundState(id,"SUCCEEDED",0);
+        });
+        return detail(id);
     }
 
     public Detail act(long id, String action) {
         var current=detail(id);
+        if (!vnpayRefundEnabled) throw new Movies.Failure(409,"refund_vnpay_disabled",
+            "Cinema đang dùng chế độ xác nhận hoàn tiền thủ công.");
         if (!gateway.enabled()) throw new Movies.Failure(503,"payment_disabled","VNPAY Sandbox chưa được cấu hình.");
         if("retry".equals(action) && !current.refund().canRetry())
             throw new Movies.Failure(409,"refund_retry_unavailable",
@@ -59,7 +83,7 @@ public class Refunds {
     @Scheduled(fixedDelayString="${cinema.refunds.worker-delay-ms:15000}",
                initialDelayString="${cinema.refunds.worker-delay-ms:15000}")
     public void runDue() {
-        if (!gateway.automaticProcessingEnabled()) return;
+        if (!vnpayRefundEnabled || !gateway.automaticProcessingEnabled()) return;
         for (long id:store.due(now())) process(id,"auto");
     }
 

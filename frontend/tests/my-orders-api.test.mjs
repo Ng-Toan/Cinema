@@ -78,7 +78,7 @@ test('API tabs and pagination survive detail/back, with independent booking/refu
   })
   try {
     await page.goto(base + '/orders', { waitUntil: 'domcontentloaded' })
-    await page.getByText('Hoàn tiền · Đang đối soát', { exact: true }).waitFor()
+    await page.getByText('Hoàn tiền · Chờ xác nhận', { exact: true }).waitFor()
     await page.waitForFunction(() => document.querySelector('.orders-poster img')?.naturalWidth > 0)
     assert.ok((await page.locator('.orders-poster img').first().getAttribute('src')).startsWith(apiBase))
     await capture(page, 'orders-desktop')
