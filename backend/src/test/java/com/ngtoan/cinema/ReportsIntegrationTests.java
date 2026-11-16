@@ -5,7 +5,7 @@ import java.util.*;import java.time.*;import java.math.*;import java.io.*;import
 import org.junit.jupiter.api.*;import org.springframework.beans.factory.annotation.Autowired;import org.springframework.boot.test.context.SpringBootTest;import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;import org.springframework.jdbc.core.JdbcTemplate;import org.springframework.security.crypto.password.PasswordEncoder;import org.springframework.test.web.servlet.MockMvc;import org.springframework.boot.test.context.TestConfiguration;import org.springframework.context.annotation.*;
 import static org.assertj.core.api.Assertions.*;import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.*;import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.*;
 
-@SpringBootTest(webEnvironment=SpringBootTest.WebEnvironment.RANDOM_PORT) @AutoConfigureMockMvc(print=org.springframework.boot.webmvc.test.autoconfigure.MockMvcPrint.NONE)
+@SpringBootTest(webEnvironment=SpringBootTest.WebEnvironment.RANDOM_PORT, properties="CINEMA_VNPAY_REFUND_ENABLED=false") @AutoConfigureMockMvc(print=org.springframework.boot.webmvc.test.autoconfigure.MockMvcPrint.NONE)
 class ReportsIntegrationTests extends SqlServerIntegrationSupport {
     @Autowired Reports reports;@Autowired JdbcTemplate jdbc;@Autowired AuthService auth;@Autowired PasswordEncoder passwords;@Autowired MockMvc mvc;@Autowired org.springframework.security.oauth2.jwt.JwtEncoder encoder;@Autowired SeatHoldStore inventory;@Autowired Showtimes showtimes;@Autowired ReportingClock clock;
     @Autowired Payments payments;
@@ -60,6 +60,47 @@ class ReportsIntegrationTests extends SqlServerIntegrationSupport {
         jdbc.update("INSERT dbo.BookingSeat(BookingID,ShowtimeID,ShowtimeSeatID,SeatCodeSnapshot,SeatTypeNameSnapshot,UnitPriceSnapshot,HoldGeneration) SELECT TOP(1) ?,ShowtimeID,ShowtimeSeatID,SeatCodeSnapshot,N'VIP',100000,1 FROM dbo.ShowtimeSeat WHERE ShowtimeID=? AND ShowtimeSeatID NOT IN (SELECT ShowtimeSeatID FROM dbo.BookingSeat WHERE BookingID=?)",a,show,a);
         var r=report(DAY,DAY);assertThat(decimal(r.shows().summary().get("knownCapacity"))).isEqualByComparingTo("12");assertThat(decimal(r.shows().summary().get("knownSold"))).isEqualByComparingTo("5");assertThat(decimal(r.shows().summary().get("occupancy"))).isEqualByComparingTo("41.67");assertThat(decimal(r.shows().summary().get("missingCapacity"))).isEqualByComparingTo("1");assertThat(decimal(r.shows().summary().get("cancelledShows"))).isEqualByComparingTo("1");
         var overview=reports.overview(actor,"all",0);assertThat(overview.operations().get("collected")).isEqualTo(r.operations().get("collected"));assertThat(overview.week().rows().getLast().get("collected")).isEqualTo(r.cash().totals().get("collected"));assertThat(overview.reviews()).hasSizeLessThanOrEqualTo(5);assertThat(overview.bookings()).hasSizeLessThanOrEqualTo(5);
+    }
+
+    @Test void adminConfirmationUpdatesRefundTotalsExactlyOnce() throws Exception {
+        long booking = order(show,"CANCELLED",ASOF.minusSeconds(1800),2,false,180000,0);
+        refund(confirming(booking),"CUSTOMER_CANCEL","UNKNOWN",null,180000);
+        long refundId = jdbc.queryForObject("SELECT RefundID FROM dbo.Refund WHERE PaymentAttemptID=?",
+            Long.class,confirming(booking));
+        var before = reports.overview(actor,"all",0);
+        var reportBefore = report(DAY,DAY);
+        var endpoint = "/api/admin/refunds/" + refundId + "/confirm";
+        java.util.function.Supplier<org.springframework.test.web.servlet.request.MockHttpServletRequestBuilder> confirmation =
+            () -> post(endpoint).header("Authorization",bearer())
+                .cookie(new jakarta.servlet.http.Cookie("XSRF-TOKEN","test-csrf"))
+                .header("X-XSRF-TOKEN","test-csrf");
+
+        mvc.perform(post(endpoint).header("Authorization",bearer())).andExpect(status().isForbidden());
+        jdbc.update("UPDATE dbo.Account SET Role='CUSTOMER' WHERE AccountID=?",admin);
+        mvc.perform(confirmation.get()).andExpect(status().isForbidden());
+        jdbc.update("UPDATE dbo.Account SET Role='ADMIN' WHERE AccountID=?",admin);
+        jdbc.update("UPDATE dbo.Refund SET ProcessingUntil=? WHERE RefundID=?",utc(ASOF.plusSeconds(10)),refundId);
+        mvc.perform(confirmation.get()).andExpect(status().isConflict());
+        assertThat(report(DAY,DAY).cash().totals()).isEqualTo(reportBefore.cash().totals());
+
+        clock.current = ASOF.plusSeconds(20);
+        mvc.perform(confirmation.get()).andExpect(status().isOk()).andExpect(jsonPath("$.refund.status").value("SUCCEEDED"));
+        clock.current = clock.current.plusSeconds(5);
+        mvc.perform(confirmation.get()).andExpect(status().isOk());
+        assertThat(jdbc.queryForObject("SELECT SucceededAt FROM dbo.Refund WHERE RefundID=?",LocalDateTime.class,refundId))
+            .isEqualTo(utc(ASOF.plusSeconds(20)));
+        assertThat(jdbc.queryForObject("SELECT COUNT(*) FROM dbo.AuditRecord WHERE ActorAccountID=? AND TargetReference=? AND Action='REFUND_MANUALLY_CONFIRMED'",
+            Integer.class,admin,Long.toString(refundId))).isEqualTo(1);
+        assertThat(jdbc.queryForObject("SELECT COUNT(*) FROM dbo.Notification WHERE BookingID=? AND Kind='REFUND_SUCCEEDED'",
+            Integer.class,booking)).isEqualTo(1);
+        var after = reports.overview(actor,"all",0);
+        assertThat(after.week().totals().get("refunded").subtract(before.week().totals().get("refunded"))).isEqualByComparingTo("180000");
+        assertThat(after.week().totals().get("net").subtract(before.week().totals().get("net"))).isEqualByComparingTo("-180000");
+        assertThat(decimal(before.operations().get("outstandingAmount")).subtract(decimal(after.operations().get("outstandingAmount"))))
+            .isEqualByComparingTo("180000");
+        var reportAfter = report(DAY,DAY).cash().totals();
+        assertThat(reportAfter.get("refunded").subtract(reportBefore.cash().totals().get("refunded"))).isEqualByComparingTo("180000");
+        assertThat(reportAfter.get("net").subtract(reportBefore.cash().totals().get("net"))).isEqualByComparingTo("-180000");
     }
 
     @Test void actualCancellationCountsAnOrderAndThreeTicketsForFourPlacesAndReleasesSeats() {

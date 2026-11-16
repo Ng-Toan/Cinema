@@ -28,6 +28,7 @@ public interface RefundStore {
     List<History> history(long id);
     Refund get(long id);
     Refund cancellation(long booking);
+    boolean confirmManually(long id, LocalDateTime now);
     List<Long> due(LocalDateTime now);
     Work claim(long id, String action, LocalDateTime now);
     void complete(Work work, Result result, LocalDateTime now);
