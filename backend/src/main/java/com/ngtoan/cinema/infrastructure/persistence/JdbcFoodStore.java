@@ -9,6 +9,7 @@ import org.springframework.stereotype.Repository;
 
 @Repository
 public class JdbcFoodStore implements FoodStore {
+ @org.springframework.beans.factory.annotation.Autowired private com.ngtoan.cinema.application.audit.Audits audits;
     private static final String MENU = "SELECT FoodProductID,Name,Category,Description,ImageUrl,CurrentPrice,Status FROM dbo.FoodProduct";
     private static final RowMapper<Product> PRODUCT = (rs, i) -> new Product(rs.getString(1), rs.getString(2),
         rs.getString(3), rs.getString(4), rs.getString(5), rs.getBigDecimal(6), "AVAILABLE".equals(rs.getString(7)));
@@ -22,14 +23,16 @@ public class JdbcFoodStore implements FoodStore {
         return jdbc.query(MENU + " WHERE FoodProductID=?", PRODUCT, id).stream().findFirst().orElse(null);
     }
     public void save(Long id, Product product) {
+        var before=id==null?java.util.Map.<String,String>of():audits.snapshot("FoodProduct",id);
         String status = product.available() ? "AVAILABLE" : "INACTIVE";
         if (id == null) {
-            jdbc.update("INSERT dbo.FoodProduct(Name,Category,Description,ImageUrl,CurrentPrice,Status) VALUES(?,?,?,?,?,?)",
+            id=jdbc.queryForObject("INSERT dbo.FoodProduct(Name,Category,Description,ImageUrl,CurrentPrice,Status) OUTPUT inserted.FoodProductID VALUES(?,?,?,?,?,?)",Long.class,
                 product.name(), product.category(), product.description(), product.imageKey(), product.price(), status);
         } else {
             jdbc.update("UPDATE dbo.FoodProduct SET Name=?,Category=?,Description=?,ImageUrl=?,CurrentPrice=?,Status=? WHERE FoodProductID=?",
                 product.name(), product.category(), product.description(), product.imageKey(), product.price(), status, id);
         }
+        audits.changed(audits.requester(),before.isEmpty()?"FOOD_CREATED":"FOOD_UPDATED","FoodProduct",id,before);
     }
     public List<Lot> lots(long booking) {
         return jdbc.query("""

@@ -1,6 +1,7 @@
 package com.ngtoan.cinema.api.controller;
 
 import com.ngtoan.cinema.application.payment.Payments;
+import com.ngtoan.cinema.application.payment.Orders;
 import jakarta.servlet.http.HttpServletRequest;
 import java.util.HashMap;
 import java.util.Map;
@@ -14,7 +15,8 @@ import org.springframework.web.bind.annotation.*;
 @RestController
 public class PaymentsController {
     private final Payments payments;
-    public PaymentsController(Payments payments) { this.payments=payments; }
+    private final Orders orders;
+    public PaymentsController(Payments payments,Orders orders) { this.payments=payments;this.orders=orders; }
 
     @PostMapping("/api/payments/vnpay/{booking}")
     ResponseEntity<Payments.Checkout> checkout(@AuthenticationPrincipal Jwt jwt,@PathVariable long booking,
@@ -42,7 +44,15 @@ public class PaymentsController {
     }
 
     @GetMapping("/api/orders")
-    ResponseEntity<?> orders(@AuthenticationPrincipal Jwt jwt) { return privateResponse(payments.list(owner(jwt))); }
+    ResponseEntity<?> orders(@AuthenticationPrincipal Jwt jwt,@RequestParam(defaultValue="ALL") String tab,
+        @RequestParam(defaultValue="0") int page,@RequestParam(defaultValue="8") int size) {
+        return privateResponse(orders.page(owner(jwt),tab,page,size));
+    }
+
+    @PostMapping("/api/orders/{booking}/cancel")
+    ResponseEntity<?> cancel(@AuthenticationPrincipal Jwt jwt,@PathVariable long booking) {
+        return privateResponse(payments.cancel(owner(jwt),booking));
+    }
 
     @GetMapping("/api/orders/{booking}")
     ResponseEntity<Payments.View> order(@AuthenticationPrincipal Jwt jwt,@PathVariable long booking) {

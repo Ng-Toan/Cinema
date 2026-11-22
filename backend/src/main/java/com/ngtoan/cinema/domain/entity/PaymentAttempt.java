@@ -47,6 +47,16 @@ public class PaymentAttempt {
     @Column(name = "ProviderReference", nullable = true, columnDefinition = "varchar(150)", length = 150)
     private String providerReference;
 
+    @Column(name="PayTxnRef",length=100,columnDefinition="varchar(100)")
+    private String payTxnRef;
+
+    @JdbcTypeCode(SqlTypes.CHAR)
+    @Column(name="PayCreateDate",length=14,columnDefinition="char(14)")
+    private String payCreateDate;
+
+    @Column(name="PayTmnCode",length=8,columnDefinition="varchar(8)")
+    private String payTmnCode;
+
     @Setter
     @Column(name = "Amount", nullable = false, columnDefinition = "decimal(18,2)", precision = 18, scale = 2)
     private BigDecimal amount;

@@ -10,6 +10,8 @@ import java.util.List;
 @Service
 @Transactional(readOnly = true)
 public class Rooms {
+ @org.springframework.beans.factory.annotation.Autowired private com.ngtoan.cinema.application.audit.Audits audits;
+
     public record RoomView(String id, String name, boolean active) {}
     public record Position(String id, String secondId, String row, int number, String code, String secondCode,
                            String type, boolean active) {}
@@ -50,7 +52,7 @@ public class Rooms {
             if (!blocked.isEmpty()) throw new Movies.Failure(409, "room_in_use",
                 "Phòng còn suất chưa kết thúc. Mã suất: " + String.join(", ", blocked));
         }
-        store.changeRoom(id, active);
+        var before=audits.snapshot("Room",id);store.changeRoom(id, active);audits.changed(audits.requester(),"ROOM_STATUS_CHANGED","Room",id,before);
     }
 
     @Transactional
@@ -63,7 +65,7 @@ public class Rooms {
         Long second = seat.secondId() == null ? null : Long.valueOf(seat.secondId());
         if (!active && store.hasReservations(id, second, now()))
             throw new Movies.Failure(409, "seat_in_use", "Ghế đang có lượt giữ hoặc vé còn hiệu lực.");
-        store.changeSeats(id, second, active);
+        var before=audits.snapshot("Seat",id);store.changeSeats(id, second, active);audits.changed(audits.requester(),"SEAT_STATUS_CHANGED","Seat",id,before);
         store.publicShows(room, now()).forEach(show -> events.publishEvent(new com.ngtoan.cinema.application.booking.SeatHolds.Changed(show)));
     }
 

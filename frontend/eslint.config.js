@@ -8,6 +8,18 @@ import { defineConfig, globalIgnores } from 'eslint/config'
 export default defineConfig([
   globalIgnores(['dist']),
   {
+    files: ['src/**/*.{js,jsx,ts,tsx}'],
+    rules: {
+      'no-restricted-globals': ['error', {
+        globals: ['alert', 'confirm', 'prompt'].map(name => ({
+          name,
+          message: 'Dùng SweetAlert2 qua shared/ui/alerts.',
+        })),
+        checkGlobalObject: true,
+      }],
+    },
+  },
+  {
     files: ['scripts/**/*.mjs', 'tests/**/*.mjs'],
     extends: [js.configs.recommended],
     languageOptions: { globals: { ...globals.node, ...globals.browser } },

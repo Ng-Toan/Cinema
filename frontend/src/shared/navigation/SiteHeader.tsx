@@ -1,3 +1,4 @@
+import { NotificationBell } from '../../features/notifications/NotificationInbox'
 import { catalogueSource } from '../../features/movies/catalogueSource'
 import { useHomepageHeader } from './useHomepageHeader'
 import { realAuth, useAuth, logoutSession } from '../../features/auth/realSession'
@@ -45,7 +46,7 @@ export function SiteHeader({ homepage = false }: { homepage?: boolean }) {
     <div className="header-actions">
       {dataSource === 'mock' && catalogueSource === 'mock' && <span className="home-demo-label" title={realAuth ? "Dữ liệu phim/đặt vé demo. Tài khoản dùng API thật." : "Phim và tài khoản mô phỏng. Đăng ký dùng API thật."}>Bản demo</span>}
       {session ? <>
-        <Link className="header-icon" to="/notifications" aria-label={`Thông báo, ${unread} chưa đọc`}><Bell size={18} aria-hidden="true" />{unread > 0 && <span className="header-unread" aria-hidden="true">{unread > 99 ? '99+' : unread}</span>}</Link>
+        {realAuth ? <NotificationBell /> : <Link className="header-icon" to="/notifications" aria-label={`Thông báo, ${unread} chưa đọc`}><Bell size={18} aria-hidden="true" />{unread > 0 && <span className="header-unread" aria-hidden="true">{unread > 99 ? '99+' : unread}</span>}</Link>}
         <Link className="header-account" to="/account" aria-label={`Tài khoản của ${name}`} title={name}><Avatar className="header-avatar" url={realAuth?auth.user?.avatarUrl:null}/><span className="header-name">{name}</span></Link>
         <button className="header-icon header-logout" type="button" aria-label={realAuth ? "Đăng xuất" : "Đăng xuất demo"} title="Đăng xuất" onClick={logout}><LogOut size={18} aria-hidden="true" /></button>
       </> : homepage ? <button className="small" data-auth="true" onClick={() => navigate(`/login?returnTo=${encodeURIComponent(location.pathname + location.search + location.hash)}`, { state: { backgroundLocation: location } })}>Đăng nhập ↗</button> : <Link className="small" to={`/login?returnTo=${encodeURIComponent(location.pathname + location.search + location.hash)}`} state={{ backgroundLocation: location }}>Đăng nhập ↗</Link>}

@@ -1,0 +1,21 @@
+.cinema-admin .news-admin-filters { display:flex; gap:14px; align-items:end; flex-wrap:wrap; margin:20px 0; }
+.cinema-admin .news-admin-filters label { display:grid; gap:6px; min-width:150px; }
+.cinema-admin .admin-news td>small { display:block; }
+.cinema-admin .news-admin-form { display:grid; gap:16px; padding:22px; }
+.cinema-admin .news-admin-form fieldset { border:0; padding:0; display:grid; gap:17px; min-width:0; }
+.cinema-admin .news-admin-form label { display:grid; gap:7px; }
+.cinema-admin .news-admin-form input,.cinema-admin .news-admin-form textarea,.cinema-admin .news-admin-form select { max-width:100%; width:100%; padding:10px; border:1px solid var(--line); border-radius:6px; background:var(--surface); color:var(--text); font:inherit; }
+.cinema-admin .news-admin-form textarea { min-height:90px; resize:vertical; }
+.cinema-admin .news-admin-form .news-editor-input { min-height:300px; line-height:1.7; }
+.cinema-admin .news-editor-tools { display:flex; gap:8px; flex-wrap:wrap; }
+.cinema-admin .news-admin-form .news-featured-toggle { display:flex; align-items:center; }
+.cinema-admin .news-featured-toggle input { width:18px; height:18px; }
+.cinema-admin .news-admin-cover img { max-width:100%; max-height:220px; object-fit:contain; }
+.cinema-admin .news-admin-preview { padding:20px; border:1px solid var(--line); line-height:1.9; overflow-wrap:anywhere; }
+.cinema-admin .news-admin-preview a { text-decoration:underline; }
+.cinema-admin .news-admin-article { display:flex; align-items:center; gap:14px; }
+.cinema-admin .news-admin-thumbnail { width:88px; height:56px; flex:0 0 88px; display:grid; place-items:center; overflow:hidden; border:1px solid var(--line); border-radius:6px; background:var(--bg-secondary,var(--surface)); color:var(--muted); font-size:10px; }
+.cinema-admin .news-admin-thumbnail img { display:block; width:100%; height:100%; object-fit:cover; }
+.cinema-admin .news-admin-title { min-width:0; overflow-wrap:anywhere; }
+.cinema-admin .news-admin-title>small { display:block; }
+@media(max-width:600px) { .cinema-admin .news-admin-thumbnail { width:64px; height:44px; flex-basis:64px; } .cinema-admin .news-admin-article { gap:10px; } }

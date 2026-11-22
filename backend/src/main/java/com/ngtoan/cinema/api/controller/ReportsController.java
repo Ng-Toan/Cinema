@@ -1,0 +1,13 @@
+package com.ngtoan.cinema.api.controller;
+import com.ngtoan.cinema.application.reporting.Reports;import com.ngtoan.cinema.application.movies.Movies;
+import java.time.*;import java.util.UUID;import org.springframework.http.*;import org.springframework.security.core.annotation.AuthenticationPrincipal;import org.springframework.security.oauth2.jwt.Jwt;import org.springframework.web.bind.annotation.*;
+@RestController @RequestMapping("/api/admin/reports") public class ReportsController {
+    private final Reports service;public ReportsController(Reports service){this.service=service;}
+    @GetMapping ResponseEntity<?> report(@AuthenticationPrincipal Jwt jwt,@RequestParam(required=false)LocalDate from,@RequestParam(required=false)LocalDate to,@RequestParam(defaultValue="day")String grain,@RequestParam(required=false)Long movie,@RequestParam(required=false)Long room,@RequestParam(defaultValue="0")int page,@RequestParam(defaultValue="20")int size){return ok(service.report(actor(jwt),from,to,grain,movie,room,page,size));}
+    @GetMapping("/overview") ResponseEntity<?> overview(@AuthenticationPrincipal Jwt jwt,@RequestParam(defaultValue="active")String scope,@RequestParam(defaultValue="0")int page){return ok(service.overview(actor(jwt),scope,page));}
+    @GetMapping("/options") ResponseEntity<?> options(@AuthenticationPrincipal Jwt jwt){return ok(service.options(actor(jwt)));}
+    @GetMapping("/entries") ResponseEntity<?> entries(@AuthenticationPrincipal Jwt jwt,@RequestParam LocalDate from,@RequestParam LocalDate to,@RequestParam String type,@RequestParam(defaultValue="")String status,@RequestParam(defaultValue="0")int page,@RequestParam(defaultValue="20")int size){return ok(service.entries(actor(jwt),from,to,type,status,page,size));}
+    @GetMapping("/export") ResponseEntity<byte[]> export(@AuthenticationPrincipal Jwt jwt,@RequestParam(required=false)LocalDate from,@RequestParam(required=false)LocalDate to,@RequestParam(defaultValue="day")String grain,@RequestParam(required=false)Long movie,@RequestParam(required=false)Long room,@RequestParam(defaultValue="cash")String tab,@RequestParam(defaultValue="sales")String view){return ResponseEntity.ok().cacheControl(CacheControl.noStore()).contentType(MediaType.parseMediaType("application/vnd.openxmlformats-officedocument.spreadsheetml.sheet")).header("Content-Disposition","attachment; filename=cinema-"+tab+".xlsx").body(service.export(actor(jwt),from,to,grain,movie,room,tab,view));}
+    private static Movies.Actor actor(Jwt jwt){return jwt==null?null:new Movies.Actor(Long.parseLong(jwt.getSubject()),UUID.fromString(jwt.getClaimAsString("family")));}
+    private static ResponseEntity<?> ok(Object body){return ResponseEntity.ok().cacheControl(CacheControl.noStore()).body(body);}
+}

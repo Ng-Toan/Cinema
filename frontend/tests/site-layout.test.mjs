@@ -24,7 +24,11 @@ async function fixture({ active = true, role = 'CUSTOMER', mobile = false, motio
     if (path.endsWith('/csrf')) return route.fulfill({ json: { token: 'test-csrf', headerName: 'X-XSRF-TOKEN' } })
     if (path.endsWith('/refresh')) return route.fulfill({ status: active ? 200 : 401, json: active ? { accessToken: 'layout-test', expiresAt: new Date(Date.now() + 900000).toISOString(), user, sessionFamily: 'layout-family' } : {} })
     if (path.endsWith('/logout')) { active = false; return route.fulfill({ status: 204 }) }
+    if (path === '/api/notifications/summary') return route.fulfill({ json: { unread: 0, throughId: '0' } })
+    if (path === '/api/notifications') return route.fulfill({ json: { items: [], total: 0, unread: 0, throughId: '0', page: 0, size: 10 } })
     if (path.endsWith('/capability')) return route.fulfill({ json: { enabled: true } })
+    if (path === '/api/news') return route.fulfill({ json: { featured: [], items: [], total: 0, page: 0, size: 6 } })
+    if (path === '/api/news/unknown') return route.fulfill({ status: 404, json: { code: 'news_not_found' } })
     if (path === '/api/auth/account') {
       if (route.request().method() === 'PATCH') user = { ...user, ...route.request().postDataJSON(), profileVersion: 2 }
       return route.fulfill({ json: user })
@@ -36,7 +40,8 @@ async function fixture({ active = true, role = 'CUSTOMER', mobile = false, motio
   page.on('console', message => {
     // Anonymous restoration deliberately receives 401; keep every other console error.
     const expectedAnonymous = message.text().includes('status of 401') && new URL(message.location().url || base).pathname === '/api/auth/refresh'
-    if (message.type() === 'error' && !expectedAnonymous) errors.push(new URL(page.url()).pathname + ': ' + message.text())
+    const expectedMissingNews = message.text().includes('status of 404') && new URL(message.location().url || base).pathname === '/api/news/unknown'
+    if (message.type() === 'error' && !expectedAnonymous && !expectedMissingNews) errors.push(new URL(page.url()).pathname + ': ' + message.text())
   })
   return { context, page, errors }
 }

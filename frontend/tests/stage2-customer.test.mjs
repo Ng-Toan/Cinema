@@ -75,7 +75,7 @@ test('mobile profile/security/content, no overflow and missing direct URLs', asy
   await page.goto(base + '/news/missing'); await page.getByRole('heading', { name: 'Không tìm thấy bài viết' }).waitFor()
   await page.goto(base + '/orders/missing'); await page.getByRole('heading', { name: 'Không tìm thấy đơn demo' }).waitFor()
   await page.goto(base + '/booking?movieId=bad&date=bad&showtimeId=bad'); await page.getByRole('heading', { name: 'Không tìm thấy lựa chọn phù hợp' }).waitFor()
-  for (const slug of ['about', 'contact', 'guide', 'policies']) { await page.goto(base + '/info/' + slug); await page.locator('.editorial h2').waitFor() }
+  for (const slug of ['about', 'contact', 'guide', 'policies']) { await page.goto(base + '/info/' + slug); await page.locator('.info-main h1').waitFor() }
  } finally { await page.close() }
 })
 
@@ -291,7 +291,7 @@ test('cinema week shows the whole day and keeps exact movie/showtime/date throug
  } finally { await page.close() }
 })
 
-test('cinema schedule loading/error/empty, mobile calendar and shared dark footers remain usable', async () => {
+test('cinema schedule loading/error/empty, mobile calendar and shared client footers remain usable', async () => {
  const {page}=await pageFor(true)
  try {
   await page.setViewportSize({width:360,height:800})
@@ -309,7 +309,7 @@ test('cinema schedule loading/error/empty, mobile calendar and shared dark foote
    assert.equal(await page.locator('footer').count(),1)
    backgrounds.push(await page.locator('footer').evaluate(el=>getComputedStyle(el).backgroundColor))
    footerTexts.push(await page.locator('footer').innerText())
-   footerLinks.push(await page.locator('footer .footer-bottom a').evaluateAll(items=>items.map(a=>a.getAttribute('href'))))
+   footerLinks.push(await page.locator('footer .footer-grid a').evaluateAll(items=>items.map(a=>a.getAttribute('href'))))
   }
   assert.ok(backgrounds.every(bg=>bg==='rgb(7, 16, 25)'),JSON.stringify(backgrounds))
   assert.ok(footerTexts.every(text=>text===footerTexts[0]),'all routes render the Homepage footer content')

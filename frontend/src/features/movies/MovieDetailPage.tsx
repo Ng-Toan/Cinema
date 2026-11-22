@@ -8,6 +8,7 @@ import { catalogueApi } from './catalogueApi'
 import { catalogueSource as dataSource } from './catalogueSource'
 import { ShowtimePicker } from './ShowtimePicker'
 import { Dialog } from '../../shared/ui/Dialog'
+import MovieReviews from '../reviews/MovieReviews'
 
 export default function MovieDetailPage() {
   const { movieId = '' } = useParams(), location = useLocation()
@@ -16,8 +17,8 @@ export default function MovieDetailPage() {
   const [trailer, setTrailer] = useState(false)
   const data = movie.data
   useEffect(() => {
-    if (!data || location.hash !== '#showtimes') return
-    const frame = requestAnimationFrame(() => document.getElementById('showtimes')?.scrollIntoView())
+    if (!data || !['#showtimes', '#audience-reviews'].includes(location.hash)) return
+    const frame = requestAnimationFrame(() => document.getElementById(location.hash.slice(1))?.scrollIntoView())
     return () => cancelAnimationFrame(frame)
   }, [data, location.hash])
   return <div className="movie-page">
@@ -35,7 +36,7 @@ export default function MovieDetailPage() {
         </section>
         <div className="movie-content-grid"><section className="movie-schedule" id="showtimes"><p className="eyebrow">BUỔI HẸN CỦA BẠN</p><h2>Chọn một suất chiếu</h2><p className="muted">Giờ chiếu theo giờ Việt Nam · Chọn ngày để xem các suất.</p><ShowtimePicker key={data.id} movieId={data.id} /></section>
           <aside className="movie-side-note"><span className="section-number">01 / CINEMA</span><h3>Màn ảnh lớn.<br />Cảm xúc trọn vẹn.</h3><p>Tìm một giờ chiếu vừa ý và dành buổi tối cho câu chuyện bạn yêu thích.</p>{dataSource === 'mock' && <p className="hint">Chọn suất để khám phá sơ đồ ghế và đặt vé demo. Không có giao dịch thật.</p>}</aside></div>
-        {dataSource === 'mock' && <Reviews key={'reviews-' + data.id} movieId={data.id} />}
+        {dataSource === 'mock' ? <Reviews key={'reviews-' + data.id} movieId={data.id} /> : <MovieReviews key={'reviews-' + data.id} movieId={data.id} />}
         {trailer && data.trailerVideoId && <Dialog title={'Trailer · '+data.title} onClose={()=>setTrailer(false)} className="trailer-dialog"><iframe title={'Trailer '+data.title} src={'https://www.youtube-nocookie.com/embed/'+data.trailerVideoId+'?autoplay=1'} allow="autoplay; encrypted-media; fullscreen" allowFullScreen style={{width:'100%',aspectRatio:'16/9',border:0}}/></Dialog>}
         {trailer && data.trailerUrl && <Trailer title={data.title} src={data.trailerUrl} onClose={() => setTrailer(false)} />}
       </>}
