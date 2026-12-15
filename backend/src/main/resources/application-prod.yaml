@@ -1,0 +1,54 @@
+server:
+  address: ${CINEMA_BACKEND_ADDRESS:127.0.0.1}
+  port: ${CINEMA_BACKEND_PORT:18080}
+  shutdown: graceful
+
+spring:
+  lifecycle:
+    timeout-per-shutdown-phase: 20s
+  datasource:
+    url: ${CINEMA_DB_URL}
+    username: ${CINEMA_DB_USERNAME}
+    password: ${CINEMA_DB_PASSWORD}
+    hikari:
+      maximum-pool-size: ${CINEMA_DB_POOL_SIZE:5}
+      connection-timeout: 30000
+      connection-init-sql: "SET ANSI_NULLS ON; SET ANSI_PADDING ON; SET ANSI_WARNINGS ON; SET ARITHABORT ON; SET CONCAT_NULL_YIELDS_NULL ON; SET QUOTED_IDENTIFIER ON; SET NUMERIC_ROUNDABORT OFF;"
+  flyway:
+    url: ${CINEMA_FLYWAY_URL:${CINEMA_DB_URL}}
+    user: ${CINEMA_FLYWAY_USERNAME:${CINEMA_DB_USERNAME}}
+    password: ${CINEMA_FLYWAY_PASSWORD:${CINEMA_DB_PASSWORD}}
+    locations: classpath:db/migration
+    baseline-on-migrate: false
+    init-sqls:
+      - "SET ANSI_NULLS ON; SET ANSI_PADDING ON; SET ANSI_WARNINGS ON; SET ARITHABORT ON; SET CONCAT_NULL_YIELDS_NULL ON; SET QUOTED_IDENTIFIER ON; SET NUMERIC_ROUNDABORT OFF;"
+  jpa:
+    open-in-view: false
+    hibernate:
+      ddl-auto: validate
+      naming:
+        physical-strategy: org.hibernate.boot.model.naming.PhysicalNamingStrategyStandardImpl
+    properties:
+      hibernate.jdbc.time_zone: UTC
+      hibernate.type.java_time_use_direct_jdbc: true
+      hibernate.jdbc.use_get_generated_keys: true
+
+management:
+  endpoints:
+    web:
+      exposure:
+        include: health
+  endpoint:
+    health:
+      show-details: never
+
+springdoc:
+  api-docs:
+    enabled: false
+  swagger-ui:
+    enabled: false
+
+logging:
+  level:
+    org.hibernate.orm.jdbc.bind: OFF
+    org.springframework.boot.security.autoconfigure.UserDetailsServiceAutoConfiguration: ERROR

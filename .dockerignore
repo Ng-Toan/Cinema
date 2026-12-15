@@ -1,0 +1,41 @@
+# Version control and CI metadata
+.git
+.github
+.gitignore
+.gitattributes
+
+# Local secrets, keys, and environment files (never send to Docker build context)
+.env
+.env.*
+frontend/.env
+frontend/.env.*
+secrets/
+**/*.pem
+**/*.key
+**/*.p12
+**/*.pfx
+**/*.jks
+
+# Build outputs and local dependencies
+**/node_modules
+frontend/dist
+frontend/dist-ssr
+frontend/coverage
+frontend/test-results
+frontend/playwright-report
+frontend/*.tsbuildinfo
+backend/target
+backend/build
+
+# Documentation, local scripts, compose files, and IDE artifacts
+docs/
+database/
+scripts/
+compose*.yaml
+docker-compose*.yaml
+*.md
+.idea/
+.vscode/
+.DS_Store
+Thumbs.db
+*.log
