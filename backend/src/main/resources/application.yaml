@@ -40,3 +40,12 @@ spring:
 cinema:
   movies:
     storage-root: ${CINEMA_MOVIE_STORAGE_ROOT:}
+  gemini:
+    enabled: ${CINEMA_GEMINI_ENABLED:false}
+    api-key: ${CINEMA_GEMINI_API_KEY:}
+    model: ${CINEMA_GEMINI_MODEL:gemini-3.5-flash-lite}
+    base-url: ${CINEMA_GEMINI_BASE_URL:https://generativelanguage.googleapis.com}
+    timeout-seconds: ${CINEMA_GEMINI_TIMEOUT_SECONDS:15}
+    ip-limit: ${CINEMA_GEMINI_IP_LIMIT:20}
+    window-seconds: ${CINEMA_GEMINI_WINDOW_SECONDS:600}
+    limiter-capacity: ${CINEMA_GEMINI_LIMITER_CAPACITY:20000}

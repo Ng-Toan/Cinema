@@ -66,6 +66,9 @@ services:
       CINEMA_VNPAY_QUERY_URL: ${CINEMA_VNPAY_QUERY_URL:-https://sandbox.vnpayment.vn/merchant_webapi/api/transaction}
       CINEMA_VNPAY_RETURN_URL: ${CINEMA_VNPAY_RETURN_URL:-}
       CINEMA_VNPAY_QUERY_IP: ${CINEMA_VNPAY_QUERY_IP:-127.0.0.1}
+      CINEMA_GEMINI_ENABLED: ${CINEMA_GEMINI_ENABLED:-false}
+      CINEMA_GEMINI_API_KEY: ${CINEMA_GEMINI_API_KEY:-}
+      CINEMA_GEMINI_MODEL: ${CINEMA_GEMINI_MODEL:-gemini-3.5-flash-lite}
       CINEMA_JAVA_OPTS: ${CINEMA_JAVA_OPTS:--XX:MaxRAMPercentage=60.0 -XX:+ExitOnOutOfMemoryError}
     volumes:
       - cinema_deploy_movie_images:/var/lib/cinema/movie-images

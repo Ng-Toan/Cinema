@@ -32,7 +32,8 @@ public class SecurityConfiguration {
         cors.setAllowedHeaders(List.of("Content-Type","Authorization","X-XSRF-TOKEN","Idempotency-Key"));cors.setExposedHeaders(List.of("Retry-After"));
         var source=new UrlBasedCorsConfigurationSource();source.registerCorsConfiguration("/api/**",cors);
         return http.authorizeHttpRequests(auth -> auth
-                .requestMatchers("/actuator/health","/ws/seats","/api/auth/csrf","/api/auth/google/capability").permitAll()
+                .requestMatchers("/actuator/health","/ws/seats","/api/auth/csrf","/api/auth/google/capability","/api/chat/capability").permitAll()
+                .requestMatchers(org.springframework.http.HttpMethod.POST,"/api/chat").permitAll()
                 .requestMatchers(org.springframework.http.HttpMethod.POST,"/api/auth/password-reset/otp","/api/auth/password-reset/verify","/api/auth/password-reset/complete").permitAll()
                 .requestMatchers(org.springframework.http.HttpMethod.POST,"/api/auth/login","/api/auth/refresh","/api/auth/logout","/api/auth/google/start","/api/auth/google/complete","/api/auth/google/cancel","/api/auth/google/finish","/api/auth/registration/otp","/api/auth/registration/otp/verify","/api/auth/register").permitAll()
                 .requestMatchers(org.springframework.http.HttpMethod.GET,"/api/movies/*/reviews","/api/news","/api/news/*","/api/news-assets/*","/api/movies","/api/movies/*","/api/genres","/api/movie-assets/*","/api/showtimes","/api/payments/vnpay/ipn").permitAll()
