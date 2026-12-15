@@ -40,8 +40,9 @@ export function SiteHeader({ homepage = false }: { homepage?: boolean }) {
     cache.removeQueries({ queryKey: ['customer', dataSource] })
     setOpen(false); navigate('/')
   }
+  const brand = <span className="logo-badge"><img src="/brand/cinema-logo-full.png" alt="CINEMA — Theaters & Entertainment" width={64} height={61} decoding="async" /></span>
   return <header ref={root} className={`cinema-site-header ${homepage ? 'site-header--home' : 'site-header--solid'}`} onClick={event => { if ((event.target as HTMLElement).closest('a')) setOpen(false) }}>
-    {homepage ? <a className="logo" href="#" aria-label="CINEMA.">C<span>◉</span>NEMA<span className="dot">.</span></a> : <Link className="logo" to="/" aria-label="CINEMA.">C<span>◉</span>NEMA<span className="dot">.</span></Link>}
+    {homepage ? <a className="logo" href="#" aria-label="CINEMA.">{brand}</a> : <Link className="logo" to="/" aria-label="CINEMA.">{brand}</Link>}
     <nav aria-label="Điều hướng chính">{customerNavigation.map(item => <Link key={item.to} to={item.to}>{item.label}</Link>)}</nav>
     <div className="header-actions">
       {dataSource === 'mock' && catalogueSource === 'mock' && <span className="home-demo-label" title={realAuth ? "Dữ liệu phim/đặt vé demo. Tài khoản dùng API thật." : "Phim và tài khoản mô phỏng. Đăng ký dùng API thật."}>Bản demo</span>}

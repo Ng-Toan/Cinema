@@ -1,0 +1,78 @@
+# Example deployment stack for a Linux x86_64 VPS / Docker host.
+# Put a TLS-terminating reverse proxy (Caddy/Nginx/Cloudflare Tunnel) in front of 127.0.0.1:8080
+# and keep real secrets/.env/RSA PEM files outside Git.
+name: cinema-deploy
+
+services:
+  sqlserver:
+    image: mcr.microsoft.com/mssql/server:2025-latest
+    environment:
+      ACCEPT_EULA: "Y"
+      MSSQL_PID: Express
+      MSSQL_SA_PASSWORD: ${MSSQL_SA_PASSWORD:?Set MSSQL_SA_PASSWORD in deployment env}
+      MSSQL_MEMORY_LIMIT_MB: "2048"
+    volumes:
+      - cinema_deploy_sql_data:/var/opt/mssql
+    mem_limit: 3g
+    restart: unless-stopped
+    healthcheck:
+      test:
+        - CMD-SHELL
+        - 'SQLCMDPASSWORD="$${MSSQL_SA_PASSWORD}" /opt/mssql-tools18/bin/sqlcmd -S localhost -U sa -C -b -Q "SET NOCOUNT ON; SELECT 1" -o /dev/null'
+      interval: 10s
+      timeout: 5s
+      start_period: 60s
+      retries: 18
+
+  cinema:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    depends_on:
+      sqlserver:
+        condition: service_healthy
+    ports:
+      - "127.0.0.1:8080:8080"
+    environment:
+      SPRING_PROFILES_ACTIVE: prod
+      PORT: "8080"
+      # Replace trustServerCertificate=true with a proper trusted cert chain when using external TLS SQL Server.
+      CINEMA_DB_URL: ${CINEMA_DB_URL:?Set JDBC URL, e.g. jdbc:sqlserver://sqlserver:1433;databaseName=QuanLiCinema;encrypt=true;trustServerCertificate=true}
+      CINEMA_DB_USERNAME: ${CINEMA_DB_USERNAME:?Set CINEMA_DB_USERNAME}
+      CINEMA_DB_PASSWORD: ${CINEMA_DB_PASSWORD:?Set CINEMA_DB_PASSWORD}
+      CINEMA_FLYWAY_USERNAME: ${CINEMA_FLYWAY_USERNAME:-${CINEMA_DB_USERNAME}}
+      CINEMA_FLYWAY_PASSWORD: ${CINEMA_FLYWAY_PASSWORD:-${CINEMA_DB_PASSWORD}}
+      CINEMA_FRONTEND_ORIGIN: ${CINEMA_FRONTEND_ORIGIN:?Set public HTTPS origin, e.g. https://cinema.example.com}
+      CINEMA_AUTH_PRIVATE_KEY: /run/secrets/cinema-private.pem
+      CINEMA_AUTH_PUBLIC_KEY: /run/secrets/cinema-public.pem
+      CINEMA_AUTH_COOKIE_SECURE: ${CINEMA_AUTH_COOKIE_SECURE:-true}
+      CINEMA_AUTH_LOCAL_HTTP: ${CINEMA_AUTH_LOCAL_HTTP:-false}
+      CINEMA_AUTH_COOKIE_SAME_SITE: ${CINEMA_AUTH_COOKIE_SAME_SITE:-Strict}
+      CINEMA_OTP_HMAC_SECRET: ${CINEMA_OTP_HMAC_SECRET:?Set 32+ byte random HMAC secret}
+      BREVO_API_KEY: ${BREVO_API_KEY:-}
+      BREVO_SENDER_EMAIL: ${BREVO_SENDER_EMAIL:-}
+      BREVO_SENDER_NAME: ${BREVO_SENDER_NAME:-Cinema}
+      CINEMA_GOOGLE_ENABLED: ${CINEMA_GOOGLE_ENABLED:-false}
+      CINEMA_GOOGLE_CLIENT_ID: ${CINEMA_GOOGLE_CLIENT_ID:-}
+      CINEMA_GOOGLE_CLIENT_SECRET: ${CINEMA_GOOGLE_CLIENT_SECRET:-}
+      CINEMA_GOOGLE_BACKEND_ORIGIN: ${CINEMA_GOOGLE_BACKEND_ORIGIN:-${CINEMA_FRONTEND_ORIGIN}}
+      CINEMA_MOVIE_STORAGE_ROOT: /var/lib/cinema/movie-images
+      CINEMA_VNPAY_MODE: ${CINEMA_VNPAY_MODE:-off}
+      CINEMA_VNPAY_REFUND_ENABLED: ${CINEMA_VNPAY_REFUND_ENABLED:-false}
+      CINEMA_VNPAY_AUTO_PROCESSING_ENABLED: ${CINEMA_VNPAY_AUTO_PROCESSING_ENABLED:-false}
+      CINEMA_VNPAY_TMN_CODE: ${CINEMA_VNPAY_TMN_CODE:-}
+      CINEMA_VNPAY_HASH_SECRET: ${CINEMA_VNPAY_HASH_SECRET:-}
+      CINEMA_VNPAY_PAY_URL: ${CINEMA_VNPAY_PAY_URL:-https://sandbox.vnpayment.vn/paymentv2/vpcpay.html}
+      CINEMA_VNPAY_QUERY_URL: ${CINEMA_VNPAY_QUERY_URL:-https://sandbox.vnpayment.vn/merchant_webapi/api/transaction}
+      CINEMA_VNPAY_RETURN_URL: ${CINEMA_VNPAY_RETURN_URL:-}
+      CINEMA_VNPAY_QUERY_IP: ${CINEMA_VNPAY_QUERY_IP:-127.0.0.1}
+      CINEMA_JAVA_OPTS: ${CINEMA_JAVA_OPTS:--XX:MaxRAMPercentage=60.0 -XX:+ExitOnOutOfMemoryError}
+    volumes:
+      - cinema_deploy_movie_images:/var/lib/cinema/movie-images
+      - ${CINEMA_AUTH_PRIVATE_KEY_HOST_PATH:?Set host path to RSA private PEM}:/run/secrets/cinema-private.pem:ro
+      - ${CINEMA_AUTH_PUBLIC_KEY_HOST_PATH:?Set host path to RSA public PEM}:/run/secrets/cinema-public.pem:ro
+    restart: unless-stopped
+
+volumes:
+  cinema_deploy_sql_data:
+  cinema_deploy_movie_images:

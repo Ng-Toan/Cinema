@@ -8,7 +8,7 @@ export function SiteFooter() {
   const [year] = useState(() => new Date().getFullYear())
   return <footer className="cinema-site-footer" aria-label="Thông tin và hỗ trợ Cinema">
     <div className="footer-grid">
-      <div className="footer-brand-column"><Link to="/" className="footer-brand" aria-label="Cinema — Trang chủ">C<span>◉</span>NEMA.</Link>
+      <div className="footer-brand-column"><Link to="/" className="footer-brand" aria-label="Cinema — Trang chủ"><img src="/brand/cinema-logo-full.png" alt="CINEMA — Theaters & Entertainment" width={148} height={141} decoding="async" /></Link>
         <p>Mỗi lần đến rạp.<br />Một lần sống trong câu chuyện.</p><p>Một không gian cho điện ảnh và những cuộc hẹn đáng nhớ.</p></div>
       <nav aria-label="Khám phá Cinema"><h2>Khám phá</h2><ul>{cinemaExplore.map(link => <li key={link.to}><Link to={link.to}>{link.label}</Link></li>)}</ul></nav>
       <nav aria-label="Hỗ trợ Cinema"><h2>Hỗ trợ</h2><ul>{cinemaSupport.map(link => <li key={link.to}><Link to={link.to}>{link.label}</Link></li>)}</ul></nav>
