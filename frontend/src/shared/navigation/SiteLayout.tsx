@@ -1,6 +1,7 @@
 import { Navigate, Outlet, useLocation } from 'react-router-dom'
 import { SiteHeader } from './SiteHeader'
 import { SiteFooter } from './SiteFooter'
+import { CinemaChatWidget } from '../../features/chat/CinemaChatWidget'
 import './site-layout.css'
 import { googleReturnOutcome, realAuth, refreshSession, useAuth } from '../../features/auth/realSession'
 
@@ -24,5 +25,6 @@ export function SiteLayout() {
     <SiteHeader homepage={homepage} />
     <div className="site-content" id="site-content">{sessionUnavailable ? <main role="alert">Chưa thể khôi phục phiên. Kiểm tra kết nối.<button onClick={() => void refreshSession().catch(() => {})}>Thử lại</button></main> : <Outlet />}</div>
     <SiteFooter />
+    <CinemaChatWidget />
   </div>
 }

@@ -1,0 +1,370 @@
+.cinema-chat-root {
+  position: fixed;
+  right: 22px;
+  bottom: 22px;
+  z-index: 45;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  gap: 12px;
+  font-family: 'Be Vietnam Pro', sans-serif;
+}
+
+body:has(.booking-continue) .cinema-chat-root {
+  bottom: 108px;
+}
+
+.cinema-chat-root *,
+.cinema-chat-root *::before,
+.cinema-chat-root *::after {
+  box-sizing: border-box;
+}
+
+.cinema-chat-root .cinema-chat-launcher {
+  display: inline-flex;
+  align-items: center;
+  gap: 9px;
+  min-height: 0;
+  margin: 0;
+  padding: 12px 18px;
+  border-radius: 999px;
+  border: 1px solid rgba(212, 175, 55, 0.55);
+  background: linear-gradient(135deg, #10141c 0%, #1c1915 100%);
+  color: #f7f1e3;
+  font: 600 13px/1 'Be Vietnam Pro', sans-serif;
+  box-shadow: 0 12px 32px rgba(0, 0, 0, 0.34);
+  cursor: pointer;
+  transition: transform 0.2s ease, box-shadow 0.2s ease, border-color 0.2s ease;
+}
+
+.cinema-chat-root .cinema-chat-launcher:hover {
+  transform: translateY(-2px);
+  border-color: #e4be63;
+  box-shadow: 0 16px 36px rgba(0, 0, 0, 0.42);
+}
+
+.cinema-chat-launcher:focus-visible,
+.cinema-chat-panel button:focus-visible,
+.cinema-chat-panel a:focus-visible,
+.cinema-chat-panel textarea:focus-visible {
+  outline: 2px solid #ff4c32;
+  outline-offset: 2px;
+}
+
+.cinema-chat-panel {
+  width: min(390px, calc(100vw - 24px));
+  height: min(560px, calc(100svh - 110px));
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+  border-radius: 20px;
+  border: 1px solid #d7cebe;
+  background: #f7f4ec;
+  color: #1f1e1b;
+  box-shadow: 0 22px 54px rgba(7, 16, 25, 0.34);
+}
+
+.cinema-chat-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 14px 16px;
+  background: linear-gradient(135deg, #09111b 0%, #171512 100%);
+  color: #f6efe0;
+  border-bottom: 1px solid rgba(212, 175, 55, 0.28);
+}
+
+.cinema-chat-brand {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-width: 0;
+}
+
+.cinema-chat-brand img {
+  display: block;
+  width: 34px;
+  height: 34px;
+  border-radius: 9px;
+  flex-shrink: 0;
+}
+
+.cinema-chat-root .cinema-chat-brand h2 {
+  margin: 0;
+  font: 700 15px/1.2 'Be Vietnam Pro', sans-serif;
+  letter-spacing: 0;
+  color: #f9f3e6;
+}
+
+.cinema-chat-root .cinema-chat-brand p {
+  margin: 2px 0 0;
+  font-size: 11px;
+  line-height: 1.35;
+  color: #c8beac;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.cinema-chat-header-actions {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex-shrink: 0;
+}
+
+.cinema-chat-root .cinema-chat-icon-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 32px;
+  height: 32px;
+  min-width: 32px;
+  min-height: 32px;
+  margin: 0;
+  padding: 0;
+  border: 1px solid rgba(255, 255, 255, 0.14);
+  border-radius: 8px;
+  background: rgba(255, 255, 255, 0.06);
+  color: #f4ece0;
+  cursor: pointer;
+}
+
+.cinema-chat-root .cinema-chat-icon-btn svg,
+.cinema-chat-root .cinema-chat-send svg,
+.cinema-chat-root .cinema-chat-launcher svg {
+  flex-shrink: 0;
+}
+
+.cinema-chat-root .cinema-chat-icon-btn:hover:not(:disabled) {
+  background: rgba(255, 255, 255, 0.16);
+  border-color: rgba(255, 255, 255, 0.28);
+  color: #fff;
+}
+
+.cinema-chat-root .cinema-chat-icon-btn:disabled {
+  opacity: 0.42;
+  cursor: not-allowed;
+}
+
+.cinema-chat-messages {
+  flex: 1;
+  overflow-y: auto;
+  padding: 14px;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  background: #f4f1e8;
+}
+
+.cinema-chat-bubble {
+  max-width: 88%;
+  padding: 10px 13px;
+  border-radius: 15px;
+  font-size: 13px;
+  line-height: 1.55;
+  overflow-wrap: anywhere;
+}
+
+.cinema-chat-bubble--assistant {
+  align-self: flex-start;
+  background: #ffffff;
+  color: #21201d;
+  border: 1px solid #e1d9c9;
+  border-bottom-left-radius: 5px;
+}
+
+.cinema-chat-bubble--user {
+  align-self: flex-end;
+  background: #171a22;
+  color: #f8f4ea;
+  border-bottom-right-radius: 5px;
+}
+
+.cinema-chat-text p {
+  margin: 0;
+}
+
+.cinema-chat-text p + p {
+  margin-top: 5px;
+}
+
+.cinema-chat-spacer {
+  height: 6px;
+}
+
+.cinema-chat-bullet {
+  display: flex;
+  align-items: flex-start;
+  gap: 6px;
+}
+
+.cinema-chat-typing {
+  font-style: italic;
+  color: #6a6358;
+}
+
+.cinema-chat-suggestions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 7px;
+  margin-top: 2px;
+}
+
+.cinema-chat-root .cinema-chat-chip {
+  min-height: 0;
+  margin: 0;
+  padding: 7px 11px;
+  border-radius: 999px;
+  border: 1px solid #d2c5ae;
+  background: #fffdf8;
+  color: #2d2923;
+  font: 500 12px/1.3 'Be Vietnam Pro', sans-serif;
+  text-align: left;
+  cursor: pointer;
+  transition: background 0.15s ease, border-color 0.15s ease;
+}
+
+.cinema-chat-root .cinema-chat-chip:hover:not(:disabled) {
+  background: #efe6d4;
+  border-color: #b79449;
+}
+
+.cinema-chat-links {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin-top: 9px;
+  padding-top: 8px;
+  border-top: 1px solid #ece5d8;
+}
+
+.cinema-chat-link {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 5px 10px;
+  border-radius: 999px;
+  background: #fff3ee;
+  border: 1px solid #f2b7a8;
+  color: #b5351e;
+  font-size: 11.5px;
+  font-weight: 600;
+  text-decoration: none;
+}
+
+.cinema-chat-link:hover {
+  background: #ff4c32;
+  border-color: #ff4c32;
+  color: #fff;
+}
+
+.cinema-chat-error {
+  margin: 0;
+  padding: 8px 14px;
+  background: #fff1ee;
+  border-top: 1px solid #f0c2b8;
+  color: #a92817;
+  font-size: 12px;
+  line-height: 1.4;
+}
+
+.cinema-chat-root .cinema-chat-composer {
+  display: flex;
+  align-items: flex-end;
+  gap: 8px;
+  margin: 0;
+  padding: 10px 12px;
+  background: #fffdf9;
+  border-top: 1px solid #ddd5c5;
+}
+
+.cinema-chat-root .cinema-chat-composer textarea {
+  flex: 1;
+  min-height: 40px;
+  max-height: 96px;
+  margin: 0;
+  padding: 9px 12px;
+  border-radius: 12px;
+  border: 1px solid #d4cab7;
+  background: #ffffff;
+  color: #1f1e1b;
+  font: 400 13px/1.4 'Be Vietnam Pro', sans-serif;
+  resize: none;
+}
+
+.cinema-chat-root .cinema-chat-send {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 40px;
+  height: 40px;
+  min-width: 40px;
+  min-height: 40px;
+  margin: 0;
+  padding: 0;
+  flex-shrink: 0;
+  border: 0;
+  border-radius: 12px;
+  background: #ff4c32;
+  color: #fff;
+  cursor: pointer;
+  transition: background 0.15s ease;
+}
+
+.cinema-chat-root .cinema-chat-send:hover:not(:disabled) {
+  background: #e23e26;
+}
+
+.cinema-chat-root .cinema-chat-send:disabled {
+  background: #dfd8ca;
+  color: #7a7265;
+  opacity: 1;
+  cursor: not-allowed;
+}
+
+.cinema-chat-counter {
+  padding: 0 14px 8px;
+  background: #fffdf9;
+  text-align: right;
+  font-size: 11px;
+  color: #7c7467;
+}
+
+.cinema-chat-sr-only {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  padding: 0;
+  margin: -1px;
+  overflow: hidden;
+  clip: rect(0, 0, 0, 0);
+  white-space: nowrap;
+}
+
+@media (max-width: 640px) {
+  .cinema-chat-root {
+    right: 12px;
+    bottom: 14px;
+  }
+
+  .cinema-chat-panel {
+    width: calc(100vw - 24px);
+    height: min(72svh, 520px);
+    border-radius: 16px;
+  }
+
+  .cinema-chat-launcher {
+    padding: 11px 15px;
+    font-size: 12.5px;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .cinema-chat-launcher,
+  .cinema-chat-chip,
+  .cinema-chat-send {
+    transition: none;
+  }
+}
